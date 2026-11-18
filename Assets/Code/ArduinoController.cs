@@ -15,10 +15,10 @@ using UnityEngine;
 ///           Api Compatibility Level = ".NET Framework" (System.IO.Ports),
 ///           Scripting Backend = Mono (recommended for serial on macOS).
 ///
-/// Port selection (works on Windows and macOS):
+/// Port selection (works on Windows, macOS and Linux):
 ///   1. If Port Name is set AND that port currently exists, it is used.
 ///   2. Otherwise the port is auto-detected (usbmodem / usbserial / wchusbserial
-///      on macOS, first COM port on Windows).
+///      on macOS, ttyACM / ttyUSB on Linux, first COM port on Windows).
 ///   Leave Port Name empty to always auto-detect.
 ///
 /// Session restart on connect:
@@ -132,14 +132,20 @@ public class ArduinoController : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(preferred) && ports.Contains(preferred))
             return preferred;
 
-        // 2. macOS / Linux: prefer the call-out device (/dev/cu.*). The /dev/tty.* twin can
+        // 2. macOS: prefer the call-out device (/dev/cu.*). The /dev/tty.* twin can
         //    block while waiting for a carrier signal, so it is skipped.
         string unixPort = ports.FirstOrDefault(p =>
             p.StartsWith("/dev/cu.", StringComparison.Ordinal) &&
             (p.Contains("usbmodem") || p.Contains("usbserial") || p.Contains("wchusbserial")));
         if (unixPort != null) return unixPort;
 
-        // 3. Windows: first COM port.
+        // 3. Linux: USB CDC devices (Arduino Uno) and USB serial adapters.
+        string linuxPort = ports.FirstOrDefault(p =>
+            p.StartsWith("/dev/ttyACM", StringComparison.Ordinal) ||
+            p.StartsWith("/dev/ttyUSB", StringComparison.Ordinal));
+        if (linuxPort != null) return linuxPort;
+
+        // 4. Windows: first COM port.
         return ports.FirstOrDefault(p => p.StartsWith("COM", StringComparison.OrdinalIgnoreCase));
     }
 
