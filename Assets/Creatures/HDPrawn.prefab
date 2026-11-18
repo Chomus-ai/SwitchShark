@@ -44,7 +44,7 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5053517531473302017}
-  m_Enabled: 1
+  m_Enabled: 0
   m_Avatar: {fileID: 9000000, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}
   m_Controller: {fileID: 9100000, guid: cf956f24c431e9d42bbdf442d104efe4, type: 2}
   m_CullingMode: 0
@@ -182,11 +182,44 @@ PrefabInstance:
       propertyPath: m_Name
       value: deep_sea_prawn
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}
+      propertyPath: m_Controller
+      value:
+      objectReference: {fileID: 9100000, guid: cf956f24c431e9d42bbdf442d104efe4, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1830514520012432880}
   m_SourcePrefab: {fileID: 100100000, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}
+--- !u!1 &3565147140120823565 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}
+  m_PrefabInstance: {fileID: 4447475875577592412}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1830514520012432880
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3565147140120823565}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7fc101ba51fc4cc08701d7fe24cc92d4, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MarineAnimalAnimator
+  availableClips:
+  - Idle
+  - Swim
+  - Feed
+  - TailFlip
 --- !u!4 &4193452427176222135 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1738a570cb9e54d47973d2c2c4d4e37d, type: 3}

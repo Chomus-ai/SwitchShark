@@ -1,12 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Drives the shark model's looping "Swim" animation from the shark's actual speed:
-/// slow tail beats while resting on the seabed, a steady cruising beat while rising,
-/// and faster beats during a boost.
-///
-/// Attach to the shark model object (the one with the Animator), or any object, and
-/// assign the references. The Animator should have a single looping Swim state.
+/// Connects SwitchShark movement and eating to the six in-place shark animations.
+/// Serialized timing values remain compatible with the existing scene.
 /// </summary>
 public class SharkSwimAnimator : MonoBehaviour
 {
@@ -26,6 +22,9 @@ public class SharkSwimAnimator : MonoBehaviour
     [SerializeField] private float smoothing = 0.2f;
 
     private float current;
+    private float previousYaw;
+    private SharkAnimationController animationDriver;
+    private SharkEater eater;
 
     private void Awake()
     {
@@ -38,11 +37,36 @@ public class SharkSwimAnimator : MonoBehaviour
             Debug.LogError("SharkSwimAnimator: no SharkRise found. Assign one.", this);
 
         current = restingAnimSpeed;
+        if (animator != null)
+        {
+            animationDriver = animator.GetComponent<SharkAnimationController>();
+            if (animationDriver == null)
+                animationDriver = animator.gameObject.AddComponent<SharkAnimationController>();
+            animator.speed = 1f;
+        }
+        if (shark != null) eater = shark.GetComponent<SharkEater>();
+    }
+
+    private void OnEnable()
+    {
+        previousYaw = shark != null ? shark.transform.eulerAngles.y : 0f;
+        current = restingAnimSpeed;
+        if (eater != null) eater.FishEaten += OnFishEaten;
+    }
+
+    private void OnDisable()
+    {
+        if (eater != null) eater.FishEaten -= OnFishEaten;
+    }
+
+    private void OnFishEaten(string species, int points)
+    {
+        if (animationDriver != null) animationDriver.Feed();
     }
 
     private void Update()
     {
-        if (animator == null || shark == null) return;
+        if (animator == null || shark == null || animationDriver == null) return;
 
         float speed = shark.CurrentSpeed;
         float target = speed <= 0.01f
@@ -51,7 +75,12 @@ public class SharkSwimAnimator : MonoBehaviour
 
         float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, smoothing));
         current = Mathf.Lerp(current, target, k);
-
-        animator.speed = current;
+        float yaw = shark.transform.eulerAngles.y;
+        float yawRate = Time.deltaTime > 0f ? Mathf.DeltaAngle(previousYaw, yaw) / Time.deltaTime : 0f;
+        previousYaw = yaw;
+        animationDriver.cruiseSpeed = referenceSpeed;
+        animationDriver.SetLocomotion(speed, yawRate, speed <= 0.01f);
+        // Scale locomotion only, so a stationary shark can finish its bite.
+        animator.SetFloat("SwimRate", current);
     }
 }

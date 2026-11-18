@@ -95,10 +95,32 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c094004daec173c45af3b09811f58631, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 657404081342568815}
   m_SourcePrefab: {fileID: 100100000, guid: c094004daec173c45af3b09811f58631, type: 3}
 --- !u!4 &2328257244977267726 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: c094004daec173c45af3b09811f58631, type: 3}
   m_PrefabInstance: {fileID: 2865724077742810085}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &3099726741672418996 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: c094004daec173c45af3b09811f58631, type: 3}
+  m_PrefabInstance: {fileID: 2865724077742810085}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &657404081342568815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3099726741672418996}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f79432f457d47a0abab4e981cc71fd6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SharkAnimationController
+  cruiseSpeed: 0.22
+  fullTurnRate: 24
