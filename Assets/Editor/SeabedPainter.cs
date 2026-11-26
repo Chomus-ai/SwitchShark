@@ -10,19 +10,20 @@ using UnityEngine;
 /// can keep painting or erasing by hand: select the Terrain, open the Paint Trees or Paint Details
 /// tab and pick a prototype.
 ///
-/// What goes where (seabed height, seabed Y 0 = 18 m deep, surface Y 18):
-///   Sunlit shelf (Y >= 12)   : coral reef clusters (brain, table, staghorn, soft corals), kelp, rocks, shells, starfish
-///   Twilight slope (4 - 12)  : sea fans (gorgonians), tube sponges, sea pens, lots of rock
-///   Midnight floor (Y < 4)   : sparse deep-water corals, sea pens, scattered rocks and pebbles
+/// Zones follow the current game's seabed and arrival heights:
+///   Upper third : reef clusters, kelp, rocks, shells and starfish
+///   Middle third: sea fans, tube sponges, sea pens and rock
+///   Lower third : scattered corals, sea pens, rocks and pebbles
 /// Pebbles and rubble are spread everywhere so no zone looks clean.
 ///
 /// Menu: SwitchShark > Paint Seabed (Coral Reef pack). Safe to run again: it replaces the painted
-/// trees and details (prototypes from the original terrain stay available for hand painting).
+/// pack placements while preserving the terrain's other painted trees and details.
 /// </summary>
 public static class SeabedPainter
 {
     const string Pack = "Assets/Coral Reef Decor Pack/Coral Reef Decor Pack - URP/Assets/Prefabs/SM_Seabed_";
-    const float ShelfY = 50f, DeepY = 0f;
+    static float shelfY, deepY, surfaceY;
+    static Vector2 startPatch, startForward;
 
     enum Zone { Deep, Slope, Shelf }
 
@@ -79,7 +80,6 @@ public static class SeabedPainter
     };
 
     const float PlayArea = 120f * 120f; // rule counts are per play area; scaled to the terrain's size
-    static readonly Vector2 StartPatch = new Vector2(60f, 17.7f);
 
     [MenuItem("SwitchShark/Paint Seabed (Coral Reef pack)")]
     public static void PaintMenu()
@@ -91,45 +91,88 @@ public static class SeabedPainter
     public static string Paint()
     {
         Terrain terrain = Object.FindAnyObjectByType<Terrain>();
+        if (terrain == null) throw new System.InvalidOperationException("No Terrain in the open scene.");
         TerrainData data = terrain.terrainData;
+        if (!AssetDatabase.IsValidFolder("Assets/Coral Reef Decor Pack"))
+            throw new System.InvalidOperationException("Import the Coral Reef Decor Pack from help-student-2 before painting.");
+
+        GameManager manager = Object.FindAnyObjectByType<GameManager>();
+        var managerFields = manager != null ? new SerializedObject(manager) : null;
+        float floorY = managerFields != null ? managerFields.FindProperty("minHeight").floatValue : terrain.transform.position.y;
+        surfaceY = managerFields != null ? managerFields.FindProperty("maxHeight").floatValue : OceanZones.SurfaceY;
+        deepY = Mathf.Lerp(floorY, surfaceY, 1f / 3f);
+        shelfY = Mathf.Lerp(floorY, surfaceY, 2f / 3f);
+        Transform shark = managerFields != null ? managerFields.FindProperty("shark").objectReferenceValue as Transform : null;
+        startPatch = shark != null ? new Vector2(shark.position.x, shark.position.z)
+                                  : new Vector2(terrain.transform.position.x + data.size.x * 0.5f,
+                                                terrain.transform.position.z + data.size.z * 0.5f);
+        startForward = shark != null ? new Vector2(shark.forward.x, shark.forward.z).normalized : Vector2.up;
+
         Undo.RegisterCompleteObjectUndo(data, "Paint seabed");
-        float areaScale = data.size.x * data.size.z / PlayArea;
-        int detailResolution = Mathf.ClosestPowerOfTwo(Mathf.RoundToInt(data.size.x / 0.47f)); // ~0.47 m detail cells
+        Undo.RegisterCompleteObjectUndo(terrain, "Paint seabed");
+        // The current terrain is 1 km wide. Avoid scaling the old 120 m recipe
+        // into nearly 100,000 large objects; concentrate most patches near play.
+        float areaScale = Mathf.Clamp(data.size.x * data.size.z / PlayArea, 1f, 8f);
+        int detailResolution = data.detailResolution > 0 ? data.detailResolution : 512;
 
         // --- Tree prototypes: keep the original corals for hand painting, add the pack pieces ---
-        var treeProtos = data.treePrototypes.Where(p => p.prefab != null && !p.prefab.name.StartsWith("SM_Seabed_")).ToList();
+        TreePrototype[] oldPrototypes = data.treePrototypes;
+        TreeInstance[] oldTrees = data.treeInstances;
+        var treeProtos = new List<TreePrototype>();
+        var retainedIndices = new Dictionary<int, int>();
+        for (int i = 0; i < oldPrototypes.Length; i++)
+        {
+            var prefab = oldPrototypes[i].prefab;
+            if (prefab == null || prefab.name.StartsWith("SM_Seabed_")) continue;
+            retainedIndices[i] = treeProtos.Count;
+            treeProtos.Add(oldPrototypes[i]);
+        }
         int packStart = treeProtos.Count;
         var treeIndex = new Dictionary<string, int>();
+        var prefabHeights = new Dictionary<string, float>();
         foreach (string id in Trees.SelectMany(r => r.prefabs).Distinct())
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Pack}{id}.prefab");
-            if (prefab == null) continue;
+            if (prefab == null) throw new System.InvalidOperationException($"Missing seabed prefab: {id}");
             treeIndex[id] = treeProtos.Count;
             treeProtos.Add(new TreePrototype { prefab = prefab, bendFactor = 0f });
+            Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
+            prefabHeights[id] = renderers.Length > 0 ? renderers.Max(r => r.bounds.max.y) - prefab.transform.position.y : 0f;
         }
+        data.SetTreeInstances(System.Array.Empty<TreeInstance>(), false);
         data.treePrototypes = treeProtos.ToArray();
 
         // --- Tree instances ---
         var trees = new List<TreeInstance>();
+        foreach (TreeInstance original in oldTrees)
+        {
+            if (!retainedIndices.TryGetValue(original.prototypeIndex, out int retained)) continue;
+            TreeInstance instance = original;
+            instance.prototypeIndex = retained;
+            trees.Add(instance);
+        }
+        int retainedTrees = trees.Count;
         var rng = new System.Random(77);
         foreach (Rule rule in Trees)
         {
             int placed = 0, wanted = Mathf.RoundToInt(rule.count * areaScale);
             for (int attempt = 0; attempt < wanted * 60 && placed < wanted; attempt++)
             {
-                float u = (float)rng.NextDouble(), v = (float)rng.NextDouble();
+                Sample(data, terrain, rng, out float u, out float v);
                 if (!Allowed(data, terrain, u, v, rule.zones, rule.maxSlope, out float y)) continue;
                 if (rule.cluster > 0f && Clump(u, v, rule.clusterSeed) < rule.cluster * (float)rng.NextDouble()) continue;
 
                 string id = rule.prefabs[rng.Next(rule.prefabs.Length)];
                 if (!treeIndex.TryGetValue(id, out int index)) continue;
                 float s = Mathf.Lerp(rule.scale.x, rule.scale.y, (float)rng.NextDouble());
+                float heightScale = s * Mathf.Lerp(0.85f, 1.15f, (float)rng.NextDouble());
+                if (y + terrain.transform.position.y + prefabHeights[id] * heightScale > surfaceY - 0.75f) continue;
                 trees.Add(new TreeInstance
                 {
                     prototypeIndex = index,
                     position = new Vector3(u, y / data.size.y, v),
                     widthScale = s,
-                    heightScale = s * Mathf.Lerp(0.85f, 1.15f, (float)rng.NextDouble()),
+                    heightScale = heightScale,
                     rotation = (float)rng.NextDouble() * Mathf.PI * 2f,
                     color = Color.white,
                     lightmapColor = Color.white,
@@ -140,13 +183,25 @@ public static class SeabedPainter
         data.SetTreeInstances(trees.ToArray(), true);
 
         // --- Detail prototypes: keep the original ones, add pebbles, shells and starfish ---
-        var detailProtos = data.detailPrototypes.Where(p => p.prototype == null || !p.prototype.name.StartsWith("SM_Seabed_")).ToList();
+        var detailProtos = new List<DetailPrototype>();
+        var retainedDetails = new List<int[,]>();
+        DetailPrototype[] oldDetails = data.detailPrototypes;
+        for (int i = 0; i < oldDetails.Length; i++)
+        {
+            DetailPrototype d = oldDetails[i];
+            if (d.usePrototypeMesh ? d.prototype == null : d.prototypeTexture == null) continue;
+            if (d.prototype != null && d.prototype.name.StartsWith("SM_Seabed_")) continue;
+            detailProtos.Add(d);
+            retainedDetails.Add(data.GetDetailLayer(0, 0, data.detailWidth, data.detailHeight, i));
+        }
         int keptDetails = detailProtos.Count;
         foreach (DetailRule d in Details)
         {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Pack}{d.prefab}.prefab");
+            if (prefab == null) throw new System.InvalidOperationException($"Missing detail prefab: {d.prefab}");
             detailProtos.Add(new DetailPrototype
             {
-                prototype = AssetDatabase.LoadAssetAtPath<GameObject>($"{Pack}{d.prefab}.prefab"),
+                prototype = prefab,
                 usePrototypeMesh = true,
                 renderMode = DetailRenderMode.VertexLit,
                 useInstancing = true,
@@ -159,15 +214,17 @@ public static class SeabedPainter
             });
         }
         data.detailPrototypes = detailProtos.ToArray();
-        data.SetDetailResolution(detailResolution, 16);
+        if (data.detailResolution == 0) data.SetDetailResolution(detailResolution, 16);
 
         int detailCount = 0;
         for (int layer = 0; layer < detailProtos.Count; layer++)
         {
-            var map = new int[detailResolution, detailResolution];
+            var map = layer < keptDetails ? retainedDetails[layer] : new int[detailResolution, detailResolution];
             if (layer >= keptDetails)
             {
                 DetailRule d = Details[layer - keptDetails];
+                var detailRng = new System.Random(450 + d.seed);
+                float cellArea = data.size.x * data.size.z / (detailResolution * (float)detailResolution);
                 for (int z = 0; z < detailResolution; z++)
                 for (int x = 0; x < detailResolution; x++)
                 {
@@ -175,37 +232,63 @@ public static class SeabedPainter
                     if (!Allowed(data, terrain, u, v, d.zones, 40f, out _)) continue;
                     float patch = Clump(u, v, d.seed);
                     if (patch < d.patchiness * 0.6f) continue;
-                    map[z, x] = Mathf.RoundToInt(d.density * Mathf.Clamp01(patch * 1.5f));
+                    // Density is measured per square metre, independent of the
+                    // terrain's detail resolution. Sparse cells avoid millions
+                    // of overlapping pebbles on the 1 km terrain.
+                    float expected = d.density * Mathf.Clamp01(patch * 1.5f) * cellArea * 0.12f;
+                    int amount = Mathf.FloorToInt(expected);
+                    map[z, x] = amount + (detailRng.NextDouble() < expected - amount ? 1 : 0);
                     detailCount += map[z, x];
                 }
             }
             data.SetDetailLayer(0, 0, layer, map);
         }
 
+        var terrainFields = new SerializedObject(terrain);
+        terrainFields.FindProperty("m_IgnoreQualitySettings").boolValue = true;
+        terrainFields.ApplyModifiedProperties();
         terrain.detailObjectDistance = 70f;
         terrain.treeDistance = 110f;          // the fog hides everything further away
         terrain.treeBillboardDistance = 110f; // no billboards: these prefabs are meshes with LODs
+        terrain.treeMaximumFullLODCount = 1500;
+        terrain.Flush();
         EditorUtility.SetDirty(terrain);
         EditorUtility.SetDirty(data);
         EditorSceneManager.MarkSceneDirty(terrain.gameObject.scene);
-        EditorSceneManager.SaveScene(terrain.gameObject.scene);
         AssetDatabase.SaveAssets();
 
-        return $"SeabedPainter: {trees.Count} trees from {treeIndex.Count} pack pieces, about {detailCount} small details " +
+        return $"SeabedPainter: {trees.Count - retainedTrees} new trees, {retainedTrees} retained trees, {treeIndex.Count} pack pieces, about {detailCount} small details " +
                $"({treeProtos.Count - packStart} tree and {Details.Length} detail prototypes added).";
     }
 
     static bool Allowed(TerrainData data, Terrain terrain, float u, float v, Zone[] zones, float maxSlope, out float y)
     {
+        if (u < 0f || u > 1f || v < 0f || v > 1f) { y = 0f; return false; }
         y = data.GetInterpolatedHeight(u, v);
         float worldY = y + terrain.transform.position.y;
-        Zone zone = worldY >= ShelfY ? Zone.Shelf : worldY < DeepY ? Zone.Deep : Zone.Slope;
+        Zone zone = worldY >= shelfY ? Zone.Shelf : worldY < deepY ? Zone.Deep : Zone.Slope;
         if (System.Array.IndexOf(zones, zone) < 0) return false;
         if (data.GetSteepness(u, v) > maxSlope) return false;
-        if (worldY > OceanZones.SurfaceY - 2.5f) return false; // keep a swim gap under the surface
+        if (worldY > surfaceY - 2.5f) return false; // keep a swim gap under the surface
 
         var p = new Vector2(u * data.size.x, v * data.size.z) + new Vector2(terrain.transform.position.x, terrain.transform.position.z);
-        return Vector2.Distance(p, StartPatch) > 4f; // the shark's start spot stays clear
+        Vector2 fromStart = p - startPatch;
+        if (fromStart.magnitude < 8f) return false;
+        float ahead = Vector2.Dot(fromStart, startForward);
+        float side = Mathf.Abs(fromStart.x * startForward.y - fromStart.y * startForward.x);
+        return !(ahead > 0f && ahead < 32f && side < 4f);
+    }
+
+    static void Sample(TerrainData data, Terrain terrain, System.Random rng, out float u, out float v)
+    {
+        if (rng.NextDouble() < 0.65)
+        {
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float radius = Mathf.Sqrt((float)rng.NextDouble()) * Mathf.Min(220f, Mathf.Min(data.size.x, data.size.z) * 0.45f);
+            u = (startPatch.x + Mathf.Cos(angle) * radius - terrain.transform.position.x) / data.size.x;
+            v = (startPatch.y + Mathf.Sin(angle) * radius - terrain.transform.position.z) / data.size.z;
+        }
+        else { u = (float)rng.NextDouble(); v = (float)rng.NextDouble(); }
     }
 
     /// <summary>0..1 noise that makes things grow in clumps rather than evenly.</summary>

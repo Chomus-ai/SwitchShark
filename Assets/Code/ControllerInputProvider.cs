@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Common face of every physical controller the game can use. Game scripts
-/// should reference THIS type (not JoyconInputProvider / ArduinoInputProvider),
+/// Common face of every input source the game can use. Game scripts
+/// should reference THIS type (PlayerInputProvider can select desktop or hardware),
 /// so you can swap controllers by dragging a different provider component into
 /// the same Inspector slot.
 ///

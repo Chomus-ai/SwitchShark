@@ -254,7 +254,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &119430260
 RectTransform:
   m_ObjectHideFlags: 0
@@ -554,6 +554,8 @@ GameObject:
   - component: {fileID: 387599973}
   - component: {fileID: 387599974}
   - component: {fileID: 387599975}
+  - component: {fileID: 387599976}
+  - component: {fileID: 387599977}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -589,6 +591,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StateManager
   shark: {fileID: 682837841}
+  input: {fileID: 387599976}
   minHeight: 0
   maxHeight: 75
   arriveTolerance: 0.25
@@ -776,6 +779,68 @@ MonoBehaviour:
   openingCutscene: {fileID: 497506106}
   endingCutscene: {fileID: 1131570780}
   debugStartKey: 1
+--- !u!114 &387599976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387599971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5386f896dcd4e23b640fa3139d8d3ab, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInputProvider
+  mode: 0
+  hardwareInput: {fileID: 98720736}
+  gameManager: {fileID: 387599973}
+  mouseDeadzone: 0.08
+  invertMousePitch: 0
+--- !u!114 &387599977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387599971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52b0eabdbeec4c6a89b710ec3afeedde, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ControlModeMenu
+  gameManager: {fileID: 387599973}
+  input: {fileID: 387599976}
+  steeringGuide: {fileID: 387599978}
+  boostGuide: {fileID: 387599979}
+  controlGuide: {fileID: 1095532759}
+  arduinoStartPrompt: {fileID: 1419066377}
+  arduinoGuideObjects:
+  - {fileID: 119430259}
+  - {fileID: 1822018951}
+  - {fileID: 562622899}
+  - {fileID: 1966272408}
+--- !u!114 &387599978 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 651529013434435520, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
+  m_PrefabInstance: {fileID: 1351340206792619980}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!114 &387599979 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4617420386152648787, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
+  m_PrefabInstance: {fileID: 1351340206792619980}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!114 &387599974
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1283,7 +1348,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &562622900
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1635,7 +1700,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &625042026
 Transform:
   m_ObjectHideFlags: 0
@@ -6570,7 +6635,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1822018952
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6780,7 +6845,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1966272409
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7420,7 +7485,7 @@ PrefabInstance:
     - target: {fileID: 4769077678524316586, guid: 70b1985f0bdf06c43ae2790dc16735c8, type: 3}
       propertyPath: joycon
       value: 
-      objectReference: {fileID: 98720736}
+      objectReference: {fileID: 387599976}
     - target: {fileID: 4769077678524316586, guid: 70b1985f0bdf06c43ae2790dc16735c8, type: 3}
       propertyPath: visual
       value: 

@@ -24,6 +24,9 @@ public class GameManager : MonoBehaviour
     [Tooltip("The shark. Its world Y position is used as its height.")]
     [SerializeField] private Transform shark;
 
+    [Tooltip("Optional input source for starting and skipping the intro. Uses the keyboard fallback if empty.")]
+    [SerializeField] private ControllerInputProvider input;
+
     [Header("Height range (world Y)")]
     [Tooltip("Seabed height. Used for the depth meter (0 at this height).")]
     [SerializeField] private float minHeight = 0f;
@@ -56,7 +59,12 @@ public class GameManager : MonoBehaviour
     /// <summary>Fired after every state change: (previous, new).</summary>
     public event Action<GameState, GameState> StateChanged;
 
+    /// <summary>Allows the imported free-roam HUD to show its arrival message.</summary>
+    public event Action SurfaceReached;
+
     public GameState CurrentState { get; private set; } = GameState.Title;
+
+    public ControllerInputProvider InputProvider => input;
 
     /// <summary>Shark height from 0 (seabed) to 1 (target height). Use this for the depth meter.</summary>
     public float NormalizedHeight => Mathf.InverseLerp(minHeight, maxHeight, CurrentHeight);
@@ -74,6 +82,7 @@ public class GameManager : MonoBehaviour
         (endingCutscene != null && endingCutscene.IsPlaying);
 
     private float surfaceTimer;
+    private int lastStartRequestFrame = -1;
 
     private void Awake()
     {
@@ -96,7 +105,10 @@ public class GameManager : MonoBehaviour
             case GameState.Title:
             case GameState.Intro:
                 Keyboard keyboard = Keyboard.current; // null if no keyboard is connected
-                if (keyboard != null && keyboard[debugStartKey].wasPressedThisFrame)
+                bool startPressed = input != null
+                    ? input.Connected && input.ActionPressedThisFrame
+                    : keyboard != null && keyboard[debugStartKey].wasPressedThisFrame;
+                if (startPressed)
                     RequestStart();
                 break;
 
@@ -121,6 +133,13 @@ public class GameManager : MonoBehaviour
     /// <summary>Called when the player squeezes / presses the start button.</summary>
     public void RequestStart()
     {
+        if (input != null && !input.Connected) return;
+
+        // A UI click and an input press can arrive in the same frame.
+        // Starting the intro must not also skip it on that frame.
+        if (lastStartRequestFrame == Time.frameCount) return;
+        lastStartRequestFrame = Time.frameCount;
+
         switch (CurrentState)
         {
             case GameState.Title:
@@ -188,6 +207,7 @@ public class GameManager : MonoBehaviour
             case GameState.Surface:
                 surfaceTimer = surfaceDuration;
                 onEnterSurface?.Invoke();
+                SurfaceReached?.Invoke();
                 if (endingCutscene != null) endingCutscene.Play();
                 break;
         }

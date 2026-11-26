@@ -3,19 +3,20 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Shark controller for the rising-only game. Behaviour depends on GameManager's state:
-///   Intro   : press the Joy-Con action button to start (Space also works via GameManager)
+///   Intro   : the selected input source starts/skips the intro via GameManager.
 ///   Rise    : the shark swims forward automatically along its nose direction.
 ///             Tilt the Joy-Con left/right (or A / D) to turn.
 ///             Tilt it up/down (or W / S) to pitch the nose up/down. Because the shark swims
 ///             along its nose, pitching up makes it climb a little.
 ///             Pressing the button (or Space) gives a short burst of speed.
 ///   Surface : the shark levels out and glides forward slowly, no input.
-/// Joy-Con input is used when a Joy-Con is connected; the keyboard always works too.
+/// GameManager's input source supplies steering and boost. Scenes without one
+/// retain the original keyboard and optional physical-controller controls.
 /// </summary>
 public class SharkRise : MonoBehaviour
 {
     [SerializeField] private GameManager gameManager;
-    [Tooltip("Optional. Leave empty to use the keyboard only.")]
+    [Tooltip("Legacy input source for scenes without a GameManager input provider.")]
     [SerializeField] private ControllerInputProvider joycon;
     [Tooltip("Optional. A child object holding the shark MODEL (with identity rotation). " +
              "It is pitched and banked to match the movement. Leave empty to skip.")]
@@ -57,7 +58,7 @@ public class SharkRise : MonoBehaviour
     [SerializeField] private bool resetPoseOnTitle = true;
 
     /// <summary>Current swimming speed (forward speed plus any boost). Handy for animation and effects.</summary>
-    public float CurrentSpeed { get; private set; }
+    public float CurrentSpeed { get; internal set; }
 
     /// <summary>1 right after a boost press, fading to 0. Handy for camera FOV kicks or particles.</summary>
     public float BoostFraction => boostDuration > 0f ? Mathf.Clamp01(boostRemaining / boostDuration) : 0f;
@@ -77,7 +78,9 @@ public class SharkRise : MonoBehaviour
     // the game (Intro -> Rise) doesn't also trigger the first boost.
     private int stateChangeFrame = -1;
 
-    private bool JoyconReady => joycon != null && joycon.Connected;
+    private ControllerInputProvider Input => gameManager != null && gameManager.InputProvider != null
+        ? gameManager.InputProvider : joycon;
+    private bool ControllerReady => Input != null && Input.Connected;
 
     private void Awake()
     {
@@ -114,8 +117,8 @@ public class SharkRise : MonoBehaviour
             boostRemaining = 0f;
             lastBoostTime = float.NegativeInfinity;
 
-            // Whatever way the player is holding the Joy-Con now counts as "level and straight ahead".
-            if (joycon != null) joycon.CalibrateTilt();
+            // The player's current controller pose now counts as level and straight ahead.
+            if (Input != null) Input.CalibrateTilt();
         }
 
         if (next == GameState.Title && resetPoseOnTitle)
@@ -132,14 +135,15 @@ public class SharkRise : MonoBehaviour
         if (gameManager == null) return;
         if (Time.frameCount == stateChangeFrame) return;
 
-        Keyboard keyboard = Keyboard.current; // null if no keyboard is connected
+        // The selected provider owns desktop input too; don't add keyboard input a second time.
+        Keyboard keyboard = gameManager.InputProvider == null ? Keyboard.current : null;
 
         switch (gameManager.CurrentState)
         {
             case GameState.Title:
             case GameState.Intro:
-                // GameManager already handles the keyboard start key.
-                if (JoyconReady && joycon.ActionPressedThisFrame)
+                // Legacy scenes handle physical start here; routed input is owned by GameManager.
+                if (gameManager.InputProvider == null && ControllerReady && Input.ActionPressedThisFrame)
                     gameManager.RequestStart();
                 CurrentSpeed = 0f;
                 UpdateVisual(0f);
@@ -161,7 +165,7 @@ public class SharkRise : MonoBehaviour
 
         // --- Boost: a press starts a short burst of extra speed (with a cooldown). ---
         bool tap = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
-                   || (JoyconReady && joycon.ActionPressedThisFrame);
+                   || (ControllerReady && Input.ActionPressedThisFrame);
 
         if (tap && Time.time - lastBoostTime >= boostCooldown)
         {
@@ -181,8 +185,8 @@ public class SharkRise : MonoBehaviour
             if (keyboard.dKey.isPressed) turnInput += 1f;
             if (keyboard.aKey.isPressed) turnInput -= 1f;
         }
-        if (JoyconReady)
-            turnInput += joycon.Steer;
+        if (ControllerReady)
+            turnInput += Input.Steer;
         turnInput = Mathf.Clamp(turnInput, -1f, 1f);
 
         float kTurn = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, turnSmoothing));
@@ -199,8 +203,8 @@ public class SharkRise : MonoBehaviour
             if (keyboard.wKey.isPressed) pitchInput += 1f;
             if (keyboard.sKey.isPressed) pitchInput -= 1f;
         }
-        if (JoyconReady)
-            pitchInput += joycon.Pitch;
+        if (ControllerReady)
+            pitchInput += Input.Pitch;
         pitchInput = Mathf.Clamp(pitchInput, -1f, 1f);
 
         float targetPitch = pitchInput >= 0f ? pitchInput * maxClimbAngle : pitchInput * maxDiveAngle;
