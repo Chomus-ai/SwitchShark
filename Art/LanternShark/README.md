@@ -28,9 +28,12 @@ material assignments, import scales, and scene placement are retained.
 The models are procedural reconstructions with authored animation timing and
 provisional species/size assumptions, not scientifically validated scans. The
 marine JSON files retain the reference recording timestamps and modelling notes.
-For the full modelling assumptions, source measurements, texture provenance, and
-procedural rebuild scripts, see the pinned source repository's README and
-`python/` directory. Source recordings are not included.
+The original 16 procedural builders, texture tools, renderers, and validators are
+included in `python/scripts/`. See `SOURCE_README.md` for modelling assumptions,
+source measurements, dependencies, and rebuild commands, and
+`THIRD_PARTY_ASSETS.md` for texture and third-party asset provenance. The scripts
+retain their original paths relative to this folder. Source recordings are not
+included.
 
 ## Unity setup
 

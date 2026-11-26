@@ -1,1 +1,5 @@
 *.blend[0-9]*
+
+# Python scratch files
+__pycache__/
+*.py[cod]
