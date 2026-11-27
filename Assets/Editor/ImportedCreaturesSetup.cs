@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -10,6 +11,8 @@ using UnityEngine;
 ///   Hatchetfish (Monsters of the Deep)    -> prey in the feeding zone (night migrant)
 ///   Vampire Squid (Monsters of the Deep)  -> deep-sea life on the climb / in the day (not a migrant)
 ///   Anglerfish (Monsters of the Deep)     -> a second predator (GameManager > Extra Predators)
+///   Bristlemouth, Firefly Squid, Glass Squid (made for this project by
+///   Art/LanternShark/python/scripts/build_prey.py, in Assets/Creatures/GeneratedPrey) -> prey
 ///
 /// For each one it: converts the materials to URP Lit (the packs use the Built-in pipeline, which
 /// shows pink in URP), turns the model so its head faces +Z (the direction fish swim), sizes it
@@ -26,6 +29,7 @@ public static class ImportedCreaturesSetup
     private const string OutDir = "Assets/Creatures/Imported";
     private const string MatDir = OutDir + "/Materials";
     private const string SwimTemplatePath = "Assets/Creatures/HDPrawn.prefab";
+    private const string GeneratedDir = "Assets/Creatures/GeneratedPrey";
 
     private class Spec
     {
@@ -39,10 +43,11 @@ public static class ImportedCreaturesSetup
         public float weight;
         public float predatorLengthVsShark = 1.2f;   // predators: in-game size (PredatorSize)
         public string materialOverride;              // use this (converted) material on every slot
+        public bool generated;                       // our own Blender prey: PNGs named after each material, Swim clip
     }
 
     // Bump when the build steps change: every prefab is rebuilt once on the next editor load.
-    private const int SetupVersion = 5;
+    private const int SetupVersion = 6;
     private const string VersionKey = "SwitchShark.CreaturesSetupVersion";
 
     private static readonly Spec[] Specs =
@@ -57,6 +62,13 @@ public static class ImportedCreaturesSetup
                    lengthVsShark = 0.45f, inFishSpawner = true, nightMigrant = false, heightBand = new Vector2(0f, 45f), weight = 3f },
         new Spec { name = "Anglerfish", source = "Assets/Monsters of the Deep/Prefabs/Angler_Fish.prefab",
                    lengthVsShark = 1f, inFishSpawner = false },
+        // Made for this project (build_prey.py). Sizes are for playability, like the other prey.
+        new Spec { name = "Bristlemouth", source = GeneratedDir + "/bristlemouth.fbx", generated = true,
+                   lengthVsShark = 0.35f, inFishSpawner = true, nightMigrant = true, heightBand = new Vector2(20f, 75f), weight = 5f },
+        new Spec { name = "Firefly Squid", source = GeneratedDir + "/firefly_squid.fbx", generated = true,
+                   lengthVsShark = 0.4f, inFishSpawner = true, nightMigrant = true, heightBand = new Vector2(30f, 75f), weight = 4f },
+        new Spec { name = "Glass Squid", source = GeneratedDir + "/glass_squid.fbx", generated = true,
+                   lengthVsShark = 0.5f, inFishSpawner = true, nightMigrant = false, heightBand = new Vector2(0f, 45f), weight = 2f },
     };
 
     static ImportedCreaturesSetup()
@@ -67,8 +79,8 @@ public static class ImportedCreaturesSetup
     private static void AutoRun()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (SessionState.GetBool("SwitchShark.ImportedCreaturesChecked.v5", false)) return;
-        SessionState.SetBool("SwitchShark.ImportedCreaturesChecked.v5", true);
+        if (SessionState.GetBool("SwitchShark.ImportedCreaturesChecked.v6", false)) return;
+        SessionState.SetBool("SwitchShark.ImportedCreaturesChecked.v6", true);
 
         // Build when a pack is present but its prefab isn't, or the prefabs were built by an older version.
         bool anyPack = Specs.Any(s => AssetDatabase.LoadAssetAtPath<GameObject>(s.source) != null);
@@ -80,7 +92,7 @@ public static class ImportedCreaturesSetup
 
     private static string PrefabPath(Spec s) => $"{OutDir}/{s.name}.prefab";
 
-    [MenuItem("SwitchShark/Set Up Imported Creatures (Krill, Monsters of the Deep)")]
+    [MenuItem("SwitchShark/Set Up Imported Creatures (Krill, Monsters of the Deep, generated prey)")]
     public static void Run()
     {
         EnsureFolder(OutDir);
@@ -92,6 +104,7 @@ public static class ImportedCreaturesSetup
 
         foreach (Spec s in Specs)
         {
+            if (s.generated) s.controller = EnsureLoopingController(s);
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(s.source);
             if (source == null)
             {
@@ -159,6 +172,7 @@ public static class ImportedCreaturesSetup
                         r.sharedMaterials = Enumerable.Repeat(urp, r.sharedMaterials.Length).ToArray();
                 }
             }
+            if (s.generated) ApplyGeneratedMaterials(model, s.source.Substring(0, s.source.LastIndexOf('/')));
             // Measure in the pose the creature will actually swim in.
             SampleSwimPose(animator);
 
@@ -210,6 +224,75 @@ public static class ImportedCreaturesSetup
         finally
         {
             Object.DestroyImmediate(root);
+        }
+    }
+
+    /// <summary>
+    /// Generated prey: makes the FBX's Swim clip loop and builds an Animator controller that plays it.
+    /// Returns the controller's path (or null when the model has no clip).
+    /// </summary>
+    private static string EnsureLoopingController(Spec s)
+    {
+        if (AssetImporter.GetAtPath(s.source) is ModelImporter importer)
+        {
+            ModelImporterClipAnimation[] clips = importer.clipAnimations.Length > 0 ? importer.clipAnimations
+                                                                                  : importer.defaultClipAnimations;
+            if (clips.Length > 0 && (importer.clipAnimations.Length == 0 || clips.Any(c => !c.loopTime)))
+            {
+                foreach (ModelImporterClipAnimation c in clips) c.loopTime = true;
+                importer.clipAnimations = clips;
+                importer.SaveAndReimport();
+            }
+        }
+        AnimationClip clip = AssetDatabase.LoadAllAssetsAtPath(s.source).OfType<AnimationClip>()
+                                          .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        if (clip == null) { Debug.LogWarning($"[Creatures] {s.name}: no animation clip in {s.source}."); return null; }
+
+        string path = $"{OutDir}/{Safe(s.name)}.controller";
+        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) == null)
+            AnimatorController.CreateAnimatorControllerAtPathWithClip(path, clip);
+        return path;
+    }
+
+    /// <summary>
+    /// Generated prey: each material has PNGs of the same name next to the FBX - the colour map, and an
+    /// _Emission map for the light organs (bristlemouth belly lights, firefly squid dots, glass squid glow).
+    /// </summary>
+    private static void ApplyGeneratedMaterials(GameObject model, string folder)
+    {
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) return;
+        foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                string name = Safe(mats[i].name);
+                var colour = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{name}.png");
+                if (colour == null) continue;
+                string path = $"{MatDir}/{name}_Generated.mat";
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (m == null)
+                {
+                    m = new Material(lit);
+                    AssetDatabase.CreateAsset(m, path);
+                }
+                m.SetTexture("_BaseMap", colour);
+                m.SetColor("_BaseColor", Color.white);
+                m.SetFloat("_Smoothness", name.EndsWith("Eye") ? 0.85f : 0.45f);
+                var glow = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{name}_Emission.png");
+                if (glow != null)
+                {
+                    m.SetTexture("_EmissionMap", glow);
+                    m.SetColor("_EmissionColor", Color.white * 1.5f);
+                    m.EnableKeyword("_EMISSION");
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                }
+                EditorUtility.SetDirty(m);
+                mats[i] = m;
+            }
+            r.sharedMaterials = mats;
         }
     }
 

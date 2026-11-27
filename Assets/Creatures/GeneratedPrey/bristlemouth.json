@@ -1,0 +1,25 @@
+{
+  "asset": "bristlemouth",
+  "display_name": "Generalized bristlemouth (Cyclothone-type)",
+  "authorship": "Original project mesh and textures (procedural)",
+  "species_status": "generalized exhibit illustration, not a species identification",
+  "length_metres": 0.065,
+  "scale_status": "game size is set in Unity (ImportedCreaturesSetup)",
+  "bones": 6,
+  "triangles": 6644,
+  "animations": [
+    {
+      "name": "Swim",
+      "seconds": 1.6,
+      "loop": true
+    }
+  ],
+  "references": [
+    "https://ocean.si.edu/ocean-life/fish/bristlemouth",
+    "https://en.wikipedia.org/wiki/Cyclothone"
+  ],
+  "notes": [
+    "Bristlemouths are among the most numerous vertebrates on Earth; many migrate up at night.",
+    "Body depth, fins and light-organ rows are authored approximations, not a species diagnosis."
+  ]
+}

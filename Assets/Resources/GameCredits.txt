@@ -24,7 +24,7 @@ Project VR-303  ·  JAC OceanXplorer  ·  "Beneath the Surface" exhibit</color><
 hardware and software. The research fellow and research assistant helped improve it.</color></size>
 
 <color=#73F299><b>3D MODELS</b></color>
-<b>Lantern shark, lanternfish, prawn and other HD marine life</b>
+<b>Lantern shark, lanternfish, prawn, bristlemouth, firefly squid, glass squid</b>
 <size=85%>Made for this project (Lantern-Shark-3D-Mesh, Python + Blender)</size>
 <b>Antarctic Krill</b>  -  variableFlux  <size=85%>(Unity Asset Store)</size>
 <b>Monsters of the Deep</b>  -  Trideka (Jess Triska)

@@ -1,0 +1,24 @@
+{
+  "asset": "firefly_squid",
+  "display_name": "Generalized firefly squid (Watasenia-type)",
+  "authorship": "Original project mesh and textures (procedural)",
+  "species_status": "generalized exhibit illustration, not a species identification",
+  "length_metres": 0.075,
+  "scale_status": "game size is set in Unity (ImportedCreaturesSetup)",
+  "bones": 15,
+  "triangles": 6918,
+  "animations": [
+    {
+      "name": "Swim",
+      "seconds": 1.6,
+      "loop": true
+    }
+  ],
+  "references": [
+    "https://en.wikipedia.org/wiki/Firefly_squid"
+  ],
+  "notes": [
+    "Firefly squid are small squid covered in light organs; bright organs tip the fourth arm pair.",
+    "Light-organ layout, arm length and fins are authored approximations."
+  ]
+}

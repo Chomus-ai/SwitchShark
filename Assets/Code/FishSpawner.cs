@@ -100,6 +100,11 @@ public class FishSpawner : MonoBehaviour
     [Tooltip("A few prey also wait in the middle water (twilight zone, below the feeding zone): a riskier second " +
              "chance - fewer, spread out, and on the hunters' patrol band. Fraction of the feeding zone's prey.")]
     [SerializeField, Range(0f, 1f)] private float middlePreyFraction = 0.25f;
+    [Tooltip("Prey species of the middle water (empty = the night migrants). Hatchetfish and bristlemouths " +
+             "stay deeper than most migrants.")]
+    [SerializeField] private List<string> middleWaterSpecies = new List<string> { "Hatchetfish", "Bristlemouth", "Prawn" };
+    [Tooltip("Species of the rare deep-sea 'miracle' (empty = the night migrants). Not deep-sea scenery as well.")]
+    [SerializeField] private List<string> deepSeaSpecies = new List<string> { "Glass Squid", "Prawn" };
     [Tooltip("A rare 'miracle' in the deep sea: a lone prey that stayed down. Safe from the hunters, but rare.")]
     [SerializeField, Min(0)] private int deepPreyMax = 1;
     [Tooltip("Average seconds between deep-sea miracles (144 s = one game day). Very rare on purpose.")]
@@ -312,7 +317,7 @@ public class FishSpawner : MonoBehaviour
             Vector3 pos = prey ? PreySpawnPosition(kind) : RandomSpawnPosition();
             if (IsTooClose(pos)) continue;
 
-            FishSpecies chosen = PickSpecies(pos.y, prey);
+            FishSpecies chosen = PickSpecies(pos.y, kind);
             if (chosen == null) continue; // nothing lives at this height, try a new spot
 
             if (!poolDictionary.TryGetValue(chosen.prefab.GetEntityId(), out ObjectPool<GameObject> pool))
@@ -357,18 +362,18 @@ public class FishSpawner : MonoBehaviour
         return null;
     }
 
-    private FishSpecies PickSpecies(float y, bool prey)
+    private FishSpecies PickSpecies(float y, Kind kind)
     {
         float total = 0f;
         foreach (FishSpecies s in species)
-            total += Weight(s, y, prey);
+            total += Weight(s, y, kind);
 
         if (total <= 0f) return null;
 
         float roll = Random.Range(0f, total);
         foreach (FishSpecies s in species)
         {
-            float w = Weight(s, y, prey);
+            float w = Weight(s, y, kind);
             if (w <= 0f) continue;
             roll -= w;
             if (roll <= 0f) return s;
@@ -380,12 +385,26 @@ public class FishSpawner : MonoBehaviour
     /// Prey are the night migrants, whatever their usual height band (they rise at night - that's why the
     /// lantern shark follows them up). Deep residents are everything else (minus the excluded ones).
     /// </summary>
-    private float Weight(FishSpecies s, float y, bool prey)
+    private float Weight(FishSpecies s, float y, Kind kind)
     {
         if (s.prefab == null) return 0f;
-        if (prey)
-            return !HasNightMigrants || nightMigrants.Contains(s.name) ? Mathf.Max(0f, s.spawnWeight) : 0f;
-        return nightMigrants.Contains(s.name) || deepLifeExclude.Contains(s.name) ? 0f : s.WeightAt(y);
+        if (kind == Kind.Resident)
+            return nightMigrants.Contains(s.name) || deepSeaSpecies.Contains(s.name) || deepLifeExclude.Contains(s.name)
+                ? 0f : s.WeightAt(y);
+
+        // Each level has its own prey list; an empty list (or one with no models yet) means the night migrants.
+        List<string> list = kind == Kind.Middle ? middleWaterSpecies : kind == Kind.Deep ? deepSeaSpecies : nightMigrants;
+        if (!HasAny(list)) list = nightMigrants;
+        if (!HasAny(list)) return Mathf.Max(0f, s.spawnWeight);   // no migrants set up: anything is prey
+        return list.Contains(s.name) ? Mathf.Max(0f, s.spawnWeight) : 0f;
+    }
+
+    private bool HasAny(List<string> names)
+    {
+        if (names == null || names.Count == 0) return false;
+        foreach (FishSpecies s in species)
+            if (s.prefab != null && s.spawnWeight > 0f && names.Contains(s.name)) return true;
+        return false;
     }
 
     private bool HasNightMigrants
