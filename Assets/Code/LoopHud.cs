@@ -189,10 +189,12 @@ public class LoopHud : MonoBehaviour
         bool gameOver = state == GameState.Surface;
         bool hunting = swimming && dangers != null && dangers.PredatorHunting;   // hunters also hunt in the feeding zone
         bool exposed = shark != null && shark.IsExposed;
+        // At the top of the twilight zone: the sunlit water above is too bright for a lantern shark.
+        bool sunlit = shark != null && shark.AtLightLimit;
 
         Fade(clockGroup, swimming || gameOver ? 1f : 0f);
         Fade(bannerGroup, swimming ? 1f : 0f);
-        Fade(dangerGroup, swimming && (hunting || exposed) ? 0.75f + 0.25f * Mathf.Sin(Time.time * 10f) : 0f);
+        Fade(dangerGroup, swimming && (hunting || exposed || sunlit) ? 0.75f + 0.25f * Mathf.Sin(Time.time * 10f) : 0f);
         Fade(statusGroup, swimming ? 1f : 0f);
         Fade(factGroup, swimming ? 1f : 0f);
         Fade(radarGroup, swimming ? 1f : 0f);
@@ -212,6 +214,7 @@ public class LoopHud : MonoBehaviour
             if (hunting && hunter) dangerText.text = $"A HUNTER HAS SPOTTED YOU!  {DashHint()} and dive into the dark deep";
             else if (hunting) dangerText.text = $"A BIGGER SHARK IS HUNTING YOU!  {DashHint()} and steer away";
             else if (exposed) dangerText.text = "DAYLIGHT - HUNTERS CAN SEE YOU UP HERE!  Dive back into the deep";
+            else if (sunlit) dangerText.text = "TOO BRIGHT ABOVE - lantern sharks stay out of the sunlit zone";
         }
         if (!swimming) HideThreatFeedback();
         if (gameOver) UpdateGameOver();

@@ -54,6 +54,8 @@ public class DangerSpawner : MonoBehaviour
     [SerializeField] private float hunterNightSight = 5f;
     [Tooltip("How far a hunter sees on a full-moon night (GameManager.MoonLight).")]
     [SerializeField] private float hunterMoonSight = 12f;
+    [Tooltip("How far a hunter sees at night near the surface: the sunlit zone is brighter even at night (moon, stars).")]
+    [SerializeField] private float hunterSurfaceNightSight = 18f;
     [Tooltip("How far a hunter sees the lantern shark in full daylight.")]
     [SerializeField] private float hunterDaySight = 30f;
     [Tooltip("Chase speed at night / in full daylight. A boost (hold squeeze / Shift) outruns both for a while.")]
@@ -125,8 +127,20 @@ public class DangerSpawner : MonoBehaviour
     public bool HunterHunting { get; private set; }
 
     /// <summary>How far a hunter can see the lantern shark right now (follows the daylight).</summary>
-    public float HunterSight => gm == null ? hunterNightSight
-        : Mathf.Lerp(Mathf.Lerp(hunterNightSight, hunterMoonSight, gm.MoonLight), hunterDaySight, gm.Daylight);
+    public float HunterSight
+    {
+        get
+        {
+            if (gm == null) return hunterNightSight;
+            float night = Mathf.Lerp(hunterNightSight, hunterMoonSight, gm.MoonLight);
+            night = Mathf.Lerp(night, hunterSurfaceNightSight, Shallowness);      // brighter near the surface
+            return Mathf.Lerp(night, hunterDaySight * (1f + 0.3f * Shallowness), gm.Daylight);
+        }
+    }
+
+    /// <summary>0 at the top of the feeding zone (or deeper), 1 at the water surface: how bright the shark's water is.</summary>
+    public float Shallowness => gm == null || sharkT == null ? 0f
+        : Mathf.InverseLerp(gm.MaxHeight, OceanZones.SurfaceY, sharkT.position.y);
 
     /// <summary>0..1: how close the nearest predator is (1 = about to bite). Drives the red screen edges.</summary>
     public float PredatorThreat { get; private set; }
@@ -214,9 +228,10 @@ public class DangerSpawner : MonoBehaviour
         float day = gm.Daylight;
         if (IsSwimming(gm.CurrentState) && !shark.IsInDeep && Time.time >= nextHunterTime)
         {
-            float interval = Mathf.Lerp(hunterInterval.x, hunterInterval.y, day);
+            float pressure = Mathf.Max(day, Shallowness * 0.7f);   // more hunters by day, and in the bright sunlit water
+            float interval = Mathf.Lerp(hunterInterval.x, hunterInterval.y, pressure);
             nextHunterTime = Time.time + interval * Random.Range(0.7f, 1.3f);
-            int most = Mathf.RoundToInt(Mathf.Lerp(maxHunters.x, maxHunters.y, day));
+            int most = Mathf.RoundToInt(Mathf.Lerp(maxHunters.x, maxHunters.y, pressure));
             if (CountPredators(true) < most) SpawnHunter();
         }
 
@@ -499,13 +514,13 @@ public class DangerSpawner : MonoBehaviour
         return p;
     }
 
-    /// <summary>Hunters stay above the deep sea (they hunt by sight) and below the feeding zone's top.</summary>
+    /// <summary>Hunters stay above the deep sea (they hunt by sight), anywhere up to the surface.</summary>
     private Vector3 KeepInHunterWater(Vector3 p)
     {
         Terrain terrain = Terrain.activeTerrain;
         if (terrain != null)
             p.y = Mathf.Max(p.y, terrain.SampleHeight(p) + terrain.transform.position.y + 2f);
-        p.y = Mathf.Clamp(p.y, shark.HomeY + 1.5f, gm.MaxHeight - 1f);
+        p.y = Mathf.Clamp(p.y, shark.HomeY + 1.5f, OceanZones.SurfaceY - 2f);   // up to the surface, never into the deep
         return p;
     }
 

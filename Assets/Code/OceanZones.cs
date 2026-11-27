@@ -16,6 +16,8 @@ public static class OceanZones
 
     /// <summary>World height of the boundary between the midnight zone (below) and the twilight zone.</summary>
     public static float MidnightTopY => SurfaceY - (SurfaceY - SeabedY) * 2f / 3f;
+    /// <summary>Top of the twilight zone = bottom of the sunlit zone (200 m). Lantern sharks stay below it.</summary>
+    public static float TwilightTopY => SurfaceY - (SurfaceY - SeabedY) / 3f;
 
     // Real-ocean depth at the zone boundaries (top of each zone, then the seabed).
     static readonly float[] OceanDepthAtBoundary = { 0f, 200f, 1000f, 1800f };

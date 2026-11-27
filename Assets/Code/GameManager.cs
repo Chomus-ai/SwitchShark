@@ -183,10 +183,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>Height of the feeding zone (the top of the climb). The shark can't swim above it.</summary>
+    /// <summary>The climb's goal: the feeding zone starts FeedingZoneDepth below this and reaches up to CeilingY.</summary>
     public float MaxHeight => maxHeight;
 
-    /// <summary>The feeding zone is the top of the climb, this deep: prey wait here, and the shark can eat here.</summary>
+    /// <summary>
+    /// The lantern shark's limit: the top of the twilight zone (200 m). The sunlit zone above is too bright -
+    /// its animals are background the shark sees but never reaches.
+    /// </summary>
+    public float CeilingY => Mathf.Max(maxHeight, OceanZones.TwilightTopY - 1f);
+
+    /// <summary>The feeding zone (upper twilight) starts this far below MaxHeight and reaches up to CeilingY.</summary>
     public const float FeedingZoneDepth = 8f;
 
     /// <summary>True while the shark is in the feeding zone (at any time of day - by day it is risky).</summary>

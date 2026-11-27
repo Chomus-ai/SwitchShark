@@ -456,8 +456,9 @@ public class FishSpawner : MonoBehaviour
         float distance = Random.Range(eatDistanceAhead.x, eatDistanceAhead.y);
         Vector3 pos = shark.position + forward * distance + right * Random.Range(-eatLateralRange, eatLateralRange);
 
-        float top = gameManager != null ? gameManager.MaxHeight : surfaceHeight;
-        float zoneBottom = top - GameManager.FeedingZoneDepth;
+        // Feeding zone = the upper twilight: from FeedingZoneDepth below MaxHeight up to the shark's ceiling (200 m).
+        float top = gameManager != null ? gameManager.CeilingY : surfaceHeight;
+        float zoneBottom = (gameManager != null ? gameManager.MaxHeight : surfaceHeight) - GameManager.FeedingZoneDepth;
         float home = gameManager != null && gameManager.Shark != null ? gameManager.Shark.HomeY : OceanZones.MidnightTopY;
         if (kind == Kind.Deep)
         {
@@ -475,7 +476,7 @@ public class FishSpawner : MonoBehaviour
         else
             pos.y = Random.Range(zoneBottom + 1f, top - 0.5f);
 
-        pos.y = Mathf.Min(pos.y, surfaceHeight - surfaceMargin);
+        pos.y = Mathf.Min(pos.y, top - 0.5f);   // prey stay where the shark can reach them
         if (Terrain.activeTerrain != null)
         {
             float floorY = Terrain.activeTerrain.SampleHeight(pos) + Terrain.activeTerrain.transform.position.y;

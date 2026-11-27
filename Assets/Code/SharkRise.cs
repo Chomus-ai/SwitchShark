@@ -104,6 +104,9 @@ public class SharkRise : MonoBehaviour
     [Tooltip("Minimum gap kept between the spawn point and the seafloor below it.")]
     [SerializeField] private float spawnFloorGap = 3f;
 
+    /// <summary>True at the top of the twilight zone: the sunlit water above is too bright for a lantern shark.</summary>
+    public bool AtLightLimit => gameManager != null && transform.position.y >= gameManager.CeilingY - 0.3f;
+
     /// <summary>Current swimming speed (forward speed plus any boost). Handy for animation and effects.</summary>
     public float CurrentSpeed { get; internal set; }
 
@@ -474,8 +477,8 @@ public class SharkRise : MonoBehaviour
 
         Vector3 p = transform.position + direction * CurrentSpeed * dt;
         p.y = Mathf.Max(seabedY, p.y); // never below the seabed
-        // The feeding zone is the top: the shark always stays in the water.
-        p.y = Mathf.Min(p.y, gameManager.MaxHeight);
+        // Up to the top of the twilight zone (200 m): lantern sharks don't enter the bright sunlit zone.
+        p.y = Mathf.Min(p.y, gameManager.CeilingY);
 
         // 05:00 - 19:00 (dawn hour + day, not feeding time): an invisible wall at the top of the deep
         // sea - the twilight zone opens at feeding time. It holds once the shark is in the deep (a

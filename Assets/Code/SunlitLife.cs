@@ -36,7 +36,7 @@ public class SunlitLife : MonoBehaviour
     private readonly List<Animal> animals = new List<Animal>();
     private float nextSpawn;
 
-    private static float SunlitTopOfTwilight => OceanZones.SurfaceY - (OceanZones.SurfaceY - OceanZones.SeabedY) / 3f;
+    private static float SunlitTopOfTwilight => OceanZones.TwilightTopY;   // above the lantern shark's ceiling
 
     private void Start()
     {
