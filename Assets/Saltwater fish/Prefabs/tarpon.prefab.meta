@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 158bddc8c18e0fc44b5c48d450e4cb29
+timeCreated: 1560501159
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/tarpon.prefab
+  uploadId: 541226

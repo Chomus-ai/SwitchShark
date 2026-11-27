@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 7cd05b56c6de13f4c96b4edae77e849a
+timeCreated: 1560501067
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/great white shark.prefab
+  uploadId: 541226

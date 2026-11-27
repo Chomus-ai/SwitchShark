@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: b21096a47bb972f4b9f3b9d548304e49
+timeCreated: 1560501143
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/loggerhead.prefab
+  uploadId: 541226

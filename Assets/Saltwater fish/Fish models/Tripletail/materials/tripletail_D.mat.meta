@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 910729b5f5be10f42af7e74fe28ebcb4
+timeCreated: 1498736518
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Tripletail/materials/tripletail_D.mat
+  uploadId: 541226

@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 64abb6a1a80834c48b8c0b0769c207d1
+timeCreated: 1520315934
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Nurse shark/Materials/nurse shark_color.mat
+  uploadId: 541226

@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: bc57c823b8cf8a94fa1c2fdc61f834e9
+timeCreated: 1560501146
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/marlin.prefab
+  uploadId: 541226

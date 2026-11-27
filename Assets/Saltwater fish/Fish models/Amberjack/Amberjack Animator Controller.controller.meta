@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 22e607d616e812e4ca7e7b09776fdaff
+timeCreated: 1520316047
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Amberjack/Amberjack Animator Controller.controller
+  uploadId: 541226

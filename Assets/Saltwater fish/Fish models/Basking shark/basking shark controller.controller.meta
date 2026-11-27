@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: f6253fd772deb4448a41e359cfa92629
+timeCreated: 1560422339
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Basking shark/basking shark controller.controller
+  uploadId: 541226

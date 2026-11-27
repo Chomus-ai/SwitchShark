@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: bc3e649c578809f40af0c877deaeb818
+timeCreated: 1560501156
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/swordfish.prefab
+  uploadId: 541226

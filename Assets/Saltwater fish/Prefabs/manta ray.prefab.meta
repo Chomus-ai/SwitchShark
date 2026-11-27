@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 2d09e563a4b17944292e06dee5e49ab4
+timeCreated: 1560601633
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/manta ray.prefab
+  uploadId: 541226

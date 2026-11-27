@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: c27edca28d444e94aaa9f8a985cb50f0
+timeCreated: 1520316160
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Tuna/Tuna Animator Controller.controller
+  uploadId: 541226

@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: ec87b8cc3c2798047b76865dccd4e0ee
+timeCreated: 1560501151
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/nurse shark.prefab
+  uploadId: 541226

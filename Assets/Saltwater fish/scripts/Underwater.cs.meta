@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 3e1b39eebd6c9c147b7d2b7eeea0d4e8
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/scripts/Underwater.cs
+  uploadId: 541226

@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 24e2d36f3b2423e49a5ea03bea113b00
+timeCreated: 1520316139
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Swordfish/Swordfish Animator Controller.controller
+  uploadId: 541226

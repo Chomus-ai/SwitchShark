@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: fa8e54db7278a8b40887633428484fc5
+timeCreated: 1560501127
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/king fish.prefab
+  uploadId: 541226

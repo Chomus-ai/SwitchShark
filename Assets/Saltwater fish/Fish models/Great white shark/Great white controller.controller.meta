@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: f1d443433d2093c4f8142baaecd9645c
+timeCreated: 1560422117
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Great white shark/Great white controller.controller
+  uploadId: 541226

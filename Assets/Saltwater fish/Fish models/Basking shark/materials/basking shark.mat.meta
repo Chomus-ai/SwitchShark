@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 6fa70f79358ad804b877abbfbfc758b5
+timeCreated: 1560336111
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Basking shark/materials/basking shark.mat
+  uploadId: 541226

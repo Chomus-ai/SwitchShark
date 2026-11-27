@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: ffddef3e74e51c34ca7e1f436b8d6ec0
+timeCreated: 1520316089
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Marlin/Marlin Animator Controller.controller
+  uploadId: 541226

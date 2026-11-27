@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: e611f2e58897d6940b86ea3b2fa10acf
+timeCreated: 1560501080
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/basking shark.prefab
+  uploadId: 541226

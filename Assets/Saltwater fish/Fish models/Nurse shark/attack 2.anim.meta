@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 08bc8e569f7ea09448fc8661ab0c5d1b
+timeCreated: 1560428010
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 7400000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Nurse shark/attack 2.anim
+  uploadId: 541226

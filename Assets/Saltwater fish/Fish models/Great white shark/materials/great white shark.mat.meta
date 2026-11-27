@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: a39dd1d3836de5448bb09a3d218c0201
+timeCreated: 1560336120
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Great white shark/materials/great white shark.mat
+  uploadId: 541226

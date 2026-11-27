@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: bab78e9d439c915419003a58c19dd297
+timeCreated: 1560501110
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/dorado.prefab
+  uploadId: 541226

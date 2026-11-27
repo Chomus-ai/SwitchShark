@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: f19e661378c077a48ae93a1de4021fa9
+timeCreated: 1560501133
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/leatherback.prefab
+  uploadId: 541226

@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 676e47f22dff4d74dbee38818b8406c1
+timeCreated: 1560601620
+licenseType: Store
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Prefabs/eagle ray.prefab
+  uploadId: 541226

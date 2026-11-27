@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: ee3a82007264b3742a9efff3c5467dff
+timeCreated: 1520316059
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 238411
+  packageName: Saltwater Fish URP Complete Pack
+  packageVersion: 1.0
+  assetPath: Assets/Saltwater fish/Fish models/Kingfish/Kingfish Animator Controller.controller
+  uploadId: 541226
