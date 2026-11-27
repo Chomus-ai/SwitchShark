@@ -30,6 +30,12 @@ public class PlayerInputProvider : ControllerInputProvider
 
     public bool UsingHardware => mode == ControlMode.Arduino;
 
+    /// <summary>
+    /// True on the frame the physical controller is squeezed, whatever mode is selected.
+    /// Lets the title screen pick Arduino automatically when someone squeezes it.
+    /// </summary>
+    public bool HardwarePressedThisFrame => HardwareConnected && hardwareInput.ActionPressedThisFrame;
+
     public override bool Connected => UsingHardware
         ? HardwareConnected
         : mode == ControlMode.KeyboardAndMouse && (Keyboard.current != null || Mouse.current != null);
@@ -39,10 +45,16 @@ public class PlayerInputProvider : ControllerInputProvider
         get
         {
             if (mode == ControlMode.Unselected) return false;
-            if (UsingHardware)
-                return HardwareConnected && hardwareInput.ActionPressedThisFrame;
-
             Keyboard keyboard = Keyboard.current;
+
+            if (UsingHardware)
+            {
+                // Like the students' original version, Space always works as a backup to the
+                // squeeze: start, skip the intro, boost. It is never shown to players.
+                bool spaceBackup = keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
+                return HardwareConnected && (hardwareInput.ActionPressedThisFrame || spaceBackup);
+            }
+
             bool keyPressed = keyboard != null &&
                 (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame ||
                  keyboard.numpadEnterKey.wasPressedThisFrame);

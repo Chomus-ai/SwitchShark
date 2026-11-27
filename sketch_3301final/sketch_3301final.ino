@@ -21,6 +21,16 @@
 //   'R' -> restart the whole session: re-calibrate the IMU AND re-inflate /
 //          re-settle the airbag (replaces the old "port open resets the board"
 //          behaviour, which is not reliable on every OS)
+//   'M' -> heartbeat: on the menu - keep pumping toward full pressure
+//   'G' -> heartbeat: game running - slow top-ups only
+//   'H' -> heartbeat without a mode (keeps the current mode)
+//          Unity sends M or G twice a second while it is running.
+//   'X' -> game stopped: pump off and stay idle
+//
+// PUMP SAFETY: the pump only ever runs while Unity is connected. After power-up
+//          or a reset the airbag stays WAITING_FOR_UNITY (pump off) until the first byte from
+//          Unity arrives. It goes back to WAITING_FOR_UNITY on 'X', or when nothing has been
+//          heard from Unity for HOST_TIMEOUT ms (Unity stopped or crashed).
 //
 // AIRBAG:  the bag leaks slowly, so the pump gives tiny, rate-limited "doses"
 //          whenever the pressure sags below the learned target. There is no
@@ -344,6 +354,14 @@ const int   TOPUP_MAX_WEAK = 20;                 // this many weak doses in a ro
 const unsigned long TOPUP_LOCKOUT = 30000;      // ms to pause dosing after that
 const float BASELINE_TRACK = 0.002;             // per 10 ms tick, about a 5 s time constant
 
+// Menu mode: keep pumping toward full pressure (INITIAL_TARGET). Doses are longer and
+// closer together than in the game, with a pause after each so a squeeze can still be detected.
+// Pumping never counts as a squeeze: after every dose the pressure settles and the
+// squeeze baseline is reset before squeeze detection resumes.
+const unsigned long MENU_TOPUP_PULSE = 300;     // ms of pumping per dose on the menu
+const unsigned long MENU_TOPUP_SETTLE = 250;    // longer pulse -> longer settle, so a dose can't look like a squeeze
+const unsigned long MENU_TOPUP_MIN_GAP = 900;   // ms from one dose start to the next (leaves ~350 ms to catch a squeeze)
+
 // Timing
 const unsigned long DEBOUNCE = 50;
 const unsigned long SETTLE_TIME = 600;
@@ -379,6 +397,7 @@ bool dosePending = false;
 int weakDoses = 0;
 
 enum State {
+  WAITING_FOR_UNITY,               // Unity not connected: pump off, no squeeze detection
   INITIAL_INFLATION,
   SETTLING,
   READY,
@@ -386,8 +405,14 @@ enum State {
   FINISHED
 };
 
-State state = INITIAL_INFLATION;
+State state = WAITING_FOR_UNITY;
 State afterSettling = READY;
+
+// ---------- Link to Unity ----------
+const unsigned long HOST_TIMEOUT = 3000;   // ms without any byte from Unity -> pump off, idle
+bool hostLinked = false;
+unsigned long lastHostByte = 0;
+bool menuMode = false;                     // true while Unity shows the title / control menu
 
 void pumpOn() {
   digitalWrite(in1, HIGH);
@@ -432,10 +457,26 @@ void startAirbagSession() {
   }
 }
 
+// Pump off and stop all airbag activity until Unity connects again.
+void enterIdle() {
+  pumpOff();
+  state = WAITING_FOR_UNITY;
+  squeezing = false;
+  squeezeStart = 0;
+  releaseStart = 0;
+  dosePending = false;
+}
+
 void updateAirbag(unsigned long now) {
   int raw = analogRead(pressurePin);
 
   filteredPressure = 0.2 * raw + 0.8 * filteredPressure;
+
+  // Unity not connected: keep the pump off, no top-ups, no squeezes.
+  if (state == WAITING_FOR_UNITY) {
+    pumpOff();
+    return;
+  }
 
   // Stop pumping at configured ceiling (only announce/transition once)
   if (filteredPressure >= MAX_PRESSURE && state != FINISHED) {
@@ -480,8 +521,12 @@ void updateAirbag(unsigned long now) {
         if (dosePending) {
           dosePending = false;
           float gain = filteredPressure - pressureBeforeDose;
-          Serial.print(F("# dose gain="));
-          Serial.println(gain, 1);
+          // Game mode keeps the original per-dose message; on the menu (a dose every
+          // 0.9 s) it would flood Unity's Console, so it is skipped there.
+          if (!menuMode) {
+            Serial.print(F("# dose gain="));
+            Serial.println(gain, 1);
+          }
           if (gain < TOPUP_MIN_GAIN) {
             if (++weakDoses >= TOPUP_MAX_WEAK) {
               weakDoses = 0;
@@ -521,11 +566,14 @@ void updateAirbag(unsigned long now) {
           // stays consistent as the bag deflates between doses.
           baseline += BASELINE_TRACK * (filteredPressure - baseline);
 
-          // Slow top-up: one small dose when the bag has sagged below target.
+          // Top-up: one dose when the bag is below target. On the menu, aim for full
+          // pressure and dose often; in the game, hold the learned target slowly.
+          float goal = menuMode ? max(targetPressure, (float)INITIAL_TARGET) : targetPressure;
+          unsigned long gap = menuMode ? MENU_TOPUP_MIN_GAP : TOPUP_MIN_GAP;
           if (now >= topupBlockedUntil &&
-              now - lastDoseTime >= TOPUP_MIN_GAP &&
+              now - lastDoseTime >= gap &&
               now - lastSqueezeEnd >= POST_SQUEEZE_QUIET &&
-              filteredPressure < targetPressure - TOPUP_DEADBAND &&
+              filteredPressure < goal - TOPUP_DEADBAND &&
               filteredPressure < MAX_PRESSURE - FINISHED_RECOVERY_MARGIN) {
             pressureBeforeDose = filteredPressure;
             dosePending = true;
@@ -559,11 +607,11 @@ void updateAirbag(unsigned long now) {
 
     // 4. Brief pump dose
     case PUMPING:
-      if (now - pumpStart >= TOPUP_PULSE) {
+      if (now - pumpStart >= (menuMode ? MENU_TOPUP_PULSE : TOPUP_PULSE)) {
         pumpOff();
         state = SETTLING;
         afterSettling = READY;
-        settleDuration = TOPUP_SETTLE;
+        settleDuration = menuMode ? MENU_TOPUP_SETTLE : TOPUP_SETTLE;
         settleStart = now;
       }
       break;
@@ -600,14 +648,46 @@ void restartSession() {
   Serial.println(F("# SESSION RESTART"));
 }
 
-void readCommands() {
+void readCommands(unsigned long now) {
   while (Serial.available()) {
     char c = Serial.read();
+
+    if (c == 'X') {                       // game stopped
+      hostLinked = false;
+      menuMode = false;
+      enterIdle();
+      Serial.println(F("# GAME STOPPED - PUMP OFF"));
+      continue;
+    }
+
+    // Any other byte means Unity is running. The first one starts the airbag session.
+    lastHostByte = now;
+    if (!hostLinked) {
+      hostLinked = true;
+      Serial.println(F("# UNITY CONNECTED"));
+      if (c != 'R') startAirbagSession();  // 'R' below starts it anyway
+    }
+
     if (c == 'C') {
       startCalibration();
     } else if (c == 'R') {
       restartSession();
+    } else if (c == 'M') {
+      if (!menuMode) Serial.println(F("# MENU - KEEP PUMPING"));
+      menuMode = true;
+    } else if (c == 'G') {
+      if (menuMode) Serial.println(F("# GAME - SLOW TOP-UP"));
+      menuMode = false;
     }
+    // 'H' (plain heartbeat) needs nothing more.
+  }
+
+  // Unity stopped or crashed without saying so: never leave the pump running.
+  if (hostLinked && now - lastHostByte > HOST_TIMEOUT) {
+    hostLinked = false;
+    menuMode = false;
+    enterIdle();
+    Serial.println(F("# NO SIGNAL FROM UNITY - PUMP OFF"));
   }
 }
 
@@ -665,14 +745,16 @@ void setup() {
   // Bytes that arrived during the delays above may be a partial packet
   packetIndex = 0;
 
-  // Begin initial inflation (IMU calibration starts by itself: calibrated == false)
-  startAirbagSession();
+  // Do NOT inflate yet: the pump only runs once Unity is connected (see readCommands).
+  // IMU calibration starts by itself (calibrated == false).
+  enterIdle();
+  Serial.println(F("# WAITING FOR UNITY (pump off)"));
 }
 
 void loop() {
   unsigned long now = millis();
 
-  readCommands();
+  readCommands(now);
   readImu();                       // every pass: keeps the 64-byte buffer drained
   updateMotion(now);
 

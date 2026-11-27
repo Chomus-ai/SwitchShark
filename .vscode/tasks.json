@@ -1,0 +1,17 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Upload Arduino sketch",
+            "detail": "Compile sketch_3301final.ino and upload it to the Arduino Uno (close Unity first)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "Bypass",
+                "-File", "${workspaceFolder}/sketch_3301final/upload.ps1"
+            ],
+            "problemMatcher": []
+        }
+    ]
+}

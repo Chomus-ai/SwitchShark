@@ -18,7 +18,9 @@ using UnityEngine;
 /// Port selection (works on Windows, macOS and Linux):
 ///   1. If Port Name is set AND that port currently exists, it is used.
 ///   2. Otherwise the port is auto-detected (usbmodem / usbserial / wchusbserial
-///      on macOS, ttyACM / ttyUSB on Linux, first COM port on Windows).
+///      on macOS, ttyACM / ttyUSB on Linux; on Windows USB serial ports from the
+///      device registry, Arduino boards first, Bluetooth COM ports skipped).
+///   3. A port that sends nothing for 5 s is dropped and the next candidate is tried.
 ///   Leave Port Name empty to always auto-detect.
 ///
 /// Session restart on connect:
@@ -61,10 +63,18 @@ public class ArduinoController : MonoBehaviour
     [SerializeField] private bool logArduinoMessages = true;
 
     [Header("Per-player calibration")]
-    [Tooltip("Drag the GameManager here. Each time the game enters Intro (a new player has just squeezed), " +
-         "the Arduino re-measures its neutral pose.")]
+    [Tooltip("Leave empty to find the GameManager automatically. Each time the game enters Intro (a new player " +
+         "has just squeezed), the Arduino re-measures its neutral pose.")]
     [SerializeField] private GameManager gameManager;
     [SerializeField] private bool recalibrateOnIntro = true;
+
+    // Pump control. Twice a second Unity tells the Arduino whether the menu ('M': keep
+    // pumping toward full) or the game ('G': slow top-ups only) is showing. That message is
+    // also the "Unity is running" signal: without it for 3 s the Arduino turns the pump off.
+    // 'X' is sent when Play mode stops / the game quits, so the pump stops immediately.
+    private const float HeartbeatSeconds = 0.5f;
+    private volatile string heartbeat = "H";
+    private long lastHeartbeatTicks;
 
     // ---- Latest values (refreshed once per frame in Update) ----
     /// <summary>Angles in degrees relative to the Arduino's neutral pose.</summary>
@@ -104,6 +114,7 @@ public class ArduinoController : MonoBehaviour
 
     // Restart-on-connect state (reader thread only, except the volatile flag).
     private volatile bool sawBootMarker;
+    private bool receivedAnyLine;
     private bool restartCheckPending;
     private long openedTicks;
 
@@ -114,40 +125,129 @@ public class ArduinoController : MonoBehaviour
     // Port selection
     // ------------------------------------------------------------------
 
+    // If an opened port delivers no line at all within this time, it is assumed to be the
+    // wrong device (e.g. a Bluetooth COM port) and the next candidate is tried.
+    private const float NoDataTimeoutSeconds = 5f;
+
+    // Rotates through the candidate list when a port turns out to be silent.
+    private int candidateIndex;
+
     /// <summary>
     /// Picks the serial port to open. Called from the reader thread on every (re)connect
     /// attempt, so an Arduino plugged in later or on a different USB port is still found.
     /// </summary>
-    private static string ResolvePort(string preferred)
+    private string ResolvePort(string preferred)
+    {
+        string[] candidates = GetCandidatePorts(preferred);
+        if (candidates.Length == 0) return null;
+        if (candidateIndex >= candidates.Length) candidateIndex = 0;
+        return candidates[candidateIndex];
+    }
+
+    /// <summary>Serial ports worth trying, best first.</summary>
+    private static string[] GetCandidatePorts(string preferred)
     {
         string[] ports;
-        try { ports = SerialPort.GetPortNames(); }
+        try { ports = SerialPort.GetPortNames().Distinct().ToArray(); }
         catch (Exception e)
         {
             Debug.LogWarning("[ArduinoController] Could not list serial ports: " + e.Message);
-            return null;
+            return new string[0];
         }
 
+        var result = new System.Collections.Generic.List<string>();
+
         // 1. Honour the manual override, but only if that port actually exists right now.
-        if (!string.IsNullOrWhiteSpace(preferred) && ports.Contains(preferred))
-            return preferred;
+        if (!string.IsNullOrWhiteSpace(preferred) && ports.Contains(preferred.Trim()))
+            result.Add(preferred.Trim());
 
         // 2. macOS: prefer the call-out device (/dev/cu.*). The /dev/tty.* twin can
         //    block while waiting for a carrier signal, so it is skipped.
-        string unixPort = ports.FirstOrDefault(p =>
+        result.AddRange(ports.Where(p =>
             p.StartsWith("/dev/cu.", StringComparison.Ordinal) &&
-            (p.Contains("usbmodem") || p.Contains("usbserial") || p.Contains("wchusbserial")));
-        if (unixPort != null) return unixPort;
+            (p.Contains("usbmodem") || p.Contains("usbserial") || p.Contains("wchusbserial"))));
 
         // 3. Linux: USB CDC devices (Arduino Uno) and USB serial adapters.
-        string linuxPort = ports.FirstOrDefault(p =>
+        result.AddRange(ports.Where(p =>
             p.StartsWith("/dev/ttyACM", StringComparison.Ordinal) ||
-            p.StartsWith("/dev/ttyUSB", StringComparison.Ordinal));
-        if (linuxPort != null) return linuxPort;
+            p.StartsWith("/dev/ttyUSB", StringComparison.Ordinal)));
 
-        // 4. Windows: first COM port.
-        return ports.FirstOrDefault(p => p.StartsWith("COM", StringComparison.OrdinalIgnoreCase));
+        // 4. Windows: USB serial ports (Arduino boards first), never Bluetooth.
+        string[] comPorts = ports
+            .Where(p => p.StartsWith("COM", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => int.TryParse(p.Substring(3), out int n) ? n : int.MaxValue)
+            .ToArray();
+        if (comPorts.Length > 0)
+        {
+            WindowsUsbPorts(out var arduinoPorts, out var usbPorts, out var bluetoothPorts);
+            result.AddRange(comPorts.Where(arduinoPorts.Contains));
+            result.AddRange(comPorts.Where(usbPorts.Contains));
+            // Unknown COM ports last (registry unreadable, PCI serial, ...). Bluetooth is skipped.
+            result.AddRange(comPorts.Where(p => !bluetoothPorts.Contains(p)));
+        }
+
+        return result.Distinct().ToArray();
     }
+
+    /// <summary>
+    /// Reads the Windows device registry to find out which COM ports are USB serial
+    /// devices. Arduino boards (and common clones) are reported separately.
+    /// </summary>
+    private static void WindowsUsbPorts(out System.Collections.Generic.HashSet<string> arduino,
+                                        out System.Collections.Generic.HashSet<string> usb,
+                                        out System.Collections.Generic.HashSet<string> bluetooth)
+    {
+        var cmp = StringComparer.OrdinalIgnoreCase;
+        arduino = new System.Collections.Generic.HashSet<string>(cmp);
+        usb = new System.Collections.Generic.HashSet<string>(cmp);
+        bluetooth = new System.Collections.Generic.HashSet<string>(cmp);
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+        // Arduino SA / Arduino LLC, WCH CH340, Silicon Labs CP210x, FTDI.
+        string[] arduinoVids = { "VID_2341", "VID_2A03", "VID_1A86", "VID_10C4", "VID_0403" };
+        try
+        {
+            CollectPorts(@"SYSTEM\CurrentControlSet\Enum\USB", usb, arduino, arduinoVids);
+            CollectPorts(@"SYSTEM\CurrentControlSet\Enum\FTDIBUS", usb, arduino, arduinoVids);
+            CollectPorts(@"SYSTEM\CurrentControlSet\Enum\BTHENUM", bluetooth, null, null);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[ArduinoController] Could not read USB device list: " + e.Message);
+        }
+#endif
+    }
+
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+    // Enum\<bus>\<device id>\<instance>\Device Parameters\PortName = "COM5"
+    private static void CollectPorts(string busKey,
+                                     System.Collections.Generic.HashSet<string> all,
+                                     System.Collections.Generic.HashSet<string> preferred,
+                                     string[] preferredIds)
+    {
+        using (var bus = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(busKey))
+        {
+            if (bus == null) return;
+            foreach (string deviceId in bus.GetSubKeyNames())
+            {
+                using (var device = bus.OpenSubKey(deviceId))
+                {
+                    if (device == null) continue;
+                    foreach (string instance in device.GetSubKeyNames())
+                    {
+                        using (var parameters = device.OpenSubKey(instance + @"\Device Parameters"))
+                        {
+                            if (!(parameters?.GetValue("PortName") is string portName)) continue;
+                            all.Add(portName);
+                            if (preferred != null && preferredIds.Any(id =>
+                                    deviceId.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0))
+                                preferred.Add(portName);
+                        }
+                    }
+                }
+            }
+        }
+    }
+#endif
 
     private void Awake()
     {
@@ -158,7 +258,8 @@ public class ArduinoController : MonoBehaviour
         }
         Instance = this;
 
-        Debug.Log("[ArduinoController] Available ports: " + string.Join(", ", SerialPort.GetPortNames()));
+        Debug.Log("[ArduinoController] Available ports: " + string.Join(", ", SerialPort.GetPortNames()) +
+                  "  |  try order: " + string.Join(", ", GetCandidatePorts(portName)));
     }
 
     private void OnEnable()
@@ -169,6 +270,9 @@ public class ArduinoController : MonoBehaviour
         configuredRestartOnConnect = restartOnConnect;
 
         running = true;
+        // The scene slot is easy to leave empty, which silently disabled the per-player
+        // recalibration and the menu re-inflate, so find the GameManager automatically.
+        if (gameManager == null) gameManager = FindAnyObjectByType<GameManager>();
         if (gameManager != null) gameManager.StateChanged += HandleGameStateChanged;
         readThread = new Thread(ReadLoop) { IsBackground = true, Name = "ArduinoController serial reader" };
         readThread.Start();
@@ -231,9 +335,34 @@ public class ArduinoController : MonoBehaviour
                 }
             }
 
+            // Heartbeat with the pump mode. Only once the board has spoken, so nothing is
+            // sent while its bootloader runs right after the port opened.
+            long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (receivedAnyLine &&
+                nowTicks - lastHeartbeatTicks >= HeartbeatSeconds * System.Diagnostics.Stopwatch.Frequency)
+            {
+                lastHeartbeatTicks = nowTicks;
+                SendCommand(heartbeat);
+            }
+
+            // Wrong device? A port that has sent nothing at all since it was opened is
+            // probably not the Arduino (or the Arduino IDE Serial Monitor holds it) - try the next one.
+            if (!receivedAnyLine &&
+                (System.Diagnostics.Stopwatch.GetTimestamp() - openedTicks) >=
+                    NoDataTimeoutSeconds * System.Diagnostics.Stopwatch.Frequency)
+            {
+                Debug.LogWarning("[ArduinoController] No data from " + port.PortName + " after " +
+                                 NoDataTimeoutSeconds + " s - trying the next serial port.");
+                SafeClose();
+                candidateIndex++;
+                continue;
+            }
+
             try
             {
-                ParseLine(port.ReadLine());
+                string line = port.ReadLine();
+                receivedAnyLine = true;
+                ParseLine(line);
             }
             catch (TimeoutException)
             {
@@ -246,6 +375,9 @@ public class ArduinoController : MonoBehaviour
             }
         }
 
+        // Play mode stopped / game quitting: tell the Arduino to switch the pump off now
+        // (it would also do so by itself 3 s after the heartbeats stop).
+        SendCommand("X");
         SafeClose();
     }
 
@@ -255,7 +387,8 @@ public class ArduinoController : MonoBehaviour
         if (name == null)
         {
             // Nothing plugged in yet - stay quiet-ish and retry.
-            Debug.LogWarning("[ArduinoController] No Arduino serial port found (retrying every 2 s).");
+            Debug.LogWarning("[ArduinoController] No Arduino serial port found (retrying every 2 s). " +
+                             "Is the USB cable plugged in, and is the Arduino IDE Serial Monitor closed?");
             return false;
         }
 
@@ -271,6 +404,7 @@ public class ArduinoController : MonoBehaviour
             port.DiscardInBuffer();
 
             sawBootMarker = false;
+            receivedAnyLine = false;
             restartCheckPending = configuredRestartOnConnect;
             openedTicks = System.Diagnostics.Stopwatch.GetTimestamp();
 
@@ -281,8 +415,11 @@ public class ArduinoController : MonoBehaviour
         }
         catch (Exception e)
         {
+            // "Access denied" usually means another program (Arduino IDE Serial Monitor,
+            // a second Unity instance) already has the port open.
             Debug.LogWarning("[ArduinoController] Could not open " + name + ": " + e.Message);
             SafeClose();
+            candidateIndex++;   // try the next candidate on the following attempt
             return false;
         }
     }
@@ -363,6 +500,10 @@ public class ArduinoController : MonoBehaviour
 
         IsConnected = connected;
         ImuReady = connected && ready;
+
+        // Pump mode for the heartbeat: keep pumping on the menu, slow top-ups in the game.
+        heartbeat = gameManager == null ? "H"
+                  : gameManager.CurrentState == GameState.Title ? "M" : "G";
 
         // Fail-safe: no connection or not calibrated -> zeros.
         YawDeg = ImuReady ? yaw : 0f;

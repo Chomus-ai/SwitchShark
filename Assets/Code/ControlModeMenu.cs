@@ -27,6 +27,14 @@ public class ControlModeMenu : MonoBehaviour
     private TMP_Text startHint;
     private Button startButton;
     private readonly Image[] modeButtons = new Image[2];
+    private readonly Outline[] modeOutlines = new Outline[2];
+    private readonly TMP_Text[] modeLabels = new TMP_Text[2];
+    private static readonly string[] ModeLabelText = { "1  Arduino", "2  Keyboard & Mouse" };
+
+    // Highlighted option (0 = Arduino, 1 = Keyboard & Mouse). Arduino by default; key 2 or a
+    // click moves it to Keyboard & Mouse. A squeeze always means Arduino, like the students'
+    // original Arduino-only version.
+    private int highlighted;
     private TMP_Text desktopSteeringDiagram;
     private TMP_Text desktopBoostDiagram;
     private PlayerInputProvider.ControlMode displayedGuide = (PlayerInputProvider.ControlMode)(-1);
@@ -71,13 +79,25 @@ public class ControlModeMenu : MonoBehaviour
 
         if (gameManager.CurrentState == GameState.Title)
         {
+            // A squeeze always means "Arduino", exactly like the students' Arduino-only version.
+            // This runs before GameManager (execution order -50), so the same squeeze also
+            // starts the game.
+            if (input.HardwarePressedThisFrame)
+                SelectMode(0);
+
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null)
             {
                 if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
-                    input.Mode = PlayerInputProvider.ControlMode.Arduino;
+                    SelectMode(0);
                 if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame)
-                    input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
+                    SelectMode(1);
+
+                // Space backup (the students' original start key): with nothing chosen yet,
+                // Space plays with the Arduino if it is connected, otherwise keyboard & mouse.
+                if (input.Mode == PlayerInputProvider.ControlMode.Unselected &&
+                    keyboard.spaceKey.wasPressedThisFrame)
+                    SelectMode(input.HardwareConnected ? 0 : 1);
             }
         }
     }
@@ -101,7 +121,25 @@ public class ControlModeMenu : MonoBehaviour
 
     private void HandleStateChanged(GameState previous, GameState next)
     {
-        if (next == GameState.Title) input.Mode = PlayerInputProvider.ControlMode.Unselected;
+        if (next != GameState.Title) return;
+        input.Mode = PlayerInputProvider.ControlMode.Unselected;
+        highlighted = 0;     // back on Arduino for the next player
+    }
+
+    // Backup for a squeeze or Space: clicking START picks the highlighted option
+    // (Arduino or Keyboard & Mouse) and starts the game with it.
+    private void OnStartClicked()
+    {
+        if (input.HardwareConnected || input.Mode == PlayerInputProvider.ControlMode.Unselected)
+            SelectMode(highlighted);
+        gameManager.RequestStart();
+    }
+
+    /// <summary>0 = Arduino, 1 = Keyboard & Mouse. Also moves the highlight there.</summary>
+    private void SelectMode(int option)
+    {
+        highlighted = option;
+        input.Mode = (PlayerInputProvider.ControlMode)(option + 1);
     }
 
     private void Refresh()
@@ -110,21 +148,37 @@ public class ControlModeMenu : MonoBehaviour
         titlePanel.SetActive(title);
 
         for (int i = 0; i < modeButtons.Length; i++)
+        {
+            // Fill = selected mode; bright outline and arrows = highlighted option.
+            bool isHighlighted = i == highlighted;
             modeButtons[i].color = (int)input.Mode == i + 1 ? SelectedColor : ButtonColor;
+            modeOutlines[i].enabled = isHighlighted;
+            modeLabels[i].text = isHighlighted ? "> " + ModeLabelText[i] + " <" : ModeLabelText[i];
+            modeLabels[i].fontStyle = isHighlighted ? FontStyles.Bold : FontStyles.Normal;
+        }
 
         bool selected = input.Mode != PlayerInputProvider.ControlMode.Unselected;
-        status.text = !selected ? "Select Arduino or Keyboard & Mouse to begin." : input.UsingHardware
+        status.text = !selected
+            ? (input.HardwareConnected ? "Squeeze the shark to start."
+                                       : "Select Arduino or Keyboard & Mouse to begin.")
+            : input.UsingHardware
             ? (input.HardwareConnected ? "Arduino connected. Tilt to steer; squeeze to start or boost."
                                       : "Arduino not detected. Please check the USB cable and controller connection.")
+            : input.HardwareConnected
+            ? "Keyboard & mouse selected. Squeeze the shark to play with the Arduino instead."
             : "Keyboard & mouse selected.";
         status.color = selected && !input.Connected ? new Color(1f, 0.7f, 0.35f) : new Color(0.9f, 0.96f, 1f);
         instructions.text = !selected ? "" : input.UsingHardware
             ? "Tilt left / right to turn. Tilt up / down to climb / dive."
             : DesktopHelp;
-        startButton.interactable = input.Connected;
-        startHint.text = !selected ? "Choose a control option first" : input.UsingHardware
-            ? (input.HardwareConnected ? "Squeeze to start" : "Waiting for controller")
-            : "Space / Enter to start";
+        bool squeezeStarts = input.HardwareConnected && highlighted == 0;
+        // Arduino players have no keyboard or mouse, so whenever the controller is
+        // connected the hint must say what a squeeze will do.
+        startHint.text =
+              squeezeStarts ? "SQUEEZE TO START"
+            : input.Mode == PlayerInputProvider.ControlMode.KeyboardAndMouse ? "PRESS SPACE TO START"
+            : !selected ? "CHOOSE A CONTROL OPTION FIRST"
+            : "WAITING FOR CONTROLLER";
 
         bool playing = gameManager.CurrentState == GameState.Rise || gameManager.CurrentState == GameState.Intro;
         playHint.gameObject.SetActive(playing);
@@ -192,21 +246,30 @@ public class ControlModeMenu : MonoBehaviour
         panel.gameObject.AddComponent<Image>().color = PanelColor;
         Label("Heading", panel, "CHOOSE YOUR CONTROLS", 25f, new Vector2(0f, 109f), new Vector2(1000f, 34f));
 
-        string[] labels = { "1  Arduino", "2  Keyboard & Mouse" };
-        for (int i = 0; i < labels.Length; i++)
+        for (int i = 0; i < ModeLabelText.Length; i++)
         {
-            PlayerInputProvider.ControlMode selectedMode = (PlayerInputProvider.ControlMode)(i + 1);
-            Button button = Button(labels[i], panel, new Vector2((i - 0.5f) * 480f, 57f), new Vector2(450f, 52f));
-            button.onClick.AddListener(() => input.Mode = selectedMode);
+            int option = i;
+            Button button = Button(ModeLabelText[i], panel, new Vector2((i - 0.5f) * 480f, 57f), new Vector2(450f, 52f));
+            button.onClick.AddListener(() => SelectMode(option));
             modeButtons[i] = button.GetComponent<Image>();
+            modeLabels[i] = button.GetComponentInChildren<TMP_Text>();
+
+            Outline outline = button.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.55f, 0.95f, 1f, 1f);
+            outline.effectDistance = new Vector2(4f, -4f);
+            outline.enabled = false;
+            modeOutlines[i] = outline;
         }
 
         status = Label("Connection", panel, "", 22f, new Vector2(0f, 7f), new Vector2(1060f, 34f));
         instructions = Label("Instructions", panel, "", 21f, new Vector2(0f, -37f), new Vector2(1060f, 48f));
-        startButton = Button("START", panel, new Vector2(0f, -103f), new Vector2(324f, 48f));
-        startButton.onClick.AddListener(gameManager.RequestStart);
-        startHint = Label("Start hint", panel, "", 18f,
-                          new Vector2(368f, -103f), new Vector2(380f, 44f));
+        startButton = Button("START", panel, new Vector2(0f, -103f), new Vector2(520f, 52f));
+        startButton.onClick.AddListener(OnStartClicked);
+        // The start hint is the button's own label ("SQUEEZE TO START", ...).
+        startHint = startButton.GetComponentInChildren<TMP_Text>();
+        startHint.enableAutoSizing = true;
+        startHint.fontSizeMin = 14f;
+        startHint.fontSizeMax = 23f;
 
         playHint = Label("Play controls", canvasRoot.transform, "", 21f, Vector2.zero, new Vector2(1180f, 68f));
         playHint.rectTransform.anchorMin = playHint.rectTransform.anchorMax = new Vector2(0f, 0f);
