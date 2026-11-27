@@ -7,8 +7,10 @@ using UnityEngine;
 /// When the shark's trigger collider (e.g. a "Mouth" child) touches a fish that has
 /// an Edible component in the feeding zone (Eat state), the fish is eaten.
 ///
-/// STOMACH: holds up to 'stomachCapacity' prey and DIGESTS SLOWLY, following the game clock
-/// (digestPerGameHour). A full stomach can't take more until some is digested.
+/// STOMACH: holds up to 'stomachCapacity' prey and DIGESTS SLOWLY, following the game clock: the
+/// contents are spread evenly over the hours left until the next feeding time (19:00), so the stomach
+/// is exactly empty when the night starts again (anything left is finished then, DigestRemaining).
+/// A full stomach can't take more until some is digested.
 /// Each digested prey leaves a sinking FECAL PELLET and fires Digested(grams, inDeep):
 /// digested in the deep, its carbon is stored there (GameManager counts it); in shallow water
 /// it is recycled near the surface. That's how migrating animals move carbon to the deep sea.
@@ -20,10 +22,9 @@ public class SharkEater : MonoBehaviour
     [SerializeField] private GameManager gameManager;
 
     [Header("Stomach")]
-    [Tooltip("How many prey fit in the stomach at once.")]
+    [Tooltip("How many prey fit in the stomach at once. Digestion is spread evenly over the hours left " +
+             "until the next feeding time (19:00), so the stomach is exactly empty when the night starts again.")]
     [SerializeField, Min(1)] private int stomachCapacity = 12;
-    [Tooltip("Prey digested per GAME hour (follows the clock). 1 = a full stomach of 12 takes half a day.")]
-    [SerializeField, Min(0f)] private float digestPerGameHour = 1f;
 
     [Header("Carbon (the learning score)")]
     [Tooltip("Estimated grams of carbon in one prey animal. Rough guide: small deep-sea prey weigh a few " +
@@ -137,18 +138,40 @@ public class SharkEater : MonoBehaviour
         if (CanEatNow && biteAssistVsShark > 0f) BiteAssist();
         if (!Swimming || !IsDigesting) return;
 
-        // Digest slowly, following the game clock.
-        float amount = Mathf.Min(StomachContents, digestPerGameHour * gameManager.GameHoursPerSecond * Time.deltaTime);
+        // Digest slowly, following the game clock: whatever is in the stomach is spread evenly over the
+        // hours left until the next feeding time, so it is empty exactly when the night starts again.
+        float hoursLeft = Mathf.Max(0.05f, gameManager.HoursUntilFeedingStart);
+        float perGameHour = StomachContents / hoursLeft;
+        float amount = Mathf.Min(StomachContents, perGameHour * gameManager.GameHoursPerSecond * Time.deltaTime);
         StomachContents -= amount;
         digestProgress += amount;
 
         while (digestProgress >= 1f)
         {
             digestProgress -= 1f;
-            bool inDeep = shark != null && shark.IsInDeep;
-            DropPellet();
-            Digested?.Invoke(carbonPerPreyGrams, inDeep);
+            ReleasePellet(carbonPerPreyGrams);
         }
+    }
+
+    /// <summary>Called at feeding time (19:00): yesterday's meal is digested completely - the stomach is empty again.</summary>
+    public void DigestRemaining()
+    {
+        digestProgress += StomachContents;
+        StomachContents = 0f;
+        while (digestProgress >= 1f)
+        {
+            digestProgress -= 1f;
+            ReleasePellet(carbonPerPreyGrams);
+        }
+        if (digestProgress > 0.01f) ReleasePellet(carbonPerPreyGrams * digestProgress);
+        digestProgress = 0f;
+    }
+
+    private void ReleasePellet(float grams)
+    {
+        bool inDeep = shark != null && shark.IsInDeep;
+        DropPellet();
+        Digested?.Invoke(grams, inDeep);
     }
 
     /// <summary>Eats prey close in front of the mouth, so the player doesn't need a pixel-perfect hit.</summary>

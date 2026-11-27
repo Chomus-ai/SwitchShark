@@ -179,6 +179,16 @@ public class GameManager : MonoBehaviour
 
     /// <summary>Clock hour when feeding time starts (nightfall).</summary>
     public float FeedingStartHour => feedingStartHour;
+
+    /// <summary>Game hours until the next feeding time starts (0-24). The stomach digests to empty by then.</summary>
+    public float HoursUntilFeedingStart
+    {
+        get
+        {
+            float d = feedingStartHour - ClockHours;
+            return d <= 0f ? d + 24f : d;
+        }
+    }
     /// <summary>Clock hour when feeding ends (dawn).</summary>
     public float DawnHour => Dawn;
     /// <summary>Clock hour the shark must be back in the deep by (end of the dawn buffer, 07:00).</summary>
@@ -358,6 +368,7 @@ public class GameManager : MonoBehaviour
             case GameState.Day:
                 if (Crossed(before, clock, feedingStartHour))   // night has fallen: feeding time
                 {
+                    if (eater != null) eater.DigestRemaining();   // yesterday's meal is fully digested by 19:00
                     ChangeState(GameState.Rise);
                     if (sharkRise != null && DaysSurvived > 0) sharkRise.Heal(dayRestHeal);   // rested through the day
                 }
