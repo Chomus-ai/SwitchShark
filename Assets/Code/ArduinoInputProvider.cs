@@ -102,6 +102,16 @@ public class ArduinoInputProvider : ControllerInputProvider
         }
     }
 
+    /// <summary>True while the airbag is being squeezed (hold to boost).</summary>
+    public override bool ActionHeld
+    {
+        get
+        {
+            ArduinoController s = Src;
+            return s != null && s.IsConnected && s.ActionHeld;
+        }
+    }
+
     /// <summary>True for one frame each time the controller is rocked from one side to the other.</summary>
     public override bool RockedThisFrame => rocked;
 

@@ -83,6 +83,7 @@ public class JoyconInputProvider : ControllerInputProvider
 
     /// <summary>True for exactly one frame each time the action button goes down.</summary>
     public override bool ActionPressedThisFrame => actionPressed;
+    public override bool ActionHeld => actionHeldPrev;   // updated to the current state every frame
 
     /// <summary>
     /// True for one frame each time the controller is rocked from one side to the

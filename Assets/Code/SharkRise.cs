@@ -10,10 +10,13 @@ using UnityEngine.InputSystem;
 ///             Tilt the controller left/right (or A / D) to turn.
 ///             Tilt it up/down (or W / S) to pitch the nose up/down. Because the shark swims
 ///             along its nose, pitching up makes it climb.
-///             Squeezing (or Space) gives a short burst of speed.
-///   Return  : the same - at dawn the player swims back down to the deep (a one-hour buffer).
-///             Day: from sunrise, above the deep sea (IsInDeep false) the shark keeps losing
-///             health in the daylight (IsExposed). Nothing is ever forced.
+///             Holding the squeeze (or Left Shift) boosts. Boosting uses STAMINA - the shark's
+///             breath: squeeze = breathe out and dash, let go = breathe in and recover. At 0 the
+///             shark is out of breath and can't boost until it has recovered a little.
+///   Return  : the same - at dawn the player swims back down to the deep.
+///             Day: above the deep sea (IsExposed), sight-hunting predators can see the shark in
+///             the daylight and hunt it (DangerSpawner) - that is what sends it home, like in real life.
+///             Nothing is forced. (The old invisible wall and daylight damage are optional, off by default.)
 ///   Surface : (GAME OVER) the shark levels out and glides forward slowly, no input.
 /// GameManager's input source supplies steering and boost. Scenes without one
 /// retain the original keyboard and optional physical-controller controls.
@@ -45,13 +48,22 @@ public class SharkRise : MonoBehaviour
     [Tooltip("Seconds of smoothing on the pitch angle. Same as Turn Smoothing so up/down reacts as fast as left/right.")]
     [SerializeField] private float pitchSmoothing = 0.15f;  // was 0.25
 
-    [Header("Boost (button press / Space)")]
-    [Tooltip("Extra speed at the start of a burst. It fades out over Boost Duration.")]
+    [Header("Boost (hold the squeeze / Left Shift) and stamina (the shark's breath)")]
+    [Tooltip("Extra speed while boosting at full strength.")]
     [SerializeField] private float boostSpeedBonus = 4f;
-    [SerializeField] private float boostDuration = 0.6f;
-    [Tooltip("Debounce: minimum seconds between bursts. Presses sooner than this are ignored, " +
-             "so spamming the button can't keep the shark boosted.")]
-    [SerializeField] private float boostCooldown = 0.8f;
+    [Tooltip("Seconds for a boost to reach full strength after the squeeze / Shift goes down.")]
+    [SerializeField, Min(0.01f)] private float boostRampUp = 0.2f;
+    [Tooltip("Seconds for a boost to fade out after letting go (or running out of breath).")]
+    [SerializeField, Min(0.01f)] private float boostRampDown = 0.5f;
+    [SerializeField, Min(1f)] private float maxStamina = 100f;
+    [Tooltip("Stamina used per second while boosting. 100 / 30 = about 3.3 s of boost from full.")]
+    [SerializeField, Min(0f)] private float staminaDrainPerSecond = 30f;
+    [Tooltip("Stamina recovered per second while the squeeze / Shift is let go (breathing in).")]
+    [SerializeField, Min(0f)] private float staminaRegenPerSecond = 18f;
+    [Tooltip("Seconds after letting go before stamina starts to recover.")]
+    [SerializeField, Min(0f)] private float staminaRegenDelay = 0.5f;
+    [Tooltip("Out of breath at 0: no boost until stamina is back to this fraction of full.")]
+    [SerializeField, Range(0f, 1f)] private float outOfBreathRecovery = 0.3f;
 
     [Header("Visual flair (only used if 'Visual' is assigned)")]
     [Tooltip("Degrees of roll at full turn. Flip the sign if it leans the wrong way.")]
@@ -64,7 +76,12 @@ public class SharkRise : MonoBehaviour
     [SerializeField] private float predatorDamage = 25f;
     [Tooltip("Health restored by each prey eaten (SharkEater calls Heal).")]
     [SerializeField] private float healPerPrey = 12f;
-    [Tooltip("Daytime (not feeding time): health lost per second while above the deep sea (home depth).")]
+    [Tooltip("Old rule, off by default: lose health above the deep sea by day. Instead, sight-hunting " +
+             "predators (DangerSpawner) hunt a shark that stays up in the daylight.")]
+    [SerializeField] private bool daylightHurts = false;
+    [Tooltip("Old rule, off by default: an invisible wall at the top of the deep sea from 05:00 to 19:00.")]
+    [SerializeField] private bool invisibleDayWall = false;
+    [Tooltip("Only with Daylight Hurts: health lost per second while above the deep sea by day.")]
     [SerializeField] private float daylightDamagePerSecond = 6f;
     [Tooltip("How far above home depth the shark may drift in daytime before it starts losing health.")]
     [SerializeField] private float daylightMargin = 1f;
@@ -90,10 +107,24 @@ public class SharkRise : MonoBehaviour
     /// <summary>Current swimming speed (forward speed plus any boost). Handy for animation and effects.</summary>
     public float CurrentSpeed { get; internal set; }
 
-    /// <summary>1 right after a boost press, fading to 0. Handy for camera FOV kicks or particles.</summary>
-    public float BoostFraction => boostDuration > 0f ? Mathf.Clamp01(boostRemaining / boostDuration) : 0f;
+    /// <summary>How strong the boost is right now: 0 = none, 1 = full. Handy for camera FOV kicks or particles.</summary>
+    public float BoostFraction => boostLevel;
 
-    /// <summary>Daytime: true while the shark is above the deep sea and losing health in the daylight.</summary>
+    /// <summary>Stamina - the shark's breath. Boosting uses it; letting go of the squeeze / Shift refills it.</summary>
+    public float Stamina { get; private set; } = 100f;
+    public float MaxStamina => maxStamina;
+    /// <summary>0 = out of breath, 1 = full.</summary>
+    public float Stamina01 => maxStamina > 0f ? Mathf.Clamp01(Stamina / maxStamina) : 0f;
+    /// <summary>True while the squeeze / Shift is boosting the shark.</summary>
+    public bool IsBoosting { get; private set; }
+    /// <summary>True from running out of stamina until it is back to OutOfBreathRecovery.</summary>
+    public bool IsOutOfBreath { get; private set; }
+    /// <summary>The fraction of stamina needed to boost again after running out.</summary>
+    public float OutOfBreathRecovery => outOfBreathRecovery;
+    /// <summary>Fired when stamina runs out.</summary>
+    public event System.Action OutOfBreath;
+
+    /// <summary>Daytime: true while the shark is above the deep sea, where sight hunters can see it in the daylight.</summary>
     public bool IsExposed { get; private set; }
 
     /// <summary>Daytime: true while the invisible wall at the top of the deep sea is holding the shark.</summary>
@@ -162,7 +193,8 @@ public class SharkRise : MonoBehaviour
         away = away.sqrMagnitude > 0.001f ? away.normalized : -HorizontalForward();
         knockVelocity = (away + Vector3.down * 0.8f).normalized * knockbackSpeed;
         stunRemaining = stunDuration;
-        boostRemaining = 0f;
+        boostLevel = 0f;
+        IsBoosting = false;
         HitsTaken++;
 
         float damage = what == "predator" ? predatorDamage : jellyfishDamage;
@@ -178,8 +210,10 @@ public class SharkRise : MonoBehaviour
     private float smoothedTurn;
     private float pitchAngle;       // degrees, positive = nose up
     private float bank;
-    private float boostRemaining;
-    private float lastBoostTime = float.NegativeInfinity;
+    private float boostLevel;            // 0..1, ramps up while boosting and fades after
+    private float sinceHeld;             // seconds since the squeeze / Shift was last held
+    // The squeeze that starts the game must be let go once before it can boost.
+    private bool boostNeedsRelease = true;
 
     // Ignore input on the frame a state changes, so the press that starts
     // the game (Intro -> Rise) doesn't also trigger the first boost.
@@ -201,6 +235,7 @@ public class SharkRise : MonoBehaviour
         startRotation = transform.rotation;
         seabedY = startPosition.y;
         CurrentSpeed = 0f;
+        ResetStamina();
 
         if (startBetweenZones) MoveStartBetweenZones();
     }
@@ -269,8 +304,7 @@ public class SharkRise : MonoBehaviour
             HitsTaken = 0;
             smoothedTurn = 0f;
             pitchAngle = 0f;
-            boostRemaining = 0f;
-            lastBoostTime = float.NegativeInfinity;
+            ResetStamina();
         }
 
         if (next == GameState.Rise)
@@ -291,8 +325,54 @@ public class SharkRise : MonoBehaviour
             NotifyTeleported();
             smoothedTurn = 0f;
             pitchAngle = 0f;
-            boostRemaining = 0f;
+            ResetStamina();
         }
+    }
+
+    /// <summary>A new game: full breath, no boost, and the starting squeeze must be let go first.</summary>
+    private void ResetStamina()
+    {
+        Stamina = maxStamina;
+        IsOutOfBreath = false;
+        IsBoosting = false;
+        boostLevel = 0f;
+        sinceHeld = staminaRegenDelay;
+        boostNeedsRelease = true;
+    }
+
+    /// <summary>
+    /// Hold to boost, using stamina - the shark's breath. Squeeze = breathe out and dash;
+    /// let go = breathe in (stamina refills after a short delay). At 0 the shark is out of breath:
+    /// no boost until stamina is back to 'outOfBreathRecovery' and the squeeze has been let go.
+    /// </summary>
+    private void UpdateBoost(bool held, float dt)
+    {
+        if (!held) boostNeedsRelease = false;
+        IsBoosting = held && !boostNeedsRelease && !IsOutOfBreath && Stamina > 0f;
+
+        if (held) sinceHeld = 0f;
+        else sinceHeld += dt;
+
+        if (IsBoosting)
+        {
+            Stamina = Mathf.Max(0f, Stamina - staminaDrainPerSecond * dt);
+            if (Stamina <= 0f)
+            {
+                IsBoosting = false;
+                IsOutOfBreath = true;
+                boostNeedsRelease = true;
+                OutOfBreath?.Invoke();
+            }
+        }
+        else if (!held && sinceHeld >= staminaRegenDelay)
+        {
+            Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * dt);
+        }
+
+        if (IsOutOfBreath && Stamina >= maxStamina * outOfBreathRecovery) IsOutOfBreath = false;
+
+        boostLevel = IsBoosting ? Mathf.MoveTowards(boostLevel, 1f, dt / boostRampUp)
+                                : Mathf.MoveTowards(boostLevel, 0f, dt / boostRampDown);
     }
 
     private void Update()
@@ -331,9 +411,14 @@ public class SharkRise : MonoBehaviour
     {
         float dt = Time.deltaTime;
 
+        // --- Boost: hold the squeeze (or Left Shift). It uses stamina, the shark's breath. ---
+        bool held = (keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.spaceKey.isPressed))
+                    || (ControllerReady && Input.ActionHeld);
+
         // --- Stunned after a sting / bite: no control, slowed, knocked away and down. ---
         if (stunRemaining > 0f)
         {
+            UpdateBoost(false, dt);   // no boost while stunned, but the shark keeps breathing
             stunRemaining -= dt;
             CurrentSpeed = forwardSpeed * 0.3f;
             pitchAngle = Mathf.MoveTowards(pitchAngle, -20f, 60f * dt);
@@ -347,20 +432,8 @@ public class SharkRise : MonoBehaviour
             return;
         }
 
-        // --- Boost: a press starts a short burst of extra speed (with a cooldown). ---
-        bool tap = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
-                   || (ControllerReady && Input.ActionPressedThisFrame);
-
-        if (tap && Time.time - lastBoostTime >= boostCooldown)
-        {
-            boostRemaining = boostDuration;
-            lastBoostTime = Time.time;
-        }
-
-        // Quadratic fade: strong at the start of the burst, easing out smoothly.
-        float boost = BoostFraction;
-        CurrentSpeed = forwardSpeed + boostSpeedBonus * boost * boost;
-        boostRemaining = Mathf.Max(0f, boostRemaining - dt);
+        UpdateBoost(held, dt);
+        CurrentSpeed = forwardSpeed + boostSpeedBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
 
         // --- Steering (left/right): tilt or A / D, smoothed. ---
         float turnInput = 0f;
@@ -410,7 +483,7 @@ public class SharkRise : MonoBehaviour
         GameState now = gameManager.CurrentState;
         if (now == GameState.Return || now == GameState.Day)
         {
-            if (IsInDeep) dayWall = true;
+            if (invisibleDayWall && IsInDeep) dayWall = true;
             if (dayWall) p.y = Mathf.Min(p.y, HomeY + daylightMargin * 0.5f);
         }
         transform.position = p;
@@ -427,7 +500,7 @@ public class SharkRise : MonoBehaviour
     {
         // From sunrise (Day state) the shark must be in the deep; the dawn hour (Return) is the buffer.
         IsExposed = gameManager.CurrentState == GameState.Day && !IsInDeep;
-        if (IsExposed) Health = Mathf.Max(0f, Health - daylightDamagePerSecond * dt);
+        if (IsExposed && daylightHurts) Health = Mathf.Max(0f, Health - daylightDamagePerSecond * dt);
     }
 
     private void UpdateSurface()
@@ -435,7 +508,8 @@ public class SharkRise : MonoBehaviour
         float dt = Time.deltaTime;
 
         // Level out and coast forward slowly for the arrival moment.
-        boostRemaining = Mathf.Max(0f, boostRemaining - dt);
+        boostLevel = Mathf.MoveTowards(boostLevel, 0f, dt / boostRampDown);
+        IsBoosting = false;
         pitchAngle = Mathf.MoveTowards(pitchAngle, 0f, 30f * dt);
         smoothedTurn = Mathf.MoveTowards(smoothedTurn, 0f, 2f * dt);
 

@@ -59,12 +59,14 @@ public class SharkEater : MonoBehaviour
     /// <summary>Prey eaten tonight (since midnight).</summary>
     public int EatenCount { get; private set; }
 
-    public int StomachCapacity => stomachCapacity;
+    /// <summary>Extra stomach room as the shark grows (GameManager.Growth).</summary>
+    public int ExtraCapacity { get; set; }
+    public int StomachCapacity => stomachCapacity + ExtraCapacity;
     /// <summary>Prey currently in the stomach (goes down slowly as it is digested).</summary>
     public float StomachContents { get; private set; }
     /// <summary>0 = empty, 1 = full.</summary>
-    public float Fullness => Mathf.Clamp01(StomachContents / stomachCapacity);
-    public bool IsFull => StomachContents >= stomachCapacity - 0.001f;
+    public float Fullness => Mathf.Clamp01(StomachContents / StomachCapacity);
+    public bool IsFull => StomachContents >= StomachCapacity - 0.001f;
     public bool IsDigesting => StomachContents > 0.001f;
 
     /// <summary>Estimated grams of carbon in the stomach right now.</summary>
@@ -210,7 +212,7 @@ public class SharkEater : MonoBehaviour
 
         Score += points;
         EatenCount++;
-        StomachContents = Mathf.Min(stomachCapacity, StomachContents + 1f);
+        StomachContents = Mathf.Min(StomachCapacity, StomachContents + 1f);
         speciesCounts[species] = (speciesCounts.TryGetValue(species, out int n) ? n : 0) + 1;
 
         // Food heals the wounds from the deep.
@@ -223,7 +225,7 @@ public class SharkEater : MonoBehaviour
             AudioSource.PlayClipAtPoint(eatSound, position, eatSoundVolume);
 
         FishEaten?.Invoke(species, points);
-        Debug.Log($"[SharkEater] Ate {species}. Stomach {StomachContents:0.0}/{stomachCapacity}, tonight: {EatenCount}");
+        Debug.Log($"[SharkEater] Ate {species}. Stomach {StomachContents:0.0}/{StomachCapacity}, tonight: {EatenCount}");
         return true;
     }
 

@@ -21,9 +21,30 @@ Keep the submitted `student-final` snapshot unchanged; continue new work on `mai
 ## Play
 
 Open [SwitchShark.unity](Assets/Scenes/SwitchShark.unity) and press **Play**.
-Choose **Arduino** or **Keyboard & Mouse** on the title screen. Each option shows
-its matching opening guide. Arduino mode waits for a connected controller and
-shows a connection message when none is detected.
+The main menu has **Start Game (Arduino)**, **Start Game (Keyboard & Mouse)**,
+**High Score**, **Credits** and **Exit**. Arduino players use only the controller:
+tilt up / down to move the highlight and squeeze to choose. A squeeze on either
+Start button starts the Arduino game. Arduino mode needs a connected controller
+and shows a connection message when none is detected.
+
+For the museum exhibit, tick **Museum Mode** on the `ControlModeMenu` component:
+it hides Start Game (Keyboard & Mouse) and Exit, so visitors only see Start Game
+(Arduino), High Score and Credits. The credits text is in
+[GameCredits.txt](Assets/Resources/GameCredits.txt) and can be edited without code.
+
+Nothing forces the shark home at dawn. Sight-hunting predators patrol the
+twilight and sunlit water: by day they see far and chase fast, at night they are
+nearly blind, and they never follow the shark into the dark deep. That is why lantern
+sharks feed at night. Each day is harder, each for a real reason: the shark grows and
+needs more prey, warming seas and fishing leave fewer prey, and moonlit nights help the
+hunters see. The Saltwater Fish pack supplies the hunters (swordfish, tuna, mako...) and
+the harmless life of the sunlit zone and shallow reefs (see `MarineLifeCatalog`).
+After GAME OVER, a run that makes the top 10 opens an on-screen
+keyboard (tilt to move, squeeze to pick a letter) to enter a name for the High Score board.
+
+The shark swims forward automatically. Boosting uses **stamina**, the shark's
+breath: hold the squeeze (Arduino) or Left Shift to dash, and let go to breathe
+in and refill it. At zero the shark is out of breath and can't boost until it recovers.
 
 For keyboard and mouse:
 
@@ -32,11 +53,9 @@ For keyboard and mouse:
 | W / S or up / down arrows | Climb / dive |
 | A / D or left / right arrows | Turn |
 | Hold right mouse and point away from screen centre | Steer and pitch |
-| Space, Enter or left click | Boost while swimming |
-| 1 / 2 on the title screen | Select Arduino / Keyboard & Mouse |
-
-Use the **Start** button, Space or Enter to begin in keyboard/mouse mode.
-The shark swims forward automatically.
+| Hold Left Shift | Boost while swimming (uses stamina) |
+| Up / down, Enter or click on the main menu | Choose an option |
+| 1 / 2 on the main menu | Start with Arduino / Keyboard & Mouse |
 
 ## Assets and source files
 

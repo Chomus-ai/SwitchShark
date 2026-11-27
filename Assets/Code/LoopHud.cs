@@ -6,7 +6,8 @@ using UnityEngine.UI;
 /// <summary>
 /// The game's HUD, built at runtime (GameManager adds it automatically, no scene setup needed):
 ///   Status  (top left, same size as the minimap block): lantern shark portrait
-///           (Resources/UI/LanternSharkIcon), HEALTH, STOMACH (digesting slowly) and CARBON stored
+///           (Resources/UI/LanternSharkIcon), HEALTH, STAMINA (the shark's breath, used by boosting),
+///           STOMACH (digesting slowly) and CARBON stored
 ///   Banner  (top centre, evenly spaced between the side panels): what to do now; news and
 ///           hits / heals flash on its second line (no pop-ups)
 ///   Danger  (under the banner): a predator is hunting you / too shallow in daylight
@@ -15,7 +16,7 @@ using UnityEngine.UI;
 ///           smaller fainter arrow = above (points up) / below (points down)
 ///   Clock   (bottom right): the time, DAY n, NIGHT / DAWN / DAY
 ///   Fact    (bottom centre): short lantern-shark facts for the current phase
-///   GAME OVER panel, and the high score on the Title screen.
+///   GAME OVER panel. (High scores are on the main menu, ControlModeMenu.)
 /// Works for Arduino and keyboard/mouse: it only reads game state (and names the dash button).
 /// </summary>
 public class LoopHud : MonoBehaviour
@@ -26,12 +27,13 @@ public class LoopHud : MonoBehaviour
     private DangerSpawner dangers;
 
     private GameObject root;
-    private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup, recordGroup;
+    private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup;
     private TMP_Text clockTime, clockLabel, bannerTitle, bannerObjective, dangerText;
-    private TMP_Text healthLabel, stomachLabel, carbonLabel, factText, recordText;
+    private TMP_Text healthLabel, staminaLabel, stomachLabel, carbonLabel, factText;
     private TMP_Text endTitle, endBody, endFact;
-    private RectTransform healthFill, stomachFill, healthBar, stomachBar, surviveMarker;
-    private Image healthFillImage, stomachFillImage;
+    private RectTransform healthFill, staminaFill, stomachFill, healthBar, staminaBar, stomachBar;
+    private RectTransform surviveMarker, recoverMarker;
+    private Image healthFillImage, staminaFillImage, stomachFillImage;
 
     private float factTimer;
     private int factIndex;
@@ -49,6 +51,13 @@ public class LoopHud : MonoBehaviour
     private const float RadarSize = 250f;
     private const float RadarRange = 32f;       // world units from the centre to the edge
     private const float SameDepthBand = 2.5f;   // within this height difference = "same depth"
+
+    // Danger you can feel without the radar: red (predator) / orange (obstacle) screen edges that
+    // grow as the threat closes in, a red flash when hit, and an arrow to a predator hunting off-screen.
+    private Image vignette;
+    private RectTransform threatArrow;
+    private Image threatArrowImage;
+    private float hitFlash;
 
     // News flashed on the banner's second line instead of pop-ups.
     private string flashText;
@@ -70,6 +79,8 @@ public class LoopHud : MonoBehaviour
     private static readonly Color Good = new Color(0.45f, 0.95f, 0.6f);
     private static readonly Color Danger = new Color(1f, 0.35f, 0.3f);    // predators (red)
     private static readonly Color Obstacle = new Color(1f, 0.66f, 0.2f);   // jellyfish / obstacles (orange)
+    private static readonly Color Breath = new Color(0.82f, 0.96f, 1f);    // stamina (the shark's breath)
+    private static readonly Color Breathless = new Color(0.5f, 0.56f, 0.62f);
 
     // Facts shown per phase (rotating). Kept general and accurate; see the research notes.
     private static readonly string[] RiseFacts =
@@ -83,18 +94,21 @@ public class LoopHud : MonoBehaviour
         "Lantern sharks eat krill, shrimp, small fish and squid.",
         "A small shark eats only a few percent of its body weight a day - its stomach fills up fast.",
         "Food is energy: eating heals the shark for the trip home.",
+        "Hunters that chase by sight see poorly in the dark - the night is the lantern shark's safest time to feed.",
     };
     private static readonly string[] ReturnFacts =
     {
         "At dawn the shark must hide in the deep again - in daylight it is easy to see.",
         "Animals that feed near the surface and swim back down carry carbon into the deep sea.",
         "Digestion takes hours - the deeper it happens, the longer that carbon stays down.",
+        "As the sun rises, sight hunters like tuna and bigger sharks can see again. Time to go deep!",
     };
     private static readonly string[] DayFacts =
     {
         "By day, lantern sharks stay in the dark deep sea, where daylight hunters can't see them.",
         "Fecal pellets sink fast: carbon digested in the deep can stay out of the air for centuries.",
         "Up in the sunlit water, a small shark is easy to spot - stay deep until night.",
+        "Hunters that chase by sight can't see into the dark deep sea. Darkness is the lantern shark's shield.",
     };
 
     private void Start()
@@ -112,6 +126,7 @@ public class LoopHud : MonoBehaviour
         {
             shark.Hurt += HandleHurt;
             shark.Healed += HandleHealed;
+            shark.OutOfBreath += HandleOutOfBreath;
         }
         gm.Announcement += HandleAnnouncement;
 
@@ -126,6 +141,7 @@ public class LoopHud : MonoBehaviour
         {
             shark.Hurt -= HandleHurt;
             shark.Healed -= HandleHealed;
+            shark.OutOfBreath -= HandleOutOfBreath;
         }
         if (gm != null) gm.Announcement -= HandleAnnouncement;
         if (root != null) Destroy(root);
@@ -136,6 +152,7 @@ public class LoopHud : MonoBehaviour
     private void HandleHurt(string what, float damage)
     {
         healthPulse = 1f;
+        hitFlash = 1f;
         Flash(what == "predator" ? $"BITTEN by a predator!  -{damage:0} health" : $"STUNG by a jellyfish!  -{damage:0} health", Danger, 2f);
     }
 
@@ -146,6 +163,10 @@ public class LoopHud : MonoBehaviour
     }
 
     private void HandleAnnouncement(string message, bool good) => Flash(message, good ? Good : Warm, 3.5f);
+
+    private void HandleOutOfBreath() =>
+        Flash(UsingArduino ? "OUT OF BREATH!  Let go of the squeeze so the shark can breathe"
+                           : "OUT OF BREATH!  Let go of SHIFT so the shark can breathe", Warm, 2.5f);
 
     private void Flash(string text, Color color, float seconds)
     {
@@ -161,8 +182,7 @@ public class LoopHud : MonoBehaviour
         GameState state = gm.CurrentState;
         bool swimming = state == GameState.Rise || state == GameState.Eat || state == GameState.Return || state == GameState.Day;
         bool gameOver = state == GameState.Surface;
-        bool hunting = (state == GameState.Rise || state == GameState.Return || state == GameState.Day) &&
-                       dangers != null && dangers.PredatorHunting;
+        bool hunting = swimming && dangers != null && dangers.PredatorHunting;   // hunters also hunt in the feeding zone
         bool exposed = shark != null && shark.IsExposed;
 
         Fade(clockGroup, swimming || gameOver ? 1f : 0f);
@@ -172,10 +192,6 @@ public class LoopHud : MonoBehaviour
         Fade(factGroup, swimming ? 1f : 0f);
         Fade(radarGroup, swimming ? 1f : 0f);
         Fade(endGroup, gameOver ? 1f : 0f);
-        Fade(recordGroup, state == GameState.Title && (gm.BestCarbonGrams > 0f || gm.BestDays > 0) ? 1f : 0f);
-
-        if (state == GameState.Title)
-            recordText.text = $"<size=70%>HIGH SCORE</size>\nCARBON  <b>{Grams(gm.BestCarbonGrams)}</b>   ·   DAYS  <b>{gm.BestDays}</b>";
 
         if (!swimming && !gameOver) return;
 
@@ -186,18 +202,26 @@ public class LoopHud : MonoBehaviour
             UpdateStatus();
             UpdateFact(state);
             UpdateRadar();
-            if (exposed) dangerText.text = "TOO SHALLOW IN DAYLIGHT - LOSING HEALTH!  Dive back into the deep";
+            UpdateThreatFeedback(hunting);
+            bool hunter = dangers != null && dangers.HunterHunting;
+            if (hunting && hunter) dangerText.text = $"A HUNTER HAS SPOTTED YOU!  {DashHint()} and dive into the dark deep";
             else if (hunting) dangerText.text = $"A BIGGER SHARK IS HUNTING YOU!  {DashHint()} and steer away";
-            if (exposed) healthPulse = Mathf.Max(healthPulse, 0.5f + 0.5f * Mathf.Sin(Time.time * 8f));
+            else if (exposed) dangerText.text = "DAYLIGHT - HUNTERS CAN SEE YOU UP HERE!  Dive back into the deep";
         }
+        if (!swimming) HideThreatFeedback();
         if (gameOver) UpdateGameOver();
     }
 
-    private string DashHint()
+    private bool UsingArduino
     {
-        var player = gm.InputProvider as PlayerInputProvider;
-        return player != null && player.UsingHardware ? "Squeeze to dash" : "Press SPACE to dash";
+        get
+        {
+            var player = gm != null ? gm.InputProvider as PlayerInputProvider : null;
+            return player != null && player.UsingHardware;
+        }
     }
+
+    private string DashHint() => UsingArduino ? "Hold the squeeze to dash" : "Hold SHIFT to dash";
 
     private void UpdateClock()
     {
@@ -210,7 +234,7 @@ public class LoopHud : MonoBehaviour
         if (h >= 18f && h < 19.5f) { label = "DUSK"; color = Warm; }
         else if (h >= 4.5f && h < 6f) { label = "DAWN"; color = Warm; }
         else if (h >= 6f && h < 18f) { label = "DAY"; color = Full; }
-        else { label = "NIGHT"; color = Glow; }
+        else { label = gm.MoonPhase; color = Glow; }   // moonlit nights help the hunters see
         clockLabel.text = $"<color=#E6F5FF>DAY {gm.CurrentDay}</color>\n<size=80%>{label}</size>";
         clockLabel.color = color;
     }
@@ -240,7 +264,7 @@ public class LoopHud : MonoBehaviour
                 bannerTitle.color = Warm;
                 objective = shark != null && shark.IsInDeep
                     ? $"Safe in the deep - stay here  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
-                    : $"Get below the twilight zone by {Hour(gm.ReturnDeadlineHour)} or lose health  ·  watch out for danger";
+                    : "Day is coming - hunters see well in daylight. Get back to the dark deep!";
                 break;
 
             default: // Day - not feeding time
@@ -249,7 +273,7 @@ public class LoopHud : MonoBehaviour
                 bannerTitle.text = soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
                 bannerTitle.color = soon ? Glow : Warm;
                 objective = shark != null && shark.IsExposed
-                    ? "Too shallow in daylight - dive back into the deep!"
+                    ? "Hunters can see you in the daylight - dive back into the deep!"
                     : shark != null && shark.AtDayWall
                     ? $"The twilight zone opens at feeding time ({Hour(open)}) - wait in the deep"
                     : $"Survive in the deep, avoid danger  ·  feeding time at {Hour(open)}";
@@ -270,6 +294,30 @@ public class LoopHud : MonoBehaviour
         healthLabel.text = $"HEALTH  <b>{Mathf.CeilToInt(shark != null ? shark.Health : 100f)}</b>";
         SetFill(healthFill, hp);
         healthFillImage.color = hp > 0.6f ? Good : hp > 0.3f ? Warm : Danger;
+
+        // Stamina: the shark's breath. Boosting uses it, letting go refills it.
+        if (shark != null)
+        {
+            float st = shark.Stamina01;
+            bool breathless = shark.IsOutOfBreath;
+            // Short notes (the panel is narrow); the banner explains "out of breath" in full.
+            string note = breathless ? "OUT OF BREATH - let go"
+                        : shark.IsBoosting ? "dashing"
+                        : st < 0.999f ? "breathing in"
+                        : UsingArduino ? "hold squeeze to dash" : "hold SHIFT to dash";
+            staminaLabel.text = $"STAMINA  <b>{Mathf.CeilToInt(st * 100f)}</b>  <size=80%>{note}</size>";
+            SetFill(staminaFill, st);
+            float blink = 0.6f + 0.4f * Mathf.Sin(Time.time * 10f);
+            staminaFillImage.color = breathless ? Color.Lerp(Breathless, Warm, 0.5f - 0.5f * blink) : shark.IsBoosting ? Glow : Breath;
+            staminaLabel.color = breathless ? Color.Lerp(Ink, Warm, blink) : Ink;
+
+            // Tick on the stamina bar while out of breath: boosting comes back from here.
+            recoverMarker.anchorMin = new Vector2(shark.OutOfBreathRecovery, 0f);
+            recoverMarker.anchorMax = new Vector2(shark.OutOfBreathRecovery, 1f);
+            recoverMarker.gameObject.SetActive(breathless);
+            float boost = shark.BoostFraction;
+            staminaBar.localScale = new Vector3(1f + 0.03f * boost, 1f + 0.25f * boost, 1f);
+        }
 
         if (eater != null)
         {
@@ -311,6 +359,56 @@ public class LoopHud : MonoBehaviour
         factTimer += Time.deltaTime;
         if (factTimer > 9f) { factTimer = 0f; factIndex = (factIndex + 1) % facts.Length; }
         factText.text = facts[factIndex];
+    }
+
+    // ---------- Danger you can feel: screen edges, hit flash, off-screen arrow ----------
+    private void UpdateThreatFeedback(bool hunting)
+    {
+        if (vignette == null) return;
+        float predator = dangers != null ? dangers.PredatorThreat : 0f;
+        float obstacle = dangers != null ? dangers.ObstacleThreat * 0.6f : 0f;
+        hitFlash = Mathf.MoveTowards(hitFlash, 0f, Time.deltaTime * 2.5f);
+
+        // Red for predators, orange for obstacles; pulses while a predator is hunting.
+        bool red = predator >= obstacle || hitFlash > 0.05f;
+        float threat = Mathf.Max(predator, obstacle);
+        float pulse = hunting ? 0.75f + 0.25f * Mathf.Sin(Time.time * 9f) : 1f;
+        float a = Mathf.Max(threat * 0.75f * pulse, hitFlash * 0.9f);
+        Color c = red ? Danger : Obstacle;
+        vignette.color = new Color(c.r, c.g, c.b, a);
+        vignette.enabled = a > 0.01f;
+
+        // Arrow at the screen edge towards a predator that is hunting from off-screen.
+        Camera cam = Camera.main;
+        bool showArrow = false;
+        if (hunting && cam != null && dangers != null && dangers.PredatorThreat > 0f)
+        {
+            Vector3 vp = cam.WorldToViewportPoint(dangers.PredatorThreatPosition);
+            bool behind = vp.z < 0f;
+            Vector2 dir = new Vector2(vp.x - 0.5f, vp.y - 0.5f);
+            if (behind) dir = -dir;
+            bool onScreen = !behind && vp.x > 0.06f && vp.x < 0.94f && vp.y > 0.08f && vp.y < 0.92f;
+            if (!onScreen && dir.sqrMagnitude > 1e-5f)
+            {
+                // Push the point to the screen's edge (inset), keeping its direction.
+                float k = 0.42f / Mathf.Max(Mathf.Abs(dir.x), Mathf.Abs(dir.y));
+                Vector2 at = new Vector2(0.5f, 0.5f) + dir * k;
+                threatArrow.anchorMin = threatArrow.anchorMax = at;
+                threatArrow.anchoredPosition = Vector2.zero;
+                threatArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);
+                float s = 1f + 0.15f * Mathf.Sin(Time.time * 9f);
+                threatArrow.localScale = new Vector3(s, s, 1f);
+                showArrow = true;
+            }
+        }
+        threatArrowImage.enabled = showArrow;
+    }
+
+    private void HideThreatFeedback()
+    {
+        if (vignette != null) vignette.enabled = false;
+        if (threatArrowImage != null) threatArrowImage.enabled = false;
+        hitFlash = 0f;
     }
 
     // ---------- Radar (heading-up: the shark is the arrow in the middle, ahead = up) ----------
@@ -422,7 +520,7 @@ public class LoopHud : MonoBehaviour
 
     // ------------------------------------------------------------------
     private CanvasGroup[] Groups() =>
-        new[] { clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup, recordGroup };
+        new[] { clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup };
 
     private void Build()
     {
@@ -435,31 +533,53 @@ public class LoopHud : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
+        // ---- Danger vignette: full screen, behind every panel. Coloured edges, clear centre.
+        RectTransform vig = Rect("Danger vignette", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        vig.anchorMin = Vector2.zero;
+        vig.anchorMax = Vector2.one;
+        vig.offsetMin = vig.offsetMax = Vector2.zero;
+        vignette = vig.gameObject.AddComponent<Image>();
+        vignette.sprite = MakeVignetteSprite(256);
+        vignette.raycastTarget = false;
+        vignette.enabled = false;
+
         // ---- Status: top left, mirroring the minimap block (336 x 236 at 24 px from the corner).
         RectTransform status = Panel(root.transform, "Status", new Vector2(0f, 1f), new Vector2(0f, 1f),
                                      new Vector2(Margin, -Margin), new Vector2(SideWidth, SideHeight), out statusGroup);
         Texture2D icon = Resources.Load<Texture2D>("UI/LanternSharkIcon");
         if (icon != null)
         {
-            float w = 230f, h = Mathf.Min(52f, w * icon.height / Mathf.Max(1f, icon.width));
+            float w = 230f, h = Mathf.Min(44f, w * icon.height / Mathf.Max(1f, icon.width));
             w = h * icon.width / Mathf.Max(1f, icon.height);
             RectTransform iconRect = Rect("Lantern shark", status, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                                          new Vector2(0f, -12f), new Vector2(w, h));
+                                          new Vector2(0f, -8f), new Vector2(w, h));
             RawImage iconImage = iconRect.gameObject.AddComponent<RawImage>();
             iconImage.texture = icon;
             iconImage.raycastTarget = false;
         }
-        healthBar = StatRow(status, 34f, out healthLabel, out healthFill, out healthFillImage);
-        stomachBar = StatRow(status, -24f, out stomachLabel, out stomachFill, out stomachFillImage);
-        carbonLabel = Label(status, "Carbon", 20f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, -90f), new Vector2(300f, 30f));
+        // Four rows in the same 336 x 236 panel: health, stamina, stomach, carbon.
+        healthBar = StatRow(status, 50f, out healthLabel, out healthFill, out healthFillImage);
+        staminaBar = StatRow(status, 4f, out staminaLabel, out staminaFill, out staminaFillImage);
+        stomachBar = StatRow(status, -42f, out stomachLabel, out stomachFill, out stomachFillImage);
+        carbonLabel = Label(status, "Carbon", 19f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, -96f), new Vector2(300f, 28f));
         carbonLabel.color = Good;
-        foreach (TMP_Text t in new[] { carbonLabel, stomachLabel, healthLabel })
+        foreach (TMP_Text t in new[] { carbonLabel, stomachLabel, staminaLabel, healthLabel })
         {
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.enableAutoSizing = true;
             t.fontSizeMin = 12f;
-            t.fontSizeMax = 20f;
+            t.fontSizeMax = 19f;
         }
+
+        // White tick on the stamina bar while out of breath = where boosting comes back.
+        recoverMarker = Rect("Recover marker", staminaBar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                             Vector2.zero, new Vector2(4f, 10f));
+        recoverMarker.offsetMin = new Vector2(-2f, -5f);
+        recoverMarker.offsetMax = new Vector2(2f, 5f);
+        Image recoverTick = recoverMarker.gameObject.AddComponent<Image>();
+        recoverTick.color = Color.white;
+        recoverTick.raycastTarget = false;
+        recoverMarker.gameObject.SetActive(false);
 
         // White tick on the stomach bar = what must be eaten tonight to survive the day.
         surviveMarker = Rect("Survive marker", stomachBar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -527,12 +647,6 @@ public class LoopHud : MonoBehaviour
         dangerText = Label(danger, "Text", 22f, FontStyles.Bold, TextAlignmentOptions.Center, Vector2.zero, new Vector2(bannerWidth - 20f, 46f));
         dangerText.color = new Color(1f, 0.85f, 0.8f);
 
-        // ---- High score: top right on the Title screen (the minimap is hidden there).
-        RectTransform record = Panel(root.transform, "High score", new Vector2(1f, 1f), new Vector2(1f, 1f),
-                                     new Vector2(-Margin, -Margin), new Vector2(460f, 84f), out recordGroup);
-        recordText = Label(record, "Text", 24f, FontStyles.Normal, TextAlignmentOptions.Center, Vector2.zero, new Vector2(440f, 80f));
-        recordText.color = Good;
-
         // ---- Fact line: bottom centre, above the controls hint, between the radar and the clock.
         RectTransform fact = Empty(root.transform, "Fact", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                                    new Vector2(0f, 96f), new Vector2(1180f, 40f), out factGroup);
@@ -551,6 +665,14 @@ public class LoopHud : MonoBehaviour
         meImg.color = Glow;
         meImg.raycastTarget = false;
         sharkMarker = me;
+
+        // ---- Off-screen predator arrow (placed at the screen edge each frame, see UpdateThreatFeedback).
+        threatArrow = Rect("Predator arrow", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56f, 56f));
+        threatArrowImage = threatArrow.gameObject.AddComponent<Image>();
+        threatArrowImage.sprite = arrowSprite;
+        threatArrowImage.color = Danger;
+        threatArrowImage.raycastTarget = false;
+        threatArrowImage.enabled = false;
 
         // ---- GAME OVER: centre.
         RectTransform endPanel = Panel(root.transform, "Game over", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -576,6 +698,24 @@ public class LoopHud : MonoBehaviour
                 float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
                 float outer = Mathf.Clamp01((r - d) / edge);
                 float a = thickness <= 0f ? outer : outer * Mathf.Clamp01((d - (r - thickness * r)) / edge);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    /// <summary>White at the screen's edges fading to clear in the middle (tinted red / orange by threat).</summary>
+    private static Sprite MakeVignetteSprite(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;   // -1..1
+                float d = Mathf.Sqrt(u * u * 0.8f + v * v * 0.8f);                       // 0 centre .. ~1.26 corner
+                float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.15f, d));
                 px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
             }
         tex.SetPixels32(px);
@@ -646,8 +786,8 @@ public class LoopHud : MonoBehaviour
     /// <summary>A full-width stat in the status panel: label on top, bar underneath.</summary>
     private static RectTransform StatRow(Transform parent, float y, out TMP_Text label, out RectTransform fill, out Image fillImage)
     {
-        label = Label(parent, "Label", 20f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, y), new Vector2(300f, 28f));
-        return Bar(parent, new Vector2(0f, y - 26f), new Vector2(300f, 16f), out fill, out fillImage);
+        label = Label(parent, "Label", 19f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, y), new Vector2(300f, 24f));
+        return Bar(parent, new Vector2(0f, y - 22f), new Vector2(300f, 14f), out fill, out fillImage);
     }
 
     private static RectTransform Bar(Transform parent, Vector2 pos, Vector2 size, out RectTransform fill, out Image fillImage)

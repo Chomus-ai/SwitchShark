@@ -36,6 +36,16 @@ public class PlayerInputProvider : ControllerInputProvider
     /// </summary>
     public bool HardwarePressedThisFrame => HardwareConnected && hardwareInput.ActionPressedThisFrame;
 
+    /// <summary>The controller's tilt, whatever mode is selected (the main menu uses it before a mode is chosen).</summary>
+    public float HardwarePitch => HardwareConnected ? hardwareInput.Pitch : 0f;
+    public float HardwareSteer => HardwareConnected ? hardwareInput.Steer : 0f;
+
+    /// <summary>The controller's current hold counts as level, whatever mode is selected (main menu).</summary>
+    public void CalibrateHardwareTilt()
+    {
+        if (HardwareConnected) hardwareInput.CalibrateTilt();
+    }
+
     public override bool Connected => UsingHardware
         ? HardwareConnected
         : mode == ControlMode.KeyboardAndMouse && (Keyboard.current != null || Mouse.current != null);
@@ -64,6 +74,23 @@ public class PlayerInputProvider : ControllerInputProvider
             bool mouseAllowed = gameManager != null && gameManager.CurrentState != GameState.Title;
             return keyPressed || (mouseAllowed && Mouse.current != null &&
                                   Mouse.current.leftButton.wasPressedThisFrame);
+        }
+    }
+
+    /// <summary>
+    /// Hold to boost. Arduino: the squeeze is held (Space is the hidden backup).
+    /// Keyboard and mouse: Left Shift is held.
+    /// </summary>
+    public override bool ActionHeld
+    {
+        get
+        {
+            if (mode == ControlMode.Unselected) return false;
+            Keyboard keyboard = Keyboard.current;
+            if (UsingHardware)
+                return HardwareConnected &&
+                       (hardwareInput.ActionHeld || (keyboard != null && keyboard.spaceKey.isPressed));
+            return keyboard != null && keyboard.leftShiftKey.isPressed;
         }
     }
 

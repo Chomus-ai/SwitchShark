@@ -82,6 +82,20 @@ public class GameManager : MonoBehaviour
     [Tooltip("Health restored at midnight for having rested through the day.")]
     [SerializeField] private float dayRestHeal = 25f;
 
+    [Header("Harder day by day (each change has a real reason)")]
+    [Tooltip("The shark is growing, and a bigger body needs more food: one more prey needed per night " +
+             "(and one more fits in the stomach) every this many days survived. 0 = never.")]
+    [SerializeField, Min(0)] private int growEveryDays = 2;
+    [SerializeField, Min(0)] private int maxGrowth = 6;
+    [Tooltip("Ocean warming and fishing are shrinking krill and lanternfish stocks: prey per night drops by " +
+             "this fraction for each day survived...")]
+    [SerializeField, Range(0f, 0.3f)] private float preyDeclinePerDay = 0.08f;
+    [Tooltip("...but never below this fraction of the first night.")]
+    [SerializeField, Range(0.1f, 1f)] private float minPreyAbundance = 0.5f;
+    [Tooltip("Days from one new moon to the next. Moonlit nights let the sight hunters see better " +
+             "(real migrating animals stay deeper on bright moonlit nights). The game starts at new moon.")]
+    [SerializeField, Min(2)] private int moonCycleDays = 8;
+
     [Header("Deep-sea dangers")]
     [Tooltip("A bigger predator that hunts the shark in the deep. Any fish/shark model works " +
              "(e.g. one from the Asset Store). Leave empty for no predator.")]
@@ -90,6 +104,10 @@ public class GameManager : MonoBehaviour
     [SerializeField] private System.Collections.Generic.List<GameObject> extraPredators = new System.Collections.Generic.List<GameObject>();
     [Tooltip("Stinging jellyfish drifting in the shark's path. Leave empty for none.")]
     [SerializeField] private GameObject jellyfishPrefab;
+    [Tooltip("Sea animals from the Saltwater Fish pack (filled automatically in the editor). Hunters become " +
+             "sight-hunting predators (DangerSpawner); the rest are sunlit-zone and reef scenery (SunlitLife). " +
+             "See MarineLifeCatalog for each animal's role and size.")]
+    [SerializeField] private System.Collections.Generic.List<GameObject> marineLife = new System.Collections.Generic.List<GameObject>();
 
     [Header("State enter events (hook up cameras, UI, controllers here)")]
     [Tooltip("Idle screen: show the title card, reset the shark pose, switch to the idle camera.")]
@@ -137,6 +155,21 @@ public class GameManager : MonoBehaviour
     public GameObject PredatorPrefab => predatorPrefab;
     public GameObject JellyfishPrefab => jellyfishPrefab;
 
+    /// <summary>Sea animals from the Saltwater Fish pack (hunters and scenery, see MarineLifeCatalog).</summary>
+    public System.Collections.Generic.List<GameObject> MarineLifePrefabs => marineLife;
+
+    /// <summary>How much the shark has grown: extra prey needed per night (and extra stomach room).</summary>
+    public int Growth => growEveryDays > 0 ? Mathf.Min(maxGrowth, DaysSurvived / growEveryDays) : 0;
+
+    /// <summary>Prey tonight compared with the first night (warming seas and fishing): 1 = all, 0.5 = half.</summary>
+    public float PreyAbundance => Mathf.Max(minPreyAbundance, 1f - preyDeclinePerDay * DaysSurvived);
+
+    /// <summary>Moonlight tonight: 0 = new moon (dark), 1 = full moon (hunters see better).</summary>
+    public float MoonLight => 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * (DaysSurvived % moonCycleDays) / moonCycleDays);
+
+    public string MoonPhase => MoonLight < 0.15f ? "NEW MOON" : MoonLight < 0.4f ? "CRESCENT"
+                             : MoonLight < 0.65f ? "HALF MOON" : MoonLight < 0.9f ? "GIBBOUS" : "FULL MOON";
+
     /// <summary>All predator models: Predator Prefab plus Extra Predators.</summary>
     public System.Collections.Generic.List<GameObject> PredatorPrefabs
     {
@@ -160,6 +193,12 @@ public class GameManager : MonoBehaviour
 
     /// <summary>Seconds left on the GAME OVER screen.</summary>
     public float SurfaceTimeRemaining => surfaceTimer;
+
+    /// <summary>While true the GAME OVER screen waits (NameEntry: a new high score is being named).</summary>
+    public bool HoldGameOver { get; set; }
+
+    /// <summary>Shortens the rest of the GAME OVER screen (e.g. once the name has been saved).</summary>
+    public void SetGameOverTimeLeft(float seconds) => surfaceTimer = Mathf.Min(surfaceTimer, Mathf.Max(0f, seconds));
 
     /// <summary>Time of day, 0-24 h. Each night starts at 00:00.</summary>
     public float ClockHours => Mathf.Repeat(clock, 24f);
@@ -201,7 +240,8 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver => NightOutcome == Outcome.Starved || NightOutcome == Outcome.Killed;
 
     /// <summary>Prey the shark must eat to survive the day.</summary>
-    public int PreyNeeded => eater != null ? Mathf.Min(preyNeededToSurvive, eater.StomachCapacity) : preyNeededToSurvive;
+    public int PreyNeeded => eater != null ? Mathf.Min(preyNeededToSurvive + Growth, eater.StomachCapacity)
+                                           : preyNeededToSurvive + Growth;
     public bool AteEnough => eater != null && eater.EatenCount >= PreyNeeded;
 
     /// <summary>True when the shark made it back into the deep before sunrise tonight.</summary>
@@ -265,6 +305,8 @@ public class GameManager : MonoBehaviour
         // and the deep-sea dangers spawn themselves - no scene setup needed for either.
         if (FindAnyObjectByType<LoopHud>() == null) gameObject.AddComponent<LoopHud>();
         if (FindAnyObjectByType<DangerSpawner>() == null) gameObject.AddComponent<DangerSpawner>();
+        if (FindAnyObjectByType<NameEntry>() == null) gameObject.AddComponent<NameEntry>();
+        if (FindAnyObjectByType<SunlitLife>() == null) gameObject.AddComponent<SunlitLife>();
 
         if (eater != null) eater.Digested += HandleDigested;
     }
@@ -290,6 +332,15 @@ public class GameManager : MonoBehaviour
             jellyfishPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Creatures/CrystalJelly.prefab");
             changed |= jellyfishPrefab != null;
         }
+        if (marineLife.Count == 0)
+        {
+            // Every animal of the Saltwater Fish pack that MarineLifeCatalog knows.
+            foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Saltwater fish/Prefabs" }))
+            {
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (MarineLifeCatalog.TryGet(prefab, out _)) { marineLife.Add(prefab); changed = true; }
+            }
+        }
         if (changed && !Application.isPlaying) UnityEditor.EditorUtility.SetDirty(this);
     }
 
@@ -298,6 +349,7 @@ public class GameManager : MonoBehaviour
     {
         PlayerPrefs.DeleteKey(BestCarbonKey);
         PlayerPrefs.DeleteKey(BestDaysKey);
+        HighScoreTable.Clear();
         BestCarbonGrams = 0f;
         BestDays = 0;
     }
@@ -325,7 +377,7 @@ public class GameManager : MonoBehaviour
 
         if (CurrentState == GameState.Surface)
         {
-            surfaceTimer = Mathf.Max(0f, surfaceTimer - dt);
+            if (!HoldGameOver) surfaceTimer = Mathf.Max(0f, surfaceTimer - dt);
             if (surfaceTimer <= 0f) ChangeState(GameState.Title);
             return;
         }
@@ -340,9 +392,13 @@ public class GameManager : MonoBehaviour
         // Every 24 hours from the start hour is one day survived.
         if (Crossed(before, clock, startHour))
         {
+            int grownBefore = Growth;
             DaysSurvived++;
             UpdateBests();
-            Announce($"DAY {DaysSurvived} SURVIVED!  Feeding time at {feedingStartHour:00}:00", true);
+            if (eater != null) eater.ExtraCapacity = Growth;
+            Announce(Growth > grownBefore
+                ? $"DAY {DaysSurvived} SURVIVED!  Your shark has grown - it needs {PreyNeeded} prey a night now"
+                : $"DAY {DaysSurvived} SURVIVED!  Feeding time at {feedingStartHour:00}:00", true);
         }
 
         switch (CurrentState)
@@ -371,6 +427,7 @@ public class GameManager : MonoBehaviour
                     if (eater != null) eater.DigestRemaining();   // yesterday's meal is fully digested by 19:00
                     ChangeState(GameState.Rise);
                     if (sharkRise != null && DaysSurvived > 0) sharkRise.Heal(dayRestHeal);   // rested through the day
+                    AnnounceTonight();
                 }
                 break;
         }
@@ -424,11 +481,22 @@ public class GameManager : MonoBehaviour
 
     private void Announce(string message, bool good) => Announcement?.Invoke(message, good);
 
+    /// <summary>Nightfall news: why tonight is harder (moonlight, fewer prey).</summary>
+    private void AnnounceTonight()
+    {
+        if (DaysSurvived == 0) return;
+        if (MoonLight >= 0.9f)
+            Announce("FULL MOON tonight - the hunters can see you better. Stay alert!", false);
+        else if (PreyAbundance < 0.999f)
+            Announce($"Warming seas and fishing: fewer krill and lanternfish tonight ({Mathf.RoundToInt(PreyAbundance * 100f)}%)", false);
+    }
+
     /// <summary>Day 1 starts at the start hour, with no carbon yet.</summary>
     private void StartNewGame()
     {
         clock = startHour;
         DaysSurvived = 0;
+        if (eater != null) eater.ExtraCapacity = 0;
         TotalCarbonGrams = NightCarbonGrams = 0f;
         NewBestCarbon = NewBestDays = false;
         WhyReturning = ReturnReason.None;

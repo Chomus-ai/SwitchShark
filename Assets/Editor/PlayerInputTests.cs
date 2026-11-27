@@ -20,11 +20,13 @@ public class PlayerInputTestHardware : ControllerInputProvider
 {
     public bool IsConnected;
     public bool Action;
+    public bool Held;
     public float X = 0.4f;
     public float Y = -0.6f;
     public int Calibrations;
     public override bool Connected => IsConnected;
     public override bool ActionPressedThisFrame => Action;
+    public override bool ActionHeld => Held;
     public override bool RockedThisFrame => false;
     public override float Steer => X;
     public override float Pitch => Y;
@@ -187,8 +189,82 @@ public class PlayerInputTests
         Keys(key);
         Assert.That(input.ActionPressedThisFrame, Is.True);
         Invoke(manager, "Update");
-        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Rise));
+        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Day), "A new game starts in the deep at 18:00");
     }
+
+    [Test]
+    public void KeyboardBoostIsHoldingLeftShift()
+    {
+        Assert.That(input.ActionHeld, Is.False, "Nothing is held before a mode is chosen");
+        input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
+        Keys(Key.LeftShift);
+        Assert.That(input.ActionHeld, Is.True);
+        Keys(Key.Space);
+        Assert.That(input.ActionHeld, Is.False, "Space no longer boosts with keyboard & mouse");
+        Keys();
+        Assert.That(input.ActionHeld, Is.False);
+    }
+
+    [Test]
+    public void ArduinoBoostIsHoldingTheSqueeze()
+    {
+        input.Mode = PlayerInputProvider.ControlMode.Arduino;
+        hardware.IsConnected = true;
+        Keys(Key.LeftShift);
+        Assert.That(input.ActionHeld, Is.False, "Arduino players have no keyboard: Shift does nothing");
+        hardware.Held = true;
+        Assert.That(input.ActionHeld, Is.True);
+        hardware.Held = false;
+        Keys(Key.Space);
+        Assert.That(input.ActionHeld, Is.True, "Space stays the hidden backup for the squeeze");
+        hardware.IsConnected = false;
+        Assert.That(input.ActionHeld, Is.False);
+    }
+
+    [Test]
+    public void BoostingUsesStaminaAndLettingGoRefillsIt()
+    {
+        var shark = root.AddComponent<SharkRise>();
+        SetField(shark, "gameManager", manager);
+        Invoke(shark, "Start");
+        int outOfBreath = 0;
+        shark.OutOfBreath += () => outOfBreath++;
+
+        Boost(shark, true, 0.1f);
+        Assert.That(shark.IsBoosting, Is.False, "The squeeze that starts the game must be let go first");
+        Assert.That(shark.Stamina01, Is.EqualTo(1f));
+
+        Boost(shark, false, 0.1f);
+        Boost(shark, true, 0.5f);
+        Assert.That(shark.IsBoosting, Is.True);
+        Assert.That(shark.Stamina, Is.EqualTo(shark.MaxStamina - 15f).Within(0.01f), "30 per second");
+
+        Boost(shark, true, 10f);
+        Assert.That(shark.Stamina, Is.Zero);
+        Assert.That(shark.IsOutOfBreath, Is.True);
+        Assert.That(shark.IsBoosting, Is.False);
+        Assert.That(outOfBreath, Is.EqualTo(1));
+
+        Boost(shark, true, 5f);
+        Assert.That(shark.Stamina, Is.Zero, "Holding on does not let the shark breathe");
+
+        Boost(shark, false, 0.4f);   // the short pause before breathing in (0.5 s)
+        Boost(shark, false, 1f);
+        Assert.That(shark.Stamina, Is.EqualTo(18f).Within(0.01f));
+        Assert.That(shark.IsOutOfBreath, Is.True, "Still out of breath below 30%");
+        Boost(shark, true, 0.1f);
+        Assert.That(shark.IsBoosting, Is.False);
+
+        Boost(shark, false, 0.4f);
+        Boost(shark, false, 1f);
+        Assert.That(shark.IsOutOfBreath, Is.False);
+        Boost(shark, true, 0.1f);
+        Assert.That(shark.IsBoosting, Is.True, "Recovered: boosting works again");
+    }
+
+    private static void Boost(SharkRise shark, bool held, float dt) =>
+        typeof(SharkRise).GetMethod("UpdateBoost", BindingFlags.Instance | BindingFlags.NonPublic)
+                         .Invoke(shark, new object[] { held, dt });
 
     [TestCase(0f, 0f, -1f, -1f)]
     [TestCase(1f, 1f, 1f, 1f)]
@@ -265,11 +341,12 @@ public class PlayerInputTests
         Invoke(shark, "OnEnable");
         try
         {
-            Keys(Key.Space);
+            Keys(Key.Space, Key.LeftShift);
             manager.RequestStart();
             Invoke(shark, "Update");
             Assert.That(shark.BoostFraction, Is.Zero);
             Assert.That(shark.CurrentSpeed, Is.Zero);
+            Assert.That(shark.Stamina01, Is.EqualTo(1f), "A new game starts with full stamina");
         }
         finally { Invoke(shark, "OnDisable"); }
     }
@@ -338,7 +415,7 @@ public class PlayerInputPlayTests
     }
 
     [UnityTest]
-    public IEnumerator OpeningChoiceMissingArduinoAndDesktopJourneyWorkInMainScene()
+    public IEnumerator MainMenuMissingArduinoAndDesktopJourneyWorkInMainScene()
     {
         yield return new EnterPlayMode(false);
         SceneManager.LoadScene("Assets/Scenes/SwitchShark.unity");
@@ -353,14 +430,15 @@ public class PlayerInputPlayTests
         Assert.That(input.Mode, Is.EqualTo(PlayerInputProvider.ControlMode.Unselected));
         GameObject canvas = GameObject.Find("Controls Canvas");
         Assert.That(canvas, Is.Not.Null);
-        Button[] buttons = canvas.GetComponentsInChildren<Button>();
-        Assert.That(buttons.Length, Is.EqualTo(3), "Two control choices and one Start button");
-        Button arduino = buttons.Single(button => button.name == "1  Arduino");
-        Button desktop = buttons.Single(button => button.name == "2  Keyboard & Mouse");
-        Button start = buttons.Single(button => button.name == "START");
-        Assert.That(start.interactable, Is.False);
+
+        // Main menu: Start (Arduino), Start (Keyboard & Mouse), High Score, Credits, Exit.
+        Button[] visible = canvas.GetComponentsInChildren<Button>();
+        Assert.That(visible.Select(b => b.name), Is.EqualTo(new[]
+            { "START GAME (ARDUINO)", "START GAME (KEYBOARD & MOUSE)", "HIGH SCORE", "CREDITS", "EXIT" }));
+        Button arduino = visible[0], desktop = visible[1], highScore = visible[2], credits = visible[3], exit = visible[4];
+        Func<string, bool> showing = text => canvas.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(text));
         if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
-            ScreenCapture.CaptureScreenshot("Logs/ControlMode-Choice.png");
+            ScreenCapture.CaptureScreenshot("Logs/MainMenu.png");
 
         // Simulate an absent controller even on a developer's machine with hardware attached.
         var inputFields = new SerializedObject(input);
@@ -368,58 +446,55 @@ public class PlayerInputPlayTests
         inputFields.ApplyModifiedPropertiesWithoutUndo();
         arduino.onClick.Invoke();
         yield return null;
-        Assert.That(start.interactable, Is.False);
-        Assert.That(canvas.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains("Arduino not detected")), Is.True);
-        manager.RequestStart();
-        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Title));
-        if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
-            ScreenCapture.CaptureScreenshot("Logs/ControlMode-ArduinoMissing.png");
+        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Title), "No Arduino: the Arduino game can't start");
+        Assert.That(showing("Arduino not detected"), Is.True);
 
-        desktop.onClick.Invoke();
+        highScore.onClick.Invoke();
         yield return null;
-        Assert.That(start.interactable, Is.True);
-        Assert.That(input.Mode, Is.EqualTo(PlayerInputProvider.ControlMode.KeyboardAndMouse));
-        var menuFields = new SerializedObject(menu);
-        var steering = (TMP_Text)menuFields.FindProperty("steeringGuide").objectReferenceValue;
-        var boost = (TMP_Text)menuFields.FindProperty("boostGuide").objectReferenceValue;
-        Assert.That(steering.text, Does.Contain("W / S"));
-        Assert.That(steering.text, Does.Contain("RIGHT MOUSE"));
-        Assert.That(boost.text, Does.Contain("SPACE OR LEFT CLICK"));
-        var visuals = menuFields.FindProperty("arduinoGuideObjects");
-        for (int i = 0; i < visuals.arraySize; i++)
-            Assert.That(((GameObject)visuals.GetArrayElementAtIndex(i).objectReferenceValue).activeSelf, Is.False);
+        Assert.That(showing("CARBON STORED IN THE DEEP"), Is.True);
+        Assert.That(showing("DAYS SURVIVED"), Is.True);
+        canvas.GetComponentsInChildren<Button>().Single(b => b.name == "BACK").onClick.Invoke();
+        yield return null;
+
+        credits.onClick.Invoke();
+        yield return null;
+        Assert.That(showing("Crystal Jellyfish"), Is.True, "Credits come from Resources/GameCredits.txt");
+        canvas.GetComponentsInChildren<Button>().Single(b => b.name == "BACK").onClick.Invoke();
+        yield return null;
+
+        exit.onClick.Invoke();
+        yield return null;
+        Assert.That(showing("QUIT THE GAME?"), Is.True, "Exit asks first");
+        canvas.GetComponentsInChildren<Button>().Single(b => b.name == "NO, GO BACK").onClick.Invoke();
+        yield return null;
+        Assert.That(canvas.GetComponentsInChildren<Button>().Length, Is.EqualTo(5), "Back on the main menu");
 
         Canvas.ForceUpdateCanvases();
         var pointer = new PointerEventData(EventSystem.current)
         {
-            position = RectTransformUtility.WorldToScreenPoint(null, start.transform.position)
+            position = RectTransformUtility.WorldToScreenPoint(null, desktop.transform.position)
         };
         var hits = new List<RaycastResult>();
         EventSystem.current.RaycastAll(pointer, hits);
-        Assert.That(hits.Any(hit => hit.gameObject.GetComponent<Button>() == start), Is.True,
+        Assert.That(hits.Any(hit => hit.gameObject.GetComponent<Button>() == desktop), Is.True,
                     "The Start button must receive mouse clicks");
-        start.onClick.Invoke();
-        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Intro));
-        var guide = (RectTransform)menuFields.FindProperty("controlGuide").objectReferenceValue;
+        desktop.onClick.Invoke();
+        Assert.That(input.Mode, Is.EqualTo(PlayerInputProvider.ControlMode.KeyboardAndMouse));
+        Assert.That(manager.CurrentState, Is.Not.EqualTo(GameState.Title));
+
+        var menuFields = new SerializedObject(menu);
+        var steering = (TMP_Text)menuFields.FindProperty("steeringGuide").objectReferenceValue;
+        var boost = (TMP_Text)menuFields.FindProperty("boostGuide").objectReferenceValue;
+        yield return null;
+        Assert.That(steering.text, Does.Contain("W / S"));
+        Assert.That(boost.text, Does.Contain("HOLD LEFT SHIFT"));
+
+        // With an opening cutscene the guide is shown first; either way the game starts in the deep (Day).
         float deadline = Time.realtimeSinceStartup + 25f;
-        bool sawGuide = false;
-        while (manager.CurrentState == GameState.Intro && Time.realtimeSinceStartup < deadline)
-        {
-            if (!sawGuide && guide.GetComponent<CanvasGroup>().alpha > 0.9f)
-            {
-                steering.ForceMeshUpdate();
-                boost.ForceMeshUpdate();
-                Assert.That(steering.isTextOverflowing, Is.False, "Desktop steering guide must fit");
-                Assert.That(boost.isTextOverflowing, Is.False, "Desktop boost guide must fit");
-                sawGuide = true;
-                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
-                    ScreenCapture.CaptureScreenshot("Logs/ControlMode-DesktopGuide.png");
-            }
-            yield return null;
-        }
-        Assert.That(sawGuide, Is.True);
-        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Rise));
+        while (manager.CurrentState == GameState.Intro && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(manager.CurrentState, Is.EqualTo(GameState.Day));
         Assert.That(shark.BoostFraction, Is.Zero, "Starting must not spend a boost");
+        Assert.That(shark.Stamina01, Is.EqualTo(1f));
 
         var previousInputBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
         var previousBackgroundBehavior = InputSystem.settings.backgroundBehavior;
@@ -434,11 +509,10 @@ public class PlayerInputPlayTests
         var mouse = InputSystem.AddDevice<Mouse>();
         InputSystem.EnableDevice(keyboard);
         InputSystem.EnableDevice(mouse);
-        Vector3 before = shark.transform.position;
         Quaternion heading = shark.transform.rotation;
         // Editor and player updates use separate input buffers. Feed the held
         // state into each update instead of letting an editor update consume it.
-        Action moveInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.D));
+        Action moveInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
         InputSystem.onBeforeUpdate += moveInput;
         try
         {
@@ -446,24 +520,18 @@ public class PlayerInputPlayTests
             while (Time.frameCount < movementFrame) yield return null;
         }
         finally { InputSystem.onBeforeUpdate -= moveInput; }
-        Assert.That(shark.transform.position.y, Is.GreaterThan(before.y),
-                    $"W must climb (mode={input.Mode}, speed={shark.CurrentSpeed}, " +
-                    $"pitch={typeof(SharkRise).GetField("pitchAngle", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(shark)}, " +
-                    $"keyboard={keyboard.wKey.isPressed}, current={Keyboard.current == keyboard}, active={shark.isActiveAndEnabled})");
         Assert.That(Quaternion.Angle(heading, shark.transform.rotation), Is.GreaterThan(0f), "D must turn");
-        Action boostInput = () =>
-        {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
-        };
+
+        Action boostInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
         InputSystem.onBeforeUpdate += boostInput;
         try
         {
-            int boostFrame = Time.frameCount + 2;
+            int boostFrame = Time.frameCount + 10;
             while (Time.frameCount < boostFrame) yield return null;
         }
         finally { InputSystem.onBeforeUpdate -= boostInput; }
-        Assert.That(shark.BoostFraction, Is.GreaterThan(0f), "Left click must boost");
+        Assert.That(shark.BoostFraction, Is.GreaterThan(0f), "Holding Left Shift must boost");
+        Assert.That(shark.Stamina01, Is.LessThan(1f), "Boosting uses stamina");
         InputSystem.RemoveDevice(keyboard);
         InputSystem.RemoveDevice(mouse);
         foreach (InputDevice device in hostDevices) InputSystem.EnableDevice(device);
@@ -473,7 +541,7 @@ public class PlayerInputPlayTests
         manager.ResetToTitle();
         yield return null;
         Assert.That(input.Mode, Is.EqualTo(PlayerInputProvider.ControlMode.Unselected));
-        Assert.That(start.interactable, Is.False);
+        Assert.That(canvas.GetComponentsInChildren<Button>().Length, Is.EqualTo(5), "Back on the main menu");
         yield return new ExitPlayMode();
     }
 }

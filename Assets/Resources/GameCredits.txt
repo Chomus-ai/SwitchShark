@@ -1,0 +1,62 @@
+// GAME CREDITS - shown on the main menu (CREDITS). Edit freely; no code changes needed.
+// TextMeshPro rich text works: <b>bold</b>, <size=85%>smaller</size>, <color=#73F299>green</color>.
+// A line with only ||| starts the right-hand column. Lines starting with // are notes (not shown).
+// Full licence details and links for the free models: Assets/MarineAssetCredits.txt.
+
+<size=135%><b>reSURFACE</b></size>
+<size=90%>A lantern shark's night: a game about the deep sea and the ocean's carbon pump</size>
+<size=115%><b><color=#73F299>NUS College of Design and Engineering (CDE)</color></b></size>
+<size=110%><b>CDE3301 Ideas to Proof-of-Concept</b></size>
+<size=85%><color=#B8D6EB>Innovation & Design Programme  ·  National University of Singapore
+Project VR-303  ·  JAC OceanXplorer  ·  "Beneath the Surface" exhibit</color></size>
+
+<color=#73F299><b>PEOPLE</b></color>
+<b>Principal Investigator</b>  -  Khoo Eng Tat
+<b>Co-Principal Investigator</b>  -  Cai Shaoyu
+<b>Research Fellow</b>  -  Liu Huan Huan
+// Research Fellow 2 is TBA: when known, add a line here:
+// <b>Research Fellow</b>  -  [name]
+<b>Research Assistant</b>  -  Ng Min Teck
+<b>Student</b>  -  Amir Izaaz Bin Mohamad Faiz
+<b>Student</b>  -  Jasmine Nurul Izza Bachtiar
+<b>Student</b>  -  Chloe Lai Shi Qi
+<size=85%><color=#B8D6EB>The students designed and built the game and its Arduino shark controller,
+hardware and software. The research fellow and research assistant helped improve it.</color></size>
+
+<color=#73F299><b>3D MODELS</b></color>
+<b>Lantern shark, lanternfish, prawn and other HD marine life</b>
+<size=85%>Made for this project (Lantern-Shark-3D-Mesh, Python + Blender)</size>
+<b>Antarctic Krill</b>  -  variableFlux  <size=85%>(Unity Asset Store)</size>
+<b>Monsters of the Deep</b>  -  Trideka (Jess Triska)
+<size=85%>anglerfish, hatchetfish, vampire squid</size>
+<b>Coral Reef Decor Pack</b>  <size=85%>(Unity Asset Store)</size>
+// TODO: add the Saltwater Fish pack's publisher name from its Asset Store page.
+<b>Saltwater Fish URP Complete Pack</b>  <size=85%>(Unity Asset Store)</size>
+<size=85%>swordfish, tuna, sharks, rays, turtles and reef fish</size>
+|||
+<color=#73F299><b>FREE 3D MODELS</b></color>
+<size=85%><color=#B8D6EB>CC BY 4.0 = creativecommons.org/licenses/by/4.0   ·   CC0 = public domain
+Converted, rescaled and given new materials for this game.</color></size>
+<b>Crystal Jellyfish (Leptomedusae)</b>  -  n-  <size=85%>(Sketchfab, CC BY 4.0)</size>
+<b>Deep Water Coral</b>  -  komashenn  <size=85%>(Sketchfab, CC BY 4.0)</size>
+<b>Soft Coral Set</b>  -  Kanna-Nakajima  <size=85%>(Sketchfab, CC BY 4.0)</size>
+<b>Porifera: Spongia officinalis</b>  -  Digital Atlas of Ancient Life, model by Emily Hauf  <size=85%>(CC0)</size>
+<b>Coast Rocks 02</b>  -  Rob Tuytel, Rico Cilliers  <size=85%>(Poly Haven, CC0)</size>
+<b>Barramundi Fish</b>  -  Microsoft  <size=85%>(Khronos glTF Sample Assets, CC0)</size>
+<b>Squid With Procedural Texturing</b>  -  Joachim Bornemann  <size=85%>(BlendKit, CC0)</size>
+<b>Objaverse</b>  -  Deitke et al. (2022)  <size=85%>(ODC-By 1.0)</size>
+
+<color=#73F299><b>SOUND</b></color>
+// The names come from the audio file names; check the source site before the exhibit.
+<b>Swimming 2</b>  -  eaglaxle
+<b>Under ocean sounds</b>  -  freesound_community
+<b>Underwater whoosh</b>  -  Slava Pogorelsky
+<size=85%>(Pixabay)</size>
+
+<color=#73F299><b>SCIENCE</b></color>
+Lantern sharks rise to feed at night and sink back to the deep by day.
+Animals that migrate like this carry carbon into the deep sea.
+<size=85%>Carbon amounts in the game are estimates (about 0.5 g per prey).</size>
+
+<color=#73F299><b>MADE WITH</b></color>
+Unity 6 (URP), TextMeshPro, Cinemachine, Arduino, Blender

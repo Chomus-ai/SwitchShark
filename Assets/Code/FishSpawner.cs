@@ -216,7 +216,7 @@ public class FishSpawner : MonoBehaviour
                 ambient = false;
                 StartSpawning();
                 currentAboveBias = eatAboveBias;
-                for (int i = 0; i < eatBurst; i++)
+                for (int i = 0; i < Abundant(eatBurst); i++)
                     TrySpawnOne();
                 break;
 
@@ -241,13 +241,17 @@ public class FishSpawner : MonoBehaviour
         spawning = cleaning = true;
         timer = CurrentInterval;
 
-        int burst = ambient ? Mathf.Min(initialBurst, deepLifeMax / 2) : initialBurst;
+        int burst = ambient ? Mathf.Min(initialBurst, deepLifeMax / 2) : Abundant(initialBurst);
         for (int i = 0; i < burst; i++)
             TrySpawnOne();
     }
 
     private float CurrentInterval => ambient ? deepLifeInterval : spawnInterval;
-    private int CurrentMaxAlive => ambient ? deepLifeMax : maxAlive;
+    private int CurrentMaxAlive => ambient ? deepLifeMax : Abundant(maxAlive);
+
+    // Prey tonight (GameManager.PreyAbundance): ocean warming and fishing leave fewer each day.
+    private int Abundant(int count) =>
+        gameManager != null ? Mathf.Max(2, Mathf.RoundToInt(count * gameManager.PreyAbundance)) : count;
 
     private void StopAndClear()
     {
