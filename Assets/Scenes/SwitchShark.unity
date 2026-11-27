@@ -592,10 +592,66 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StateManager
   shark: {fileID: 682837841}
   input: {fileID: 387599976}
+  eater: {fileID: 0}
+  sharkRise: {fileID: 0}
   minHeight: 0
   maxHeight: 75
   arriveTolerance: 0.25
-  surfaceDuration: 3
+  secondsPerGameHour: 6
+  returnBufferHours: 2
+  startHour: 18
+  feedingStartHour: 19
+  preyNeededToSurvive: 5
+  gameOverDuration: 10
+  dayRestHeal: 25
+  growEveryDays: 2
+  maxGrowth: 6
+  preyDeclinePerDay: 0.08
+  minPreyAbundance: 0.5
+  moonCycleDays: 8
+  predatorPrefab: {fileID: 6047246358764022149, guid: 54f66a8133e88b94dbe314cc4c13414e, type: 3}
+  extraPredators:
+  - {fileID: 7601448253451744409, guid: 4dd6a22929f78fb4f893a9d8571d944b, type: 3}
+  jellyfishPrefab: {fileID: 4525945756627344510, guid: d0a813a8e7f2b624eb15b6ccf2b9d059, type: 3}
+  marineLife:
+  - {fileID: 1639066964342636, guid: 9c764b05e6f9f3243a1e319289b84a94, type: 3}
+  - {fileID: 1556081247, guid: e863288bfc0b0ee47a3abf187a94b090, type: 3}
+  - {fileID: 1131581706618724, guid: e611f2e58897d6940b86ea3b2fa10acf, type: 3}
+  - {fileID: 261994848, guid: 77c720dcf5b7f1f47b28a7406f57418c, type: 3}
+  - {fileID: 1080403008249992, guid: 2e1bde6c926308b4581210f58d0b7a10, type: 3}
+  - {fileID: 1597354715, guid: a60d4d09f9ce7664686d24bbe5de473a, type: 3}
+  - {fileID: 1915258432, guid: d00400fa49bd8d14eae168b73852c272, type: 3}
+  - {fileID: 1759094783508866, guid: bab78e9d439c915419003a58c19dd297, type: 3}
+  - {fileID: 1740851413982014, guid: 676e47f22dff4d74dbee38818b8406c1, type: 3}
+  - {fileID: 1480304585, guid: 117f556918492574a90a165544e9ce17, type: 3}
+  - {fileID: 1293449567794058, guid: 7cd05b56c6de13f4c96b4edae77e849a, type: 3}
+  - {fileID: 1327668747241060, guid: a7673f82d6388334683af69d8a4574ee, type: 3}
+  - {fileID: 1032243326270556, guid: 8fff14638f0651b42bd764ccaa4ff375, type: 3}
+  - {fileID: 1068971077, guid: ca6054ddf904295489d25c57722d6981, type: 3}
+  - {fileID: 1950359285609946, guid: fa8e54db7278a8b40887633428484fc5, type: 3}
+  - {fileID: 1960228359096628, guid: f19e661378c077a48ae93a1de4021fa9, type: 3}
+  - {fileID: 1490572200212942, guid: 43f1765584422fc4590beaea1e9015a0, type: 3}
+  - {fileID: 388094533, guid: 5558d899948b56740bbd4cd37ee05eac, type: 3}
+  - {fileID: 1129587353698540, guid: b21096a47bb972f4b9f3b9d548304e49, type: 3}
+  - {fileID: 1499422433803368, guid: e90caea72cd712f448f04124b32b9bb0, type: 3}
+  - {fileID: 1459823079045618, guid: 2d09e563a4b17944292e06dee5e49ab4, type: 3}
+  - {fileID: 1374436685257534, guid: bc57c823b8cf8a94fa1c2fdc61f834e9, type: 3}
+  - {fileID: 1671839315868822, guid: ec87b8cc3c2798047b76865dccd4e0ee, type: 3}
+  - {fileID: 1434038502751158, guid: 64ac4c6685dcb5f4c985b7e1f29567b4, type: 3}
+  - {fileID: 1578871221, guid: e0e2286fdcc3f4a4a95aa45b6c2a1d1a, type: 3}
+  - {fileID: 1264926496, guid: 6e811fbdd93044545abce80b5aa46647, type: 3}
+  - {fileID: 1874918786070492, guid: 37b1e5a123254de4ab69c64f2e15198b, type: 3}
+  - {fileID: 1289323019441044, guid: ee2487c96ce5ca34a97561cc40a2eff9, type: 3}
+  - {fileID: 1823618842062458, guid: 27a48113d0430074fb75fa5585dc0711, type: 3}
+  - {fileID: 1564585382552098, guid: 568562ccc1dfd774eaea633354da156a, type: 3}
+  - {fileID: 1148569460473604, guid: bc3e649c578809f40af0c877deaeb818, type: 3}
+  - {fileID: 1393073931935578, guid: 158bddc8c18e0fc44b5c48d450e4cb29, type: 3}
+  - {fileID: 1361329069834646, guid: cd5a6e4fc1fc2ef4e80f3f8ce92d57af, type: 3}
+  - {fileID: 259661533, guid: 9b8303a75a88bd34085c2e57a27b8b13, type: 3}
+  - {fileID: 1623244087983074, guid: a8417e8fe074d3d42965a83c96574b00, type: 3}
+  - {fileID: 1097539706397044, guid: 10e0ea4b9ba08b340a62beabcc805411, type: 3}
+  - {fileID: 1037946328264270, guid: 9f1008bcffc5a75478b419b794ba8480, type: 3}
+  - {fileID: 1096414924512878, guid: d50ced3364c49e74290f7c13c707bf06, type: 3}
   onEnterTitle:
     m_PersistentCalls:
       m_Calls:
@@ -737,6 +793,12 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 1
         m_CallState: 2
+  onEnterEat:
+    m_PersistentCalls:
+      m_Calls: []
+  onEnterReturn:
+    m_PersistentCalls:
+      m_Calls: []
   onEnterSurface:
     m_PersistentCalls:
       m_Calls:
@@ -779,68 +841,6 @@ MonoBehaviour:
   openingCutscene: {fileID: 497506106}
   endingCutscene: {fileID: 1131570780}
   debugStartKey: 1
---- !u!114 &387599976
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 387599971}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f5386f896dcd4e23b640fa3139d8d3ab, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerInputProvider
-  mode: 0
-  hardwareInput: {fileID: 98720736}
-  gameManager: {fileID: 387599973}
-  mouseDeadzone: 0.08
-  invertMousePitch: 0
---- !u!114 &387599977
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 387599971}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 52b0eabdbeec4c6a89b710ec3afeedde, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ControlModeMenu
-  gameManager: {fileID: 387599973}
-  input: {fileID: 387599976}
-  steeringGuide: {fileID: 387599978}
-  boostGuide: {fileID: 387599979}
-  controlGuide: {fileID: 1095532759}
-  arduinoStartPrompt: {fileID: 1419066377}
-  arduinoGuideObjects:
-  - {fileID: 119430259}
-  - {fileID: 1822018951}
-  - {fileID: 562622899}
-  - {fileID: 1966272408}
---- !u!114 &387599978 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 651529013434435520, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
-  m_PrefabInstance: {fileID: 1351340206792619980}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
---- !u!114 &387599979 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4617420386152648787, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
-  m_PrefabInstance: {fileID: 1351340206792619980}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!114 &387599974
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -900,6 +900,74 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  gameManager: {fileID: 0}
+  nightSunMultiplier: 0.35
+--- !u!114 &387599976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387599971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5386f896dcd4e23b640fa3139d8d3ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInputProvider
+  mode: 0
+  hardwareInput: {fileID: 98720736}
+  gameManager: {fileID: 387599973}
+  mouseDeadzone: 0.08
+  invertMousePitch: 0
+--- !u!114 &387599977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387599971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52b0eabdbeec4c6a89b710ec3afeedde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControlModeMenu
+  gameManager: {fileID: 387599973}
+  input: {fileID: 387599976}
+  museumMode: 0
+  confirmExit: 1
+  creditsText: {fileID: 0}
+  tiltToMove: 0.55
+  steeringGuide: {fileID: 387599978}
+  boostGuide: {fileID: 387599979}
+  controlGuide: {fileID: 1095532759}
+  arduinoStartPrompt: {fileID: 1419066377}
+  arduinoGuideObjects:
+  - {fileID: 119430259}
+  - {fileID: 1822018951}
+  - {fileID: 562622899}
+  - {fileID: 1966272408}
+--- !u!114 &387599978 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 651529013434435520, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
+  m_PrefabInstance: {fileID: 1351340206792619980}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!114 &387599979 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4617420386152648787, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
+  m_PrefabInstance: {fileID: 1351340206792619980}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!225 &413082996 stripped
 CanvasGroup:
   m_CorrespondingSourceObject: {fileID: 4875646978754273485, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
@@ -1953,6 +2021,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SharkEater
   gameManager: {fileID: 387599973}
+  stomachCapacity: 12
+  carbonPerPreyGrams: 0.5
+  pelletColor: {r: 0.32, g: 0.22, b: 0.12, a: 1}
+  pelletSizeVsShark: 0.05
+  pelletSinkSpeed: 1.2
+  pelletLifetime: 8
+  biteAssistVsShark: 0.5
   eatEffectPrefab: {fileID: 5242054133789259826, guid: 5af10c8670984d84eb2c7fe2a75e0f13, type: 3}
   eatSound: {fileID: 0}
   eatSoundVolume: 0.8
@@ -6136,7 +6211,7 @@ MonoBehaviour:
   - name: Prawn
     prefab: {fileID: 5053517531473302017, guid: 4ccfa132390b97a4ba84e8412f5bdf68, type: 3}
     spawnWeight: 4
-    scaleRange: {x: 1, y: 3}
+    scaleRange: {x: 0.6, y: 0.9}
     heightRange: {x: 2, y: 50}
     fadeMargin: 5
   - name: Squid
@@ -6148,7 +6223,7 @@ MonoBehaviour:
   - name: Lanternfish
     prefab: {fileID: 919132149155446097, guid: 0e8a5cabbaedf9e40a893397c334fa00, type: 3}
     spawnWeight: 1
-    scaleRange: {x: 1, y: 3}
+    scaleRange: {x: 4, y: 6}
     heightRange: {x: 5, y: 55}
     fadeMargin: 5
   - name: Barramundi
@@ -6163,6 +6238,42 @@ MonoBehaviour:
     scaleRange: {x: 1, y: 3}
     heightRange: {x: 0, y: 30}
     fadeMargin: 5
+  - name: Krill
+    prefab: {fileID: 7305669526552452815, guid: 70ff4f01b06522246bf575f9715c9bcc, type: 3}
+    spawnWeight: 6
+    scaleRange: {x: 1, y: 1.3}
+    heightRange: {x: 0, y: 75}
+    fadeMargin: 5
+  - name: Hatchetfish
+    prefab: {fileID: 63102320324611078, guid: 02d4fbca4b22b724ab466daec3194e67, type: 3}
+    spawnWeight: 3
+    scaleRange: {x: 1, y: 1.3}
+    heightRange: {x: 10, y: 60}
+    fadeMargin: 5
+  - name: Vampire Squid
+    prefab: {fileID: 5117815295513378800, guid: a607a5e7425264b4e95e6a59e66d6cc6, type: 3}
+    spawnWeight: 3
+    scaleRange: {x: 1, y: 1.3}
+    heightRange: {x: 0, y: 45}
+    fadeMargin: 5
+  - name: Bristlemouth
+    prefab: {fileID: 3243320607656002360, guid: 252217579b6616c44914d18e182f8df7, type: 3}
+    spawnWeight: 5
+    scaleRange: {x: 1, y: 1.3}
+    heightRange: {x: 20, y: 75}
+    fadeMargin: 5
+  - name: Firefly Squid
+    prefab: {fileID: 5511736706032400935, guid: 3355b1ca8818dad4ba2b805ac061bc12, type: 3}
+    spawnWeight: 4
+    scaleRange: {x: 1, y: 1.3}
+    heightRange: {x: 30, y: 75}
+    fadeMargin: 5
+  - name: Glass Squid
+    prefab: {fileID: 1393735229223953846, guid: 72f74af2b77bd5d4999b370f2d055d4f, type: 3}
+    spawnWeight: 2
+    scaleRange: {x: 1, y: 1.3}
+    heightRange: {x: 0, y: 45}
+    fadeMargin: 5
   initialBurst: 10
   spawnInterval: 0.2
   maxAlive: 40
@@ -6175,6 +6286,34 @@ MonoBehaviour:
   verticalJitter: 1
   surfaceHeight: 75
   surfaceMargin: 3
+  eatAboveBias: 0.15
+  eatBurst: 8
+  nightMigrants:
+  - Prawn
+  - Lanternfish
+  - Squid
+  - Krill
+  - Hatchetfish
+  - Bristlemouth
+  - Firefly Squid
+  eatVerticalSpread: 8
+  eatDistanceAhead: {x: 5, y: 30}
+  eatLateralRange: 14
+  middlePreyFraction: 0.25
+  middleWaterSpecies:
+  - Hatchetfish
+  - Bristlemouth
+  - Prawn
+  deepSeaSpecies:
+  - Glass Squid
+  - Prawn
+  deepPreyMax: 1
+  deepPreyInterval: 140
+  deepLife: 1
+  deepLifeInterval: 1.2
+  deepLifeMax: 14
+  deepLifeExclude:
+  - Jellyfish
   minSpacing: 3
   terrainBufferHeight: 1.5
   despawnBehindDistance: 25
