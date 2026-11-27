@@ -11,7 +11,7 @@ public enum GameState { Intro, Rise, Surface, Title, Eat, Return, Day }
 /// Drives the lantern shark's days. Everything follows ONE clock that runs at a constant speed
 /// (secondsPerGameHour) - no skipped or fast-forwarded time, and the player is never forced to move.
 ///
-///   Title -> Intro -> Day (18:00, get ready) -> [Rise (19:00) -> Eat -> Return (05:00) -> Day (06:00)] x days
+///   Title -> Intro -> Day (18:00, get ready) -> [Rise (19:00) -> Eat -> Return (05:00) -> Day (07:00)] x days
 ///   ... GAME OVER (Surface) -> Title.   Every 24 h from the start hour (18:00) is one day survived.
 ///
 /// The idea (diel vertical migration + the ocean's carbon pump):
@@ -23,13 +23,13 @@ public enum GameState { Intro, Rise, Surface, Title, Eat, Return, Day }
 ///            deep, dodging the dangers (DangerSpawner). Reaching the feeding zone starts Eat.
 ///   Eat    : in the feeding zone until dawn (05:00): eat as much as the stomach holds. A full
 ///            stomach just means no more eating - nothing is forced.
-///   Return : 05:00 - 06:00, a one-hour buffer: swim back down to the deep yourself (dangers still
+///   Return : 05:00 - 07:00, a two-hour buffer (returnBufferHours): swim back down yourself (dangers still
 ///            about).
 ///   Digestion (SharkEater): the stomach empties slowly; each digested prey leaves a fecal pellet.
 ///            Digested in the deep, its carbon is stored there - that is the carbon score.
-///   Day    : 06:00 - 19:00 (and 18:00 - 19:00 at the start): not feeding time. An invisible wall
+///   Day    : 07:00 - 19:00 (and 18:00 - 19:00 at the start): not feeding time. An invisible wall
 ///            keeps the shark in the deep (SharkRise); a shark still up at sunrise loses health
-///            until it dives down. At 06:00 it must have eaten enough, or it starves (GAME OVER).
+///            until it dives down. At 07:00 it must have eaten enough, or it starves (GAME OVER).
 ///   Surface: GAME OVER screen (health reached 0, or starved), then the Title.
 ///
 ///   Score: CARBON carried to the deep (primary), then DAYS survived. Best of each is saved.
@@ -62,16 +62,19 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float arriveTolerance = 0.25f;
 
     [Header("Clock (one constant speed - no time is ever skipped)")]
-    [Tooltip("Real seconds per game hour. 12 = the night (19:00-05:00) lasts 2 minutes, the dawn buffer 12 s, " +
-             "a whole day 4.8 minutes.")]
-    [SerializeField] private float secondsPerGameHour = 12f;
+    [Tooltip("Real seconds per game hour. 6 = the night (19:00-05:00) lasts 1 minute, the 2-hour dawn buffer 12 s, " +
+             "a whole day 2.4 minutes.")]
+    [SerializeField] private float secondsPerGameHour = 6f;
+    [Tooltip("Hours after dawn (05:00) to get back into the deep. Still above it after that = losing health, " +
+             "and the 'ate enough?' check happens then. 2 = until 07:00.")]
+    [SerializeField, Range(0.5f, 6f)] private float returnBufferHours = 2f;
     [Tooltip("The game starts at this hour (in the deep, before nightfall). Every 24 hours from here is one day survived.")]
     [SerializeField, Range(0, 23)] private int startHour = 18;
     [Tooltip("Feeding time starts at this hour (night has fallen - deep-sea animals swim up after sunset).")]
     [SerializeField, Range(0, 23)] private int feedingStartHour = 19;
 
     [Header("Survival (two ways to lose)")]
-    [Tooltip("GAME OVER (starved) at 06:00 if the shark has eaten fewer prey than this. " +
+    [Tooltip("GAME OVER (starved) at the end of the dawn buffer (07:00) if the shark has eaten fewer prey than this. " +
              "Must be at most SharkEater's stomach capacity.")]
     [SerializeField, Min(0)] private int preyNeededToSurvive = 5;
     [Tooltip("Seconds the GAME OVER screen stays up before the Title. (Health reaching 0 is the other GAME OVER.)")]
@@ -112,7 +115,7 @@ public class GameManager : MonoBehaviour
     // ---- The clock, in hours (keeps counting up; ClockHours wraps it to 0-24).
     private const float TitleHour = 17f;  // the title screen keeps the scene's normal (daylight) look
     private const float Dawn = 5f;        // 05:00 - feeding ends, head back down
-    private const float Sunrise = 6f;     // 06:00 - be in the deep by now
+    private float ReturnDeadline => Dawn + returnBufferHours;   // 07:00 - be in the deep by now
 
     private const string BestCarbonKey = "SwitchShark.BestCarbonGrams";
     private const string BestDaysKey = "SwitchShark.BestDays";
@@ -178,8 +181,8 @@ public class GameManager : MonoBehaviour
     public float FeedingStartHour => feedingStartHour;
     /// <summary>Clock hour when feeding ends (dawn).</summary>
     public float DawnHour => Dawn;
-    /// <summary>Clock hour the shark must be in the deep by (sunrise).</summary>
-    public float SunriseHour => Sunrise;
+    /// <summary>Clock hour the shark must be back in the deep by (end of the dawn buffer, 07:00).</summary>
+    public float ReturnDeadlineHour => ReturnDeadline;
 
     public ReturnReason WhyReturning { get; private set; }
 
@@ -344,7 +347,7 @@ public class GameManager : MonoBehaviour
                 break;
 
             case GameState.Return:
-                if (h >= Sunrise && !IsNightHour(h))
+                if (h >= ReturnDeadline && !IsNightHour(h))
                 {
                     HomeBeforeSunrise = InDeep;
                     if (!AteEnough) { EndGame(Outcome.Starved); return; }   // GAME OVER: not enough food

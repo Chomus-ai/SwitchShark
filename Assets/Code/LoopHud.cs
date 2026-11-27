@@ -10,7 +10,8 @@ using UnityEngine.UI;
 ///   Banner  (top centre, evenly spaced between the side panels): what to do now; news and
 ///           hits / heals flash on its second line (no pop-ups)
 ///   Danger  (under the banner): a predator is hunting you / too shallow in daylight
-///   Radar   (bottom left, heading-up): green = food, red = danger; big solid dot = same depth,
+///   Radar   (bottom left, heading-up): green = food, orange = obstacle (jellyfish), red = predator;
+///           big solid dot = same depth,
 ///           smaller fainter arrow = above (points up) / below (points down)
 ///   Clock   (bottom right): the time, DAY n, NIGHT / DAWN / DAY
 ///   Fact    (bottom centre): short lantern-shark facts for the current phase
@@ -37,7 +38,7 @@ public class LoopHud : MonoBehaviour
     private GameState factState = (GameState)(-1);
     private float stomachPulse, healthPulse;
 
-    // Radar (bottom left, heading-up): green = food, red = danger; big solid dot = same depth,
+    // Radar (bottom left, heading-up): green = food, orange = obstacle, red = predator; big solid dot = same depth,
     // smaller fainter arrow = above (points up) / below (points down).
     private FishSpawner fishSpawner;
     private CanvasGroup radarGroup;
@@ -67,7 +68,8 @@ public class LoopHud : MonoBehaviour
     private static readonly Color Warm = new Color(1f, 0.78f, 0.4f);      // dawn
     private static readonly Color Full = new Color(1f, 0.62f, 0.35f);
     private static readonly Color Good = new Color(0.45f, 0.95f, 0.6f);
-    private static readonly Color Danger = new Color(1f, 0.35f, 0.3f);
+    private static readonly Color Danger = new Color(1f, 0.35f, 0.3f);    // predators (red)
+    private static readonly Color Obstacle = new Color(1f, 0.66f, 0.2f);   // jellyfish / obstacles (orange)
 
     // Facts shown per phase (rotating). Kept general and accurate; see the research notes.
     private static readonly string[] RiseFacts =
@@ -237,8 +239,8 @@ public class LoopHud : MonoBehaviour
                 bannerTitle.text = "DAWN - SWIM BACK TO THE DEEP";
                 bannerTitle.color = Warm;
                 objective = shark != null && shark.IsInDeep
-                    ? $"Safe in the deep - stay here  ·  sunrise at {Hour(gm.SunriseHour)}"
-                    : $"Get below the twilight zone before sunrise ({Hour(gm.SunriseHour)})  ·  watch out for danger";
+                    ? $"Safe in the deep - stay here  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
+                    : $"Get below the twilight zone by {Hour(gm.ReturnDeadlineHour)} or lose health  ·  watch out for danger";
                 break;
 
             default: // Day - not feeding time
@@ -332,9 +334,13 @@ public class LoopHud : MonoBehaviour
                 Dot(ref used, sharkPos, toLocal, fish.transform.position, Good);
             }
 
-        // Dangers.
+        // Obstacles (orange: jellyfish - stay clear) and predators (red: they hunt the shark).
         dangerPositions.Clear();
-        if (dangers != null) dangers.GetDangerPositions(dangerPositions);
+        if (dangers != null) dangers.GetObstaclePositions(dangerPositions);
+        foreach (Vector3 p in dangerPositions) Dot(ref used, sharkPos, toLocal, p, Obstacle);
+
+        dangerPositions.Clear();
+        if (dangers != null) dangers.GetPredatorPositions(dangerPositions);
         foreach (Vector3 p in dangerPositions) Dot(ref used, sharkPos, toLocal, p, Danger);
 
         HideBlips(used);
@@ -494,7 +500,7 @@ public class LoopHud : MonoBehaviour
         legend.rectTransform.anchorMin = legend.rectTransform.anchorMax = new Vector2(0.5f, 0f);
         legend.rectTransform.pivot = new Vector2(0.5f, 0f);
         legend.rectTransform.anchoredPosition = Vector2.zero;
-        legend.text = "<color=#73F299>GREEN</color> food   <color=#FF5A4D>RED</color> danger   arrow = above / below";
+        legend.text = "<color=#73F299>GREEN</color> food  <color=#FFA833>ORANGE</color> obstacle  <color=#FF5A4D>RED</color> predator  arrow = above / below";
         legend.textWrappingMode = TextWrappingModes.NoWrap;
         legend.enableAutoSizing = true;
         legend.fontSizeMin = 10f;

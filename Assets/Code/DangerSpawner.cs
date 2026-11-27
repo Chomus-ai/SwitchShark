@@ -79,10 +79,15 @@ public class DangerSpawner : MonoBehaviour
     /// <summary>True while a predator is chasing the shark (the HUD shows a warning).</summary>
     public bool PredatorHunting { get; private set; }
 
-    /// <summary>Adds the position of every danger that can hurt the shark (for the HUD radar).</summary>
-    public void GetDangerPositions(List<Vector3> into)
+    /// <summary>Adds the position of every predator still around the shark (red on the HUD radar).</summary>
+    public void GetPredatorPositions(List<Vector3> into)
     {
         foreach (Predator p in predators) if (p.t != null && p.mode != Mode.Leave) into.Add(p.t.position);
+    }
+
+    /// <summary>Adds the position of every obstacle, e.g. stinging jellyfish (orange on the HUD radar).</summary>
+    public void GetObstaclePositions(List<Vector3> into)
+    {
         foreach (Jelly j in jellies) if (j.t != null) into.Add(j.t.position);
     }
 
