@@ -299,12 +299,18 @@ public class DangerSpawner : MonoBehaviour
             foreach (Material m in r.materials)   // per-predator copies (destroyed with it)
             {
                 tinted.Add(m);
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", m.GetColor("_BaseColor") * new Color(1f, 0.55f, 0.5f));
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", m.GetColor("_BaseColor") * new Color(1f, 0.8f, 0.75f));
                 if (m.HasProperty("_EmissionColor"))
                 {
+                    // The red glow follows the animal's own texture (its skin pattern stays visible),
+                    // instead of a flat red that would hide it.
+                    Texture skin = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap")
+                                 : m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+                    bool ownGlow = m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") != null;
+                    if (!ownGlow && skin != null && m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", skin);
                     m.EnableKeyword("_EMISSION");
                     m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-                    m.SetColor("_EmissionColor", predatorGlow * 0.6f);
+                    m.SetColor("_EmissionColor", predatorGlow * (skin != null || ownGlow ? 0.5f : 0.35f));
                 }
             }
         }

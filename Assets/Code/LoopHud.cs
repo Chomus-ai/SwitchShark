@@ -147,7 +147,12 @@ public class LoopHud : MonoBehaviour
         if (root != null) Destroy(root);
     }
 
-    private void HandleFishEaten(string species, int points) => stomachPulse = 1f;
+    private void HandleFishEaten(string species, int points)
+    {
+        stomachPulse = 1f;
+        // Prey down in the deep are a very rare lucky find (FishSpawner's deep-sea "miracle").
+        if (shark != null && shark.IsInDeep) Flash($"A RARE LUCKY FIND IN THE DEEP!  A {species} that stayed down", Good, 3f);
+    }
 
     private void HandleHurt(string what, float damage)
     {
@@ -255,8 +260,8 @@ public class LoopHud : MonoBehaviour
                 bannerTitle.text = full ? "STOMACH FULL - DIGESTING" : "FEEDING ZONE - EAT!";
                 bannerTitle.color = full ? Full : Good;
                 objective = full ? $"Wait for room, or head down early  ·  feeding ends at dawn ({Hour(gm.DawnHour)})"
-                          : gm.AteEnough ? $"Enough to survive the day - keep eating  ·  feeding ends at dawn ({Hour(gm.DawnHour)})"
-                          : $"Eat at least {gm.PreyNeeded} prey to survive the day  ·  feeding ends at dawn ({Hour(gm.DawnHour)})";
+                          : gm.AteEnough ? $"Enough food for today - keep eating for more carbon  ·  dawn at {Hour(gm.DawnHour)}"
+                          : $"Eat {gm.PreyNeeded - (eater != null ? eater.EatenCount : 0)} more prey by 18:00 to survive  ·  dawn at {Hour(gm.DawnHour)}";
                 break;
 
             case GameState.Return:
@@ -270,9 +275,13 @@ public class LoopHud : MonoBehaviour
             default: // Day - not feeding time
                 float h = gm.ClockHours, open = gm.FeedingStartHour;
                 bool soon = h < open && h >= open - 1f;   // the hour before feeding time
-                bannerTitle.text = soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
-                bannerTitle.color = soon ? Glow : Warm;
-                objective = shark != null && shark.IsExposed
+                bool snack = gm.InFeedingZone && !soon;
+                bannerTitle.text = snack ? "FEEDING IN DAYLIGHT - RISKY!" : soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
+                bannerTitle.color = snack ? Danger : soon ? Glow : Warm;
+                objective = snack
+                    ? (gm.AteEnough ? "The hunters can see you in daylight - eat fast and dive home!"
+                                    : $"A risky meal: the hunters can see you in daylight  ·  need {gm.PreyNeeded} by 18:00")
+                    : shark != null && shark.IsExposed
                     ? "Hunters can see you in the daylight - dive back into the deep!"
                     : shark != null && shark.AtDayWall
                     ? $"The twilight zone opens at feeding time ({Hour(open)}) - wait in the deep"
@@ -323,7 +332,7 @@ public class LoopHud : MonoBehaviour
         {
             // Stomach: fills when eating, empties slowly as it digests.
             string state = eater.IsFull ? "FULL" : eater.IsDigesting ? "digesting" : "empty";
-            string need = gm.IsFeedingTime && !gm.AteEnough ? $"  ·  need {gm.PreyNeeded} tonight ({eater.EatenCount})" : "";
+            string need = !gm.AteEnough ? $"  ·  need {gm.PreyNeeded} by 18:00 ({eater.EatenCount})" : "";
             stomachLabel.text = $"STOMACH  <b>{eater.StomachContents:0.#}/{eater.StomachCapacity}</b>  <size=80%>{state}{need}</size>";
             SetFill(stomachFill, eater.Fullness);
             stomachFillImage.color = eater.IsFull ? Full : Glow;
@@ -334,7 +343,7 @@ public class LoopHud : MonoBehaviour
                 float x = gm.PreyNeeded / (float)Mathf.Max(1, eater.StomachCapacity);
                 surviveMarker.anchorMin = new Vector2(x, 0f);
                 surviveMarker.anchorMax = new Vector2(x, 1f);
-                surviveMarker.gameObject.SetActive(gm.IsFeedingTime);
+                surviveMarker.gameObject.SetActive(!gm.AteEnough);
             }
 
             // Carbon: stored in the deep so far (the score), and what's still in the stomach.
@@ -423,10 +432,11 @@ public class LoopHud : MonoBehaviour
         int used = 0;
 
         // Food: only while it can be eaten (the feeding zone at feeding time).
-        if (fishSpawner != null && fishSpawner.FishAreFood && gm.CurrentState == GameState.Eat)
+        // Prey always wait in the feeding zone (fewer by day): green, with arrows while they are above.
+        if (fishSpawner != null)
             foreach (GameObject fish in fishSpawner.AliveFish)
             {
-                if (fish == null || !fish.activeInHierarchy) continue;
+                if (fish == null || !fish.activeInHierarchy || !fishSpawner.IsPrey(fish)) continue;
                 Edible e = fish.GetComponent<Edible>();
                 if (e == null || e.IsEaten) continue;
                 Dot(ref used, sharkPos, toLocal, fish.transform.position, Good);

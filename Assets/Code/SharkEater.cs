@@ -15,7 +15,11 @@ using UnityEngine;
 /// digested in the deep, its carbon is stored there (GameManager counts it); in shallow water
 /// it is recycled near the surface. That's how migrating animals move carbon to the deep sea.
 ///
-/// EatenCount / species counts are per night (reset when Rise begins) - used for "ate enough".
+/// EATING: prey (night migrants, Edible.IsFood) can be eaten at any time - in the feeding zone at the top,
+/// or the few in the middle water (a riskier second chance). By day it is a risky snack: the sight hunters
+/// can see the shark. Deep-sea residents are scenery, not food.
+/// EatenCount / species counts are per 24-hour cycle: GameManager checks "ate enough?" at 18:00 and then
+/// calls StartNewCycle().
 /// </summary>
 public class SharkEater : MonoBehaviour
 {
@@ -115,13 +119,15 @@ public class SharkEater : MonoBehaviour
             digestProgress = 0f;
         }
 
-        // Each night counts its own meal; the stomach itself carries over (still digesting).
-        if (newGame || next == GameState.Rise)
-        {
-            Score = 0;
-            EatenCount = 0;
-            speciesCounts.Clear();
-        }
+        if (newGame) StartNewCycle();
+    }
+
+    /// <summary>A new 24-hour cycle (18:00): meals count from zero again. The stomach carries over (still digesting).</summary>
+    public void StartNewCycle()
+    {
+        Score = 0;
+        EatenCount = 0;
+        speciesCounts.Clear();
     }
 
     private bool Swimming =>
@@ -129,9 +135,8 @@ public class SharkEater : MonoBehaviour
         (gameManager.CurrentState == GameState.Rise || gameManager.CurrentState == GameState.Eat ||
          gameManager.CurrentState == GameState.Return || gameManager.CurrentState == GameState.Day);
 
-    // Only in the feeding zone, at feeding time: the deep is about surviving, not eating.
-    private bool CanEatNow =>
-        gameManager != null && gameManager.CurrentState == GameState.Eat && !IsFull;
+    // Prey can be eaten whenever the shark is swimming and has room (TryEat also checks Edible.IsFood).
+    private bool CanEatNow => Swimming && !IsFull;
 
     private readonly Collider[] nearby = new Collider[16];
 
@@ -201,7 +206,7 @@ public class SharkEater : MonoBehaviour
 
     private bool TryEat(Edible edible)
     {
-        if (!CanEatNow) return false;
+        if (!CanEatNow || !edible.IsFood) return false;   // deep-sea residents are scenery
 
         // Read everything we need first, because eating destroys the fish.
         Vector3 position = edible.transform.position;
@@ -225,7 +230,7 @@ public class SharkEater : MonoBehaviour
             AudioSource.PlayClipAtPoint(eatSound, position, eatSoundVolume);
 
         FishEaten?.Invoke(species, points);
-        Debug.Log($"[SharkEater] Ate {species}. Stomach {StomachContents:0.0}/{StomachCapacity}, tonight: {EatenCount}");
+        Debug.Log($"[SharkEater] Ate {species}. Stomach {StomachContents:0.0}/{StomachCapacity}, this cycle: {EatenCount}");
         return true;
     }
 

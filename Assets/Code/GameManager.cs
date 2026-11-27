@@ -29,7 +29,8 @@ public enum GameState { Intro, Rise, Surface, Title, Eat, Return, Day }
 ///            Digested in the deep, its carbon is stored there - that is the carbon score.
 ///   Day    : 07:00 - 19:00 (and 18:00 - 19:00 at the start): not feeding time. An invisible wall
 ///            keeps the shark in the deep (SharkRise); a shark still up at sunrise loses health
-///            until it dives down. At 07:00 it must have eaten enough, or it starves (GAME OVER).
+///            until it dives down. At 18:00 - the end of each 24-hour cycle - it must have eaten enough
+///            during that cycle (night meals and any risky daytime snack), or it starves (GAME OVER).
 ///   Surface: GAME OVER screen (health reached 0, or starved), then the Title.
 ///
 ///   Score: CARBON carried to the deep (primary), then DAYS survived. Best of each is saved.
@@ -74,8 +75,8 @@ public class GameManager : MonoBehaviour
     [SerializeField, Range(0, 23)] private int feedingStartHour = 19;
 
     [Header("Survival (two ways to lose)")]
-    [Tooltip("GAME OVER (starved) at the end of the dawn buffer (07:00) if the shark has eaten fewer prey than this. " +
-             "Must be at most SharkEater's stomach capacity.")]
+    [Tooltip("GAME OVER (starved) at 18:00, the end of each 24-hour cycle, if the shark ate fewer prey than this " +
+             "during the cycle. Must be at most SharkEater's stomach capacity.")]
     [SerializeField, Min(0)] private int preyNeededToSurvive = 5;
     [Tooltip("Seconds the GAME OVER screen stays up before the Title. (Health reaching 0 is the other GAME OVER.)")]
     [SerializeField] private float gameOverDuration = 10f;
@@ -184,6 +185,12 @@ public class GameManager : MonoBehaviour
 
     /// <summary>Height of the feeding zone (the top of the climb). The shark can't swim above it.</summary>
     public float MaxHeight => maxHeight;
+
+    /// <summary>The feeding zone is the top of the climb, this deep: prey wait here, and the shark can eat here.</summary>
+    public const float FeedingZoneDepth = 8f;
+
+    /// <summary>True while the shark is in the feeding zone (at any time of day - by day it is risky).</summary>
+    public bool InFeedingZone => CurrentHeight >= maxHeight - FeedingZoneDepth;
 
     /// <summary>Shark height from 0 (seabed) to 1 (feeding zone). Use this for the depth meter.</summary>
     public float NormalizedHeight => Mathf.InverseLerp(minHeight, maxHeight, CurrentHeight);
@@ -392,6 +399,9 @@ public class GameManager : MonoBehaviour
         // Every 24 hours from the start hour is one day survived.
         if (Crossed(before, clock, startHour))
         {
+            // End of the 24-hour cycle: did the shark eat enough since the last 18:00?
+            if (!AteEnough) { EndGame(Outcome.Starved); return; }   // GAME OVER: not enough food
+            if (eater != null) eater.StartNewCycle();
             int grownBefore = Growth;
             DaysSurvived++;
             UpdateBests();
@@ -405,7 +415,7 @@ public class GameManager : MonoBehaviour
         {
             case GameState.Rise:
                 if (!IsNightHour(h)) BeginReturn(ReturnReason.Dawn);                  // never reached the feeding zone
-                else if (CurrentHeight >= maxHeight - arriveTolerance) ChangeState(GameState.Eat);
+                else if (CurrentHeight >= maxHeight - Mathf.Max(arriveTolerance, FeedingZoneDepth)) ChangeState(GameState.Eat);
                 break;
 
             case GameState.Eat:
@@ -416,7 +426,6 @@ public class GameManager : MonoBehaviour
                 if (h >= ReturnDeadline && !IsNightHour(h))
                 {
                     HomeBeforeSunrise = InDeep;
-                    if (!AteEnough) { EndGame(Outcome.Starved); return; }   // GAME OVER: not enough food
                     ChangeState(GameState.Day);
                 }
                 break;

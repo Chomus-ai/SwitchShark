@@ -20,6 +20,9 @@ public class Edible : MonoBehaviour
 
     public bool IsEaten { get; private set; }
 
+    /// <summary>False for scenery (deep-sea residents): the shark only eats prey. Set by FishSpawner.</summary>
+    public bool IsFood { get; set; } = true;
+
     /// <summary>
     /// Eats this fish. Returns false if it was already eaten, so a fish can't
     /// be counted twice if two collision events arrive in the same frame.
