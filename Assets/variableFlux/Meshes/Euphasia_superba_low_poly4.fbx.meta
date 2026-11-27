@@ -1,0 +1,874 @@
+fileFormatVersion: 2
+guid: e63bf574bdb6748d0a10eae78e188aab
+ModelImporter:
+  serializedVersion: 23
+  fileIDToRecycleName:
+    100000: ant3
+    100002: ant4
+    100004: appendages_grp
+    100006: Arm_1_1_L
+    100008: Arm_1_1_R
+    100010: Arm_1_jnt_L
+    100012: Arm_1_jnt_L 1
+    100014: Arm_1_jnt_L 2
+    100016: Arm_1_jnt_L 3
+    100018: Arm_1_jnt_L 4
+    100020: Arm_1_jnt_L 5
+    100022: Arm_1_jnt_L1
+    100024: Arm_1_jnt_L1 1
+    100026: Arm_1_jnt_L1 2
+    100028: Arm_1_jnt_L1 3
+    100030: Arm_1_jnt_L1 4
+    100032: Arm_1_jnt_L2
+    100034: Arm_1_jnt_L3
+    100036: Arm_1_jnt_L5
+    100038: Arm_1_jnt_L6
+    100040: Arm_1_jnt_L7
+    100042: Arm_1_L
+    100044: Arm_1_R
+    100046: Arm_2_1_L
+    100048: Arm_2_1_R
+    100050: Arm_2_jnt_L
+    100052: Arm_2_jnt_L 1
+    100054: Arm_2_jnt_L 2
+    100056: Arm_2_jnt_L 3
+    100058: Arm_2_jnt_L 4
+    100060: Arm_2_jnt_L 5
+    100062: Arm_2_jnt_L1
+    100064: Arm_2_jnt_L1 1
+    100066: Arm_2_jnt_L2
+    100068: Arm_2_jnt_L3
+    100070: Arm_2_jnt_L5
+    100072: Arm_2_jnt_L6
+    100074: Arm_2_jnt_L7
+    100076: Arm_2_L
+    100078: Arm_2_R
+    100080: Arm_3_1_L
+    100082: Arm_3_1_R
+    100084: Arm_3_jnt_L1
+    100086: Arm_3_jnt_L1 1
+    100088: Arm_3_jnt_L1 2
+    100090: Arm_3_L
+    100092: Arm_3_R
+    100094: Arm_4_1_L
+    100096: Arm_4_1_R
+    100098: Arm_4_jnt_L
+    100100: Arm_4_jnt_L 1
+    100102: Arm_4_jnt_L 2
+    100104: Arm_4_jnt_L 3
+    100106: Arm_4_jnt_L 4
+    100108: Arm_4_jnt_L 5
+    100110: Arm_4_jnt_L1
+    100112: Arm_4_jnt_L1 1
+    100114: Arm_4_jnt_L1 2
+    100116: Arm_4_jnt_L1 3
+    100118: Arm_4_jnt_L2
+    100120: Arm_4_jnt_L3
+    100122: Arm_4_jnt_L5
+    100124: Arm_4_jnt_L6
+    100126: Arm_4_jnt_L7
+    100128: Arm_4_L
+    100130: Arm_4_R
+    100132: Arm_5_1_L
+    100134: Arm_5_1_R
+    100136: Arm_5_jnt_L1
+    100138: Arm_5_jnt_L1 1
+    100140: Arm_5_L
+    100142: Arm_5_R
+    100144: Arm_6_1_L
+    100146: Arm_6_1_R
+    100148: Arm_6_jnt_L
+    100150: Arm_6_jnt_L 1
+    100152: Arm_6_jnt_L 2
+    100154: Arm_6_jnt_L 3
+    100156: Arm_6_jnt_L 4
+    100158: Arm_6_jnt_L 5
+    100160: Arm_6_jnt_L1
+    100162: Arm_6_jnt_L1 1
+    100164: Arm_6_jnt_L1 2
+    100166: Arm_6_jnt_L1 3
+    100168: Arm_6_jnt_L1 4
+    100170: Arm_6_jnt_L2
+    100172: Arm_6_jnt_L3
+    100174: Arm_6_jnt_L5
+    100176: Arm_6_jnt_L6
+    100178: Arm_6_jnt_L7
+    100180: Arm_6_L
+    100182: Arm_6_R
+    100184: Arm_7_jnt_L
+    100186: Arm_7_jnt_L 1
+    100188: Arm_7_jnt_L 2
+    100190: Arm_7_jnt_L 3
+    100192: Arm_7_jnt_L 4
+    100194: Arm_7_jnt_L 5
+    100196: Arm_7_jnt_L1
+    100198: Arm_7_jnt_L1 1
+    100200: Arm_7_jnt_L1 2
+    100202: Arm_7_jnt_L1 3
+    100204: Arm_7_jnt_L1 4
+    100206: Arm_7_jnt_L1 5
+    100208: Arm_7_jnt_L10
+    100210: Arm_7_jnt_L11
+    100212: Arm_7_jnt_L15
+    100214: Arm_7_jnt_L16
+    100216: Arm_7_jnt_L17
+    100218: Arm_7_jnt_L18
+    100220: Arm_7_jnt_L19
+    100222: Arm_7_jnt_L2
+    100224: Arm_7_jnt_L2 1
+    100226: Arm_7_jnt_L2 2
+    100228: Arm_7_jnt_L2 3
+    100230: Arm_7_jnt_L2 4
+    100232: Arm_7_jnt_L2 5
+    100234: Arm_7_jnt_L20
+    100236: Arm_7_jnt_L21
+    100238: Arm_7_jnt_L22
+    100240: Arm_7_jnt_L23
+    100242: Arm_7_jnt_L3
+    100244: Arm_7_jnt_L4
+    100246: Arm_7_jnt_L5
+    100248: Arm_7_jnt_L6
+    100250: Arm_7_jnt_L7
+    100252: Arm_7_jnt_L8
+    100254: Arm_7_jnt_L9
+    100256: Arm_jnt_L1
+    100258: Arm_jnt_L11
+    100260: Arm_jnt_L12
+    100262: Arm_jnt_L13
+    100264: Arm_jnt_L14
+    100266: Arm_jnt_L15
+    100268: Arm_jnt_L16
+    100270: Arm_jnt_L17
+    100272: Arm_jnt_L2
+    100274: Arm_jnt_L3
+    100276: Arm_jnt_L4
+    100278: Arm_jnt_L5
+    100280: Arm_jnt_L6
+    100282: Arm_jnt_L7
+    100284: Arm_jnt_L8
+    100286: Arm_jnt_L9
+    100288: Arms
+    100290: arms_cntrl
+    100292: Arms_grp
+    100294: body
+    100296: body1
+    100298: Body_geometry
+    100300: circulatory_system
+    100302: digestive_system
+    100304: //RootNode
+    100306: eye
+    100308: eye2
+    100310: group2_pCylinder241_polySurface43
+    100312: group2_pCylinder242_polySurface41
+    100314: group2_pCylinder243_polySurface39
+    100316: group2_pCylinder96_polySurface33
+    100318: group2_pCylinder97_polySurface35
+    100320: group2_pCylinder98_polySurface37_polySurface38
+    100322: group5
+    100324: group7_pCylinder241_polySurface43
+    100326: group7_pCylinder242_polySurface41_polySurface42
+    100328: group7_pCylinder243_polySurface39_polySurface40
+    100330: group7_pCylinder96_polySurface33_polySurface34
+    100332: group7_pCylinder97_polySurface35_polySurface36
+    100334: group7_pCylinder98_polySurface37_polySurface38
+    100336: head_1_jnt
+    100338: head_1_jnt1
+    100340: head_1_jnt2
+    100342: intrnal_organs
+    100344: joints_grp
+    100346: Large_Ant_1_L
+    100348: Large_Ant_1_R
+    100350: Large_Ant_L
+    100352: Large_Ant_R
+    100354: Leg_1_1_cntrl_L
+    100356: Leg_1_1_cntrl_R
+    100358: Leg_1_1_L1
+    100360: Leg_1_1_R1
+    100362: Leg_1_2__L
+    100364: Leg_1_2_R
+    100366: Leg_1_3_L
+    100368: Leg_1_3_R
+    100370: Leg_1_cntrl_L
+    100372: Leg_1_cntrl_R
+    100374: Leg_1_L
+    100376: Leg_1_L 1
+    100378: Leg_1_R
+    100380: Leg_1_R 1
+    100382: Leg_1_Section_1_R
+    100384: Leg_1_Section_1_R 1
+    100386: Leg_1_Section_3_R
+    100388: Leg_1_Section_3_R 1
+    100390: Leg_2_1_cntrl_L
+    100392: Leg_2_1_cntrl_R
+    100394: Leg_2_1_L
+    100396: Leg_2_1_R
+    100398: Leg_2_2_L
+    100400: Leg_2_2_R
+    100402: Leg_2_3_R
+    100404: Leg_2_cntrl_L
+    100406: Leg_2_cntrl_R
+    100408: Leg_2_L
+    100410: Leg_2_L 1
+    100412: Leg_2_R
+    100414: Leg_2_R 1
+    100416: Leg_2_Section_1_R
+    100418: Leg_2_Section_1_R 1
+    100420: Leg_2_Section_2_R
+    100422: Leg_2_Section_2_R 1
+    100424: Leg_3_1_cntrl_L
+    100426: Leg_3_1_cntrl_R
+    100428: Leg_3_1_L
+    100430: Leg_3_1_R
+    100432: Leg_3_2_L
+    100434: Leg_3_2_R
+    100436: Leg_3_3_L
+    100438: Leg_3_3_L 1
+    100440: Leg_3_3_R
+    100442: Leg_3_cntrl_L1
+    100444: Leg_3_cntrl_R1
+    100446: Leg_3_L
+    100448: Leg_3_L 1
+    100450: Leg_3_R
+    100452: Leg_3_R 1
+    100454: Leg_3_Section_1_R
+    100456: Leg_3_Section_1_R 1
+    100458: Leg_3_Section_3_R
+    100460: Leg_3_Section_3_R 1
+    100462: Leg_4_1_cntrl_L
+    100464: Leg_4_1_cntrl_R
+    100466: Leg_4_1_L
+    100468: Leg_4_1_R
+    100470: Leg_4_2_L
+    100472: Leg_4_2_R
+    100474: Leg_4_3_L
+    100476: Leg_4_3_R
+    100478: Leg_4_cntrl_L
+    100480: Leg_4_cntrl_R
+    100482: Leg_4_L
+    100484: Leg_4_L 1
+    100486: Leg_4_R
+    100488: Leg_4_R 1
+    100490: Leg_4_Section_1_R
+    100492: Leg_4_Section_1_R 1
+    100494: Leg_4_Section_2_R
+    100496: Leg_4_Section_2_R 1
+    100498: Leg_4_Section_3_R
+    100500: Leg_4_Section_3_R 1
+    100502: Leg_5_1_cntrl_L
+    100504: Leg_5_1_cntrl_R
+    100506: Leg_5_1_L
+    100508: Leg_5_1_R
+    100510: Leg_5_2_L
+    100512: Leg_5_2_R
+    100514: Leg_5_3_L
+    100516: Leg_5_cntrl_L
+    100518: Leg_5_cntrl_R
+    100520: Leg_5_jnt_R
+    100522: Leg_5_L
+    100524: Leg_5_L 1
+    100526: Leg_5_R
+    100528: Leg_5_R 1
+    100530: Leg_5_Section_1_R
+    100532: Leg_5_Section_1_R 1
+    100534: legs
+    100536: Legs_grp
+    100538: muscles_guts
+    100540: Placement_cntrl
+    100542: rail_end_5
+    100544: Root_cntrl
+    100546: root_jnt
+    100548: Small_Ant_L
+    100550: Small_Ant_R
+    100552: sp1_cntrl
+    100554: sp1_jnt
+    100556: sp2_cntrl
+    100558: sp2_jnt
+    100560: sp3_5_jnt
+    100562: sp3_cntrl
+    100564: sp3_jnt
+    100566: sp4_cntrl
+    100568: sp4_jnt
+    100570: tail1
+    100572: Tail_1_cntrl
+    100574: tail_1_jnt
+    100576: Tail_2_cntrl
+    100578: tail_2_jnt
+    100580: Tail_3_cntrl
+    100582: Tail_4_cntrl
+    100584: Tail_5_cntrl
+    100586: tail_5_jnt
+    100588: tail_6_jnt3
+    100590: tail_6_jnt4
+    100592: tail_6_jnt5
+    100594: tail_6_jnt6
+    100596: tail_6_jnt7
+    100598: tail_7_jnt
+    100600: tail_7_jnt 1
+    100602: tail_7_jnt 2
+    100604: tail_7_jnt 3
+    100606: tail_7_jnt 4
+    100608: tail_7_jnt1
+    100610: tail_7_jnt2
+    100612: tail_end1
+    100614: tail_end2
+    100616: tail_end3
+    100618: tail_end4
+    100620: tail_end5
+    100622: tail_end_1
+    100624: tail_end_2
+    100626: tail_end_3
+    100628: tail_end_4
+    400000: ant3
+    400002: ant4
+    400004: appendages_grp
+    400006: Arm_1_1_L
+    400008: Arm_1_1_R
+    400010: Arm_1_jnt_L
+    400012: Arm_1_jnt_L 1
+    400014: Arm_1_jnt_L 2
+    400016: Arm_1_jnt_L 3
+    400018: Arm_1_jnt_L 4
+    400020: Arm_1_jnt_L 5
+    400022: Arm_1_jnt_L1
+    400024: Arm_1_jnt_L1 1
+    400026: Arm_1_jnt_L1 2
+    400028: Arm_1_jnt_L1 3
+    400030: Arm_1_jnt_L1 4
+    400032: Arm_1_jnt_L2
+    400034: Arm_1_jnt_L3
+    400036: Arm_1_jnt_L5
+    400038: Arm_1_jnt_L6
+    400040: Arm_1_jnt_L7
+    400042: Arm_1_L
+    400044: Arm_1_R
+    400046: Arm_2_1_L
+    400048: Arm_2_1_R
+    400050: Arm_2_jnt_L
+    400052: Arm_2_jnt_L 1
+    400054: Arm_2_jnt_L 2
+    400056: Arm_2_jnt_L 3
+    400058: Arm_2_jnt_L 4
+    400060: Arm_2_jnt_L 5
+    400062: Arm_2_jnt_L1
+    400064: Arm_2_jnt_L1 1
+    400066: Arm_2_jnt_L2
+    400068: Arm_2_jnt_L3
+    400070: Arm_2_jnt_L5
+    400072: Arm_2_jnt_L6
+    400074: Arm_2_jnt_L7
+    400076: Arm_2_L
+    400078: Arm_2_R
+    400080: Arm_3_1_L
+    400082: Arm_3_1_R
+    400084: Arm_3_jnt_L1
+    400086: Arm_3_jnt_L1 1
+    400088: Arm_3_jnt_L1 2
+    400090: Arm_3_L
+    400092: Arm_3_R
+    400094: Arm_4_1_L
+    400096: Arm_4_1_R
+    400098: Arm_4_jnt_L
+    400100: Arm_4_jnt_L 1
+    400102: Arm_4_jnt_L 2
+    400104: Arm_4_jnt_L 3
+    400106: Arm_4_jnt_L 4
+    400108: Arm_4_jnt_L 5
+    400110: Arm_4_jnt_L1
+    400112: Arm_4_jnt_L1 1
+    400114: Arm_4_jnt_L1 2
+    400116: Arm_4_jnt_L1 3
+    400118: Arm_4_jnt_L2
+    400120: Arm_4_jnt_L3
+    400122: Arm_4_jnt_L5
+    400124: Arm_4_jnt_L6
+    400126: Arm_4_jnt_L7
+    400128: Arm_4_L
+    400130: Arm_4_R
+    400132: Arm_5_1_L
+    400134: Arm_5_1_R
+    400136: Arm_5_jnt_L1
+    400138: Arm_5_jnt_L1 1
+    400140: Arm_5_L
+    400142: Arm_5_R
+    400144: Arm_6_1_L
+    400146: Arm_6_1_R
+    400148: Arm_6_jnt_L
+    400150: Arm_6_jnt_L 1
+    400152: Arm_6_jnt_L 2
+    400154: Arm_6_jnt_L 3
+    400156: Arm_6_jnt_L 4
+    400158: Arm_6_jnt_L 5
+    400160: Arm_6_jnt_L1
+    400162: Arm_6_jnt_L1 1
+    400164: Arm_6_jnt_L1 2
+    400166: Arm_6_jnt_L1 3
+    400168: Arm_6_jnt_L1 4
+    400170: Arm_6_jnt_L2
+    400172: Arm_6_jnt_L3
+    400174: Arm_6_jnt_L5
+    400176: Arm_6_jnt_L6
+    400178: Arm_6_jnt_L7
+    400180: Arm_6_L
+    400182: Arm_6_R
+    400184: Arm_7_jnt_L
+    400186: Arm_7_jnt_L 1
+    400188: Arm_7_jnt_L 2
+    400190: Arm_7_jnt_L 3
+    400192: Arm_7_jnt_L 4
+    400194: Arm_7_jnt_L 5
+    400196: Arm_7_jnt_L1
+    400198: Arm_7_jnt_L1 1
+    400200: Arm_7_jnt_L1 2
+    400202: Arm_7_jnt_L1 3
+    400204: Arm_7_jnt_L1 4
+    400206: Arm_7_jnt_L1 5
+    400208: Arm_7_jnt_L10
+    400210: Arm_7_jnt_L11
+    400212: Arm_7_jnt_L15
+    400214: Arm_7_jnt_L16
+    400216: Arm_7_jnt_L17
+    400218: Arm_7_jnt_L18
+    400220: Arm_7_jnt_L19
+    400222: Arm_7_jnt_L2
+    400224: Arm_7_jnt_L2 1
+    400226: Arm_7_jnt_L2 2
+    400228: Arm_7_jnt_L2 3
+    400230: Arm_7_jnt_L2 4
+    400232: Arm_7_jnt_L2 5
+    400234: Arm_7_jnt_L20
+    400236: Arm_7_jnt_L21
+    400238: Arm_7_jnt_L22
+    400240: Arm_7_jnt_L23
+    400242: Arm_7_jnt_L3
+    400244: Arm_7_jnt_L4
+    400246: Arm_7_jnt_L5
+    400248: Arm_7_jnt_L6
+    400250: Arm_7_jnt_L7
+    400252: Arm_7_jnt_L8
+    400254: Arm_7_jnt_L9
+    400256: Arm_jnt_L1
+    400258: Arm_jnt_L11
+    400260: Arm_jnt_L12
+    400262: Arm_jnt_L13
+    400264: Arm_jnt_L14
+    400266: Arm_jnt_L15
+    400268: Arm_jnt_L16
+    400270: Arm_jnt_L17
+    400272: Arm_jnt_L2
+    400274: Arm_jnt_L3
+    400276: Arm_jnt_L4
+    400278: Arm_jnt_L5
+    400280: Arm_jnt_L6
+    400282: Arm_jnt_L7
+    400284: Arm_jnt_L8
+    400286: Arm_jnt_L9
+    400288: Arms
+    400290: arms_cntrl
+    400292: Arms_grp
+    400294: body
+    400296: body1
+    400298: Body_geometry
+    400300: circulatory_system
+    400302: digestive_system
+    400304: //RootNode
+    400306: eye
+    400308: eye2
+    400310: group2_pCylinder241_polySurface43
+    400312: group2_pCylinder242_polySurface41
+    400314: group2_pCylinder243_polySurface39
+    400316: group2_pCylinder96_polySurface33
+    400318: group2_pCylinder97_polySurface35
+    400320: group2_pCylinder98_polySurface37_polySurface38
+    400322: group5
+    400324: group7_pCylinder241_polySurface43
+    400326: group7_pCylinder242_polySurface41_polySurface42
+    400328: group7_pCylinder243_polySurface39_polySurface40
+    400330: group7_pCylinder96_polySurface33_polySurface34
+    400332: group7_pCylinder97_polySurface35_polySurface36
+    400334: group7_pCylinder98_polySurface37_polySurface38
+    400336: head_1_jnt
+    400338: head_1_jnt1
+    400340: head_1_jnt2
+    400342: intrnal_organs
+    400344: joints_grp
+    400346: Large_Ant_1_L
+    400348: Large_Ant_1_R
+    400350: Large_Ant_L
+    400352: Large_Ant_R
+    400354: Leg_1_1_cntrl_L
+    400356: Leg_1_1_cntrl_R
+    400358: Leg_1_1_L1
+    400360: Leg_1_1_R1
+    400362: Leg_1_2__L
+    400364: Leg_1_2_R
+    400366: Leg_1_3_L
+    400368: Leg_1_3_R
+    400370: Leg_1_cntrl_L
+    400372: Leg_1_cntrl_R
+    400374: Leg_1_L
+    400376: Leg_1_L 1
+    400378: Leg_1_R
+    400380: Leg_1_R 1
+    400382: Leg_1_Section_1_R
+    400384: Leg_1_Section_1_R 1
+    400386: Leg_1_Section_3_R
+    400388: Leg_1_Section_3_R 1
+    400390: Leg_2_1_cntrl_L
+    400392: Leg_2_1_cntrl_R
+    400394: Leg_2_1_L
+    400396: Leg_2_1_R
+    400398: Leg_2_2_L
+    400400: Leg_2_2_R
+    400402: Leg_2_3_R
+    400404: Leg_2_cntrl_L
+    400406: Leg_2_cntrl_R
+    400408: Leg_2_L
+    400410: Leg_2_L 1
+    400412: Leg_2_R
+    400414: Leg_2_R 1
+    400416: Leg_2_Section_1_R
+    400418: Leg_2_Section_1_R 1
+    400420: Leg_2_Section_2_R
+    400422: Leg_2_Section_2_R 1
+    400424: Leg_3_1_cntrl_L
+    400426: Leg_3_1_cntrl_R
+    400428: Leg_3_1_L
+    400430: Leg_3_1_R
+    400432: Leg_3_2_L
+    400434: Leg_3_2_R
+    400436: Leg_3_3_L
+    400438: Leg_3_3_L 1
+    400440: Leg_3_3_R
+    400442: Leg_3_cntrl_L1
+    400444: Leg_3_cntrl_R1
+    400446: Leg_3_L
+    400448: Leg_3_L 1
+    400450: Leg_3_R
+    400452: Leg_3_R 1
+    400454: Leg_3_Section_1_R
+    400456: Leg_3_Section_1_R 1
+    400458: Leg_3_Section_3_R
+    400460: Leg_3_Section_3_R 1
+    400462: Leg_4_1_cntrl_L
+    400464: Leg_4_1_cntrl_R
+    400466: Leg_4_1_L
+    400468: Leg_4_1_R
+    400470: Leg_4_2_L
+    400472: Leg_4_2_R
+    400474: Leg_4_3_L
+    400476: Leg_4_3_R
+    400478: Leg_4_cntrl_L
+    400480: Leg_4_cntrl_R
+    400482: Leg_4_L
+    400484: Leg_4_L 1
+    400486: Leg_4_R
+    400488: Leg_4_R 1
+    400490: Leg_4_Section_1_R
+    400492: Leg_4_Section_1_R 1
+    400494: Leg_4_Section_2_R
+    400496: Leg_4_Section_2_R 1
+    400498: Leg_4_Section_3_R
+    400500: Leg_4_Section_3_R 1
+    400502: Leg_5_1_cntrl_L
+    400504: Leg_5_1_cntrl_R
+    400506: Leg_5_1_L
+    400508: Leg_5_1_R
+    400510: Leg_5_2_L
+    400512: Leg_5_2_R
+    400514: Leg_5_3_L
+    400516: Leg_5_cntrl_L
+    400518: Leg_5_cntrl_R
+    400520: Leg_5_jnt_R
+    400522: Leg_5_L
+    400524: Leg_5_L 1
+    400526: Leg_5_R
+    400528: Leg_5_R 1
+    400530: Leg_5_Section_1_R
+    400532: Leg_5_Section_1_R 1
+    400534: legs
+    400536: Legs_grp
+    400538: muscles_guts
+    400540: Placement_cntrl
+    400542: rail_end_5
+    400544: Root_cntrl
+    400546: root_jnt
+    400548: Small_Ant_L
+    400550: Small_Ant_R
+    400552: sp1_cntrl
+    400554: sp1_jnt
+    400556: sp2_cntrl
+    400558: sp2_jnt
+    400560: sp3_5_jnt
+    400562: sp3_cntrl
+    400564: sp3_jnt
+    400566: sp4_cntrl
+    400568: sp4_jnt
+    400570: tail1
+    400572: Tail_1_cntrl
+    400574: tail_1_jnt
+    400576: Tail_2_cntrl
+    400578: tail_2_jnt
+    400580: Tail_3_cntrl
+    400582: Tail_4_cntrl
+    400584: Tail_5_cntrl
+    400586: tail_5_jnt
+    400588: tail_6_jnt3
+    400590: tail_6_jnt4
+    400592: tail_6_jnt5
+    400594: tail_6_jnt6
+    400596: tail_6_jnt7
+    400598: tail_7_jnt
+    400600: tail_7_jnt 1
+    400602: tail_7_jnt 2
+    400604: tail_7_jnt 3
+    400606: tail_7_jnt 4
+    400608: tail_7_jnt1
+    400610: tail_7_jnt2
+    400612: tail_end1
+    400614: tail_end2
+    400616: tail_end3
+    400618: tail_end4
+    400620: tail_end5
+    400622: tail_end_1
+    400624: tail_end_2
+    400626: tail_end_3
+    400628: tail_end_4
+    2100000: skin
+    2100002: lambert18
+    2300000: eye
+    2300002: eye2
+    3300000: eye
+    3300002: eye2
+    4300000: body1
+    4300002: circulatory_system
+    4300004: digestive_system
+    4300006: muscles_guts
+    4300008: ant3
+    4300010: ant4
+    4300012: Leg_1_R
+    4300014: Leg_1_Section_1_R
+    4300016: Leg_1_Section_3_R
+    4300018: Leg_2_R
+    4300020: Leg_2_Section_1_R
+    4300022: Leg_2_Section_2_R
+    4300024: Leg_3_R
+    4300026: Leg_3_Section_1_R
+    4300028: Leg_3_Section_3_R
+    4300030: Leg_4_R
+    4300032: Leg_4_Section_1_R
+    4300034: Leg_4_Section_2_R
+    4300036: Leg_5_R
+    4300038: Leg_5_Section_1_R
+    4300040: Leg_4_Section_3_R
+    4300042: Leg_5_L
+    4300044: Leg_5_Section_1_R
+    4300046: Leg_4_Section_3_R
+    4300048: Leg_4_L
+    4300050: Leg_4_Section_1_R
+    4300052: Leg_4_Section_2_R
+    4300054: Leg_3_L
+    4300056: Leg_3_Section_1_R
+    4300058: Leg_3_Section_3_R
+    4300060: Leg_2_L
+    4300062: Leg_2_Section_1_R
+    4300064: Leg_2_Section_2_R
+    4300066: Leg_1_L
+    4300068: Leg_1_Section_1_R
+    4300070: Leg_1_Section_3_R
+    4300072: tail1
+    4300074: tail_end1
+    4300076: tail_end2
+    4300078: tail_end3
+    4300080: tail_end4
+    4300082: tail_end5
+    4300084: group2_pCylinder96_polySurface33
+    4300086: group2_pCylinder98_polySurface37_polySurface38
+    4300088: group2_pCylinder243_polySurface39
+    4300090: group2_pCylinder242_polySurface41
+    4300092: group2_pCylinder241_polySurface43
+    4300094: group7_pCylinder241_polySurface43
+    4300096: group7_pCylinder242_polySurface41_polySurface42
+    4300098: group7_pCylinder243_polySurface39_polySurface40
+    4300100: group7_pCylinder98_polySurface37_polySurface38
+    4300102: group7_pCylinder97_polySurface35_polySurface36
+    4300104: group7_pCylinder96_polySurface33_polySurface34
+    4300106: group2_pCylinder97_polySurface35
+    4300108: eye2
+    4300110: eye
+    7400000: swimming animation
+    9500000: //RootNode
+    13700000: ant3
+    13700002: ant4
+    13700004: body1
+    13700006: circulatory_system
+    13700008: digestive_system
+    13700010: group2_pCylinder241_polySurface43
+    13700012: group2_pCylinder242_polySurface41
+    13700014: group2_pCylinder243_polySurface39
+    13700016: group2_pCylinder96_polySurface33
+    13700018: group2_pCylinder97_polySurface35
+    13700020: group2_pCylinder98_polySurface37_polySurface38
+    13700022: group7_pCylinder241_polySurface43
+    13700024: group7_pCylinder242_polySurface41_polySurface42
+    13700026: group7_pCylinder243_polySurface39_polySurface40
+    13700028: group7_pCylinder96_polySurface33_polySurface34
+    13700030: group7_pCylinder97_polySurface35_polySurface36
+    13700032: group7_pCylinder98_polySurface37_polySurface38
+    13700034: Leg_1_L
+    13700036: Leg_1_R
+    13700038: Leg_1_Section_1_R
+    13700040: Leg_1_Section_1_R 1
+    13700042: Leg_1_Section_3_R
+    13700044: Leg_1_Section_3_R 1
+    13700046: Leg_2_L
+    13700048: Leg_2_R
+    13700050: Leg_2_Section_1_R
+    13700052: Leg_2_Section_1_R 1
+    13700054: Leg_2_Section_2_R
+    13700056: Leg_2_Section_2_R 1
+    13700058: Leg_3_L
+    13700060: Leg_3_R
+    13700062: Leg_3_Section_1_R
+    13700064: Leg_3_Section_1_R 1
+    13700066: Leg_3_Section_3_R
+    13700068: Leg_3_Section_3_R 1
+    13700070: Leg_4_L
+    13700072: Leg_4_R
+    13700074: Leg_4_Section_1_R
+    13700076: Leg_4_Section_1_R 1
+    13700078: Leg_4_Section_2_R
+    13700080: Leg_4_Section_2_R 1
+    13700082: Leg_4_Section_3_R
+    13700084: Leg_4_Section_3_R 1
+    13700086: Leg_5_L
+    13700088: Leg_5_R
+    13700090: Leg_5_Section_1_R
+    13700092: Leg_5_Section_1_R 1
+    13700094: muscles_guts
+    13700096: tail1
+    13700098: tail_end1
+    13700100: tail_end2
+    13700102: tail_end3
+    13700104: tail_end4
+    13700106: tail_end5
+  externalObjects: {}
+  materials:
+    importMaterials: 1
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    motionNodeName: 
+    rigImportErrors: 
+    rigImportWarnings: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations:
+    - serializedVersion: 16
+      name: swimming animation
+      takeName: Take 001
+      firstFrame: 101
+      lastFrame: 160
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 1
+    isReadable: 1
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 12
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    optimizeMeshForGPU: 1
+    keepQuads: 0
+    weldVertices: 1
+    preserveHierarchy: 0
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    previousCalculatedGlobalScale: 0.12
+    hasPreviousCalculatedGlobalScale: 1
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  importAnimation: 1
+  copyAvatar: 0
+  humanDescription:
+    serializedVersion: 2
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  animationType: 2
+  humanoidOversampling: 1
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 197494
+  packageName: Antarctic Krill
+  packageVersion: 1.0
+  assetPath: Assets/variableFlux/Meshes/Euphasia_superba_low_poly4.fbx
+  uploadId: 438716

@@ -2,14 +2,19 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Shark controller for the rising-only game. Behaviour depends on GameManager's state:
+/// Shark controller for the lantern shark's day. Behaviour depends on GameManager's state:
 ///   Intro   : the selected input source starts/skips the intro via GameManager.
-///   Rise    : the shark swims forward automatically along its nose direction.
-///             Tilt the Joy-Con left/right (or A / D) to turn.
+///   Rise /
+///   Eat /
+///   Day     : the shark swims forward automatically along its nose direction.
+///             Tilt the controller left/right (or A / D) to turn.
 ///             Tilt it up/down (or W / S) to pitch the nose up/down. Because the shark swims
-///             along its nose, pitching up makes it climb a little.
-///             Pressing the button (or Space) gives a short burst of speed.
-///   Surface : the shark levels out and glides forward slowly, no input.
+///             along its nose, pitching up makes it climb.
+///             Squeezing (or Space) gives a short burst of speed.
+///   Return  : the same - at dawn the player swims back down to the deep (a one-hour buffer).
+///             Day: from sunrise, above the deep sea (IsInDeep false) the shark keeps losing
+///             health in the daylight (IsExposed). Nothing is ever forced.
+///   Surface : (GAME OVER) the shark levels out and glides forward slowly, no input.
 /// GameManager's input source supplies steering and boost. Scenes without one
 /// retain the original keyboard and optional physical-controller controls.
 /// </summary>
@@ -34,11 +39,11 @@ public class SharkRise : MonoBehaviour
     [Header("Pitch (tilt up/down, or W / S)")]
     [Tooltip("Nose-up angle at full upward tilt. The shark swims along its nose, so climb speed is " +
              "roughly speed x sin(angle).")]
-    [SerializeField] private float maxClimbAngle = 20f;
+    [SerializeField] private float maxClimbAngle = 45f;   // was 20: W / tilt-up barely lifted the nose
     [Tooltip("Nose-down angle at full downward tilt.")]
-    [SerializeField] private float maxDiveAngle = 15f;
-    [Tooltip("Seconds of smoothing on the pitch angle.")]
-    [SerializeField] private float pitchSmoothing = 0.25f;
+    [SerializeField] private float maxDiveAngle = 40f;    // was 15
+    [Tooltip("Seconds of smoothing on the pitch angle. Same as Turn Smoothing so up/down reacts as fast as left/right.")]
+    [SerializeField] private float pitchSmoothing = 0.15f;  // was 0.25
 
     [Header("Boost (button press / Space)")]
     [Tooltip("Extra speed at the start of a burst. It fades out over Boost Duration.")]
@@ -53,15 +58,117 @@ public class SharkRise : MonoBehaviour
     [SerializeField] private float maxBank = 25f;
     [SerializeField] private float visualSmoothing = 6f;
 
+    [Header("Health (hurt by dangers, healed by eating)")]
+    [SerializeField] private float maxHealth = 100f;
+    [SerializeField] private float jellyfishDamage = 12f;
+    [SerializeField] private float predatorDamage = 25f;
+    [Tooltip("Health restored by each prey eaten (SharkEater calls Heal).")]
+    [SerializeField] private float healPerPrey = 12f;
+    [Tooltip("Daytime (not feeding time): health lost per second while above the deep sea (home depth).")]
+    [SerializeField] private float daylightDamagePerSecond = 6f;
+    [Tooltip("How far above home depth the shark may drift in daytime before it starts losing health.")]
+    [SerializeField] private float daylightMargin = 1f;
+
+    [Header("Getting hurt (deep-sea dangers)")]
+    [Tooltip("Seconds the shark is stunned (no control, slowed) after a sting or bite.")]
+    [SerializeField] private float stunDuration = 1.2f;
+    [Tooltip("How hard a hit knocks the shark away and back down (units/s, fades out).")]
+    [SerializeField] private float knockbackSpeed = 9f;
+    [Tooltip("Where rocks rise above home depth, being this close to the seafloor also counts as 'in the deep'.")]
+    [SerializeField] private float homeClearance = 2.5f;
+
     [Header("Pose")]
     [Tooltip("Snap back to the starting position and rotation when returning to the Title")]
     [SerializeField] private bool resetPoseOnTitle = true;
+    [Tooltip("Start (and come home) at the boundary between the midnight zone and the twilight zone, " +
+             "instead of where the shark was placed in the scene. Static cameras framing the shark " +
+             "(the title camera) move with it, so the title shot keeps its composition.")]
+    [SerializeField] private bool startBetweenZones = true;
+    [Tooltip("Minimum gap kept between the spawn point and the seafloor below it.")]
+    [SerializeField] private float spawnFloorGap = 3f;
 
     /// <summary>Current swimming speed (forward speed plus any boost). Handy for animation and effects.</summary>
     public float CurrentSpeed { get; internal set; }
 
     /// <summary>1 right after a boost press, fading to 0. Handy for camera FOV kicks or particles.</summary>
     public float BoostFraction => boostDuration > 0f ? Mathf.Clamp01(boostRemaining / boostDuration) : 0f;
+
+    /// <summary>Daytime: true while the shark is above the deep sea and losing health in the daylight.</summary>
+    public bool IsExposed { get; private set; }
+
+    /// <summary>Daytime: true while the invisible wall at the top of the deep sea is holding the shark.</summary>
+    public bool AtDayWall => dayWall && transform.position.y >= HomeY + daylightMargin * 0.5f - 0.05f;
+
+    private bool dayWall;
+
+    /// <summary>
+    /// True while the shark is in the deep sea: at or below home depth (the midnight / twilight
+    /// boundary), or close to the seafloor where rocks rise above that depth.
+    /// </summary>
+    public bool IsInDeep
+    {
+        get
+        {
+            Vector3 p = transform.position;
+            if (p.y <= HomeY + daylightMargin) return true;
+            Terrain terrain = Terrain.activeTerrain;
+            return terrain != null && p.y - (terrain.SampleHeight(p) + terrain.transform.position.y) <= homeClearance;
+        }
+    }
+
+    /// <summary>The lowest the shark may go (where it was placed in the scene, resting on the seabed).</summary>
+    public float SeabedY => seabedY;
+
+    /// <summary>Home depth: where each night starts and where the shark returns to by sunrise.</summary>
+    public float HomeY => startPosition.y;
+
+    /// <summary>True for a moment after a sting or bite.</summary>
+    public bool IsStunned => stunRemaining > 0f;
+
+    /// <summary>Hits taken since Rise began.</summary>
+    public int HitsTaken { get; private set; }
+
+    public float Health { get; private set; } = 100f;
+    public float MaxHealth => maxHealth;
+    /// <summary>0 = no health left, 1 = full.</summary>
+    public float Health01 => maxHealth > 0f ? Mathf.Clamp01(Health / maxHealth) : 0f;
+    public float HealPerPrey => healPerPrey;
+
+    /// <summary>Fired when the shark is stung or bitten: (what hit it, health lost).</summary>
+    public event System.Action<string, float> Hurt;
+    /// <summary>Fired when eating restores health: (health gained).</summary>
+    public event System.Action<float> Healed;
+
+    /// <summary>Restores health (called by SharkEater for each prey).</summary>
+    public void Heal(float amount)
+    {
+        float before = Health;
+        Health = Mathf.Min(maxHealth, Health + Mathf.Max(0f, amount));
+        if (Health > before) Healed?.Invoke(Health - before);
+    }
+
+    private float stunRemaining;
+    private Vector3 knockVelocity;
+
+    /// <summary>
+    /// Called by a danger (jellyfish sting, predator bite). Knocks the shark away from 'source'
+    /// and back down, and takes control away for a moment. Ignored while already stunned.
+    /// </summary>
+    public void Hit(Vector3 source, string what)
+    {
+        if (IsStunned) return;
+        Vector3 away = transform.position - source;
+        away.y = 0f;
+        away = away.sqrMagnitude > 0.001f ? away.normalized : -HorizontalForward();
+        knockVelocity = (away + Vector3.down * 0.8f).normalized * knockbackSpeed;
+        stunRemaining = stunDuration;
+        boostRemaining = 0f;
+        HitsTaken++;
+
+        float damage = what == "predator" ? predatorDamage : jellyfishDamage;
+        Health = Mathf.Max(0f, Health - damage);
+        Hurt?.Invoke(what, damage);   // GameManager sends the shark home when Health reaches 0
+    }
 
     // Captured at Start: the shark is assumed to begin resting on the seabed.
     private float seabedY;
@@ -94,6 +201,46 @@ public class SharkRise : MonoBehaviour
         startRotation = transform.rotation;
         seabedY = startPosition.y;
         CurrentSpeed = 0f;
+
+        if (startBetweenZones) MoveStartBetweenZones();
+    }
+
+    /// <summary>
+    /// Lantern sharks live at the edge of the midnight zone: start (and come home) at the
+    /// midnight / twilight boundary. Static cameras aimed at the shark move along with it.
+    /// </summary>
+    private void MoveStartBetweenZones()
+    {
+        Vector3 target = startPosition;
+        target.y = OceanZones.MidnightTopY;
+        Terrain terrain = Terrain.activeTerrain;
+        if (terrain != null)
+            target.y = Mathf.Max(target.y, terrain.SampleHeight(target) + terrain.transform.position.y + spawnFloorGap);
+
+        Vector3 delta = target - startPosition;
+        if (delta.sqrMagnitude < 0.01f) return;
+
+        foreach (Unity.Cinemachine.CinemachineCamera cam in
+                 FindObjectsByType<Unity.Cinemachine.CinemachineCamera>(FindObjectsInactive.Include))
+        {
+            if (cam.transform.IsChildOf(transform) || cam.Target.TrackingTarget != null) continue;
+            // Only cameras that are aimed at the shark's old spot (the title camera).
+            Vector3 toShark = startPosition - cam.transform.position;
+            float along = Vector3.Dot(toShark, cam.transform.forward);
+            if (along > 0f && (toShark - cam.transform.forward * along).magnitude < 10f)
+                cam.transform.position += delta;
+        }
+
+        startPosition = target;
+        transform.position = target;
+        NotifyTeleported();
+    }
+
+    /// <summary>Tells the terrain guard not to sweep across a jump.</summary>
+    private void NotifyTeleported()
+    {
+        STerrainGuard guard = GetComponent<STerrainGuard>();
+        if (guard != null) guard.Teleported();
     }
 
     private void OnEnable()
@@ -110,20 +257,38 @@ public class SharkRise : MonoBehaviour
     {
         stateChangeFrame = Time.frameCount;
 
-        if (next == GameState.Rise)
+        // A new state always clears any stun / knockback in progress.
+        stunRemaining = 0f;
+        knockVelocity = Vector3.zero;
+
+        bool newGame = previous == GameState.Intro || previous == GameState.Title;
+        if (newGame)
         {
+            // A new game starts in the deep (Day, 18:00): full health, level controls.
+            Health = maxHealth;
+            HitsTaken = 0;
             smoothedTurn = 0f;
             pitchAngle = 0f;
             boostRemaining = 0f;
             lastBoostTime = float.NegativeInfinity;
-
-            // The player's current controller pose now counts as level and straight ahead.
-            if (Input != null) Input.CalibrateTilt();
         }
+
+        if (next == GameState.Rise)
+        {
+            // Each night: count its hits from zero. Health carries over (GameManager adds the day's rest).
+            HitsTaken = 0;
+        }
+
+        // The player's current controller pose now counts as level and straight ahead.
+        if ((newGame || next == GameState.Rise) && Input != null) Input.CalibrateTilt();
+
+        IsExposed = false;
+        if (next != GameState.Day) dayWall = false;   // Return -> Day keeps the wall that already holds
 
         if (next == GameState.Title && resetPoseOnTitle)
         {
             transform.SetPositionAndRotation(startPosition, startRotation);
+            NotifyTeleported();
             smoothedTurn = 0f;
             pitchAngle = 0f;
             boostRemaining = 0f;
@@ -150,6 +315,9 @@ public class SharkRise : MonoBehaviour
                 break;
 
             case GameState.Rise:
+            case GameState.Eat:
+            case GameState.Return:   // dawn: the player swims back down - nothing is automatic
+            case GameState.Day:
                 UpdateRise(keyboard);
                 break;
 
@@ -162,6 +330,22 @@ public class SharkRise : MonoBehaviour
     private void UpdateRise(Keyboard keyboard)
     {
         float dt = Time.deltaTime;
+
+        // --- Stunned after a sting / bite: no control, slowed, knocked away and down. ---
+        if (stunRemaining > 0f)
+        {
+            stunRemaining -= dt;
+            CurrentSpeed = forwardSpeed * 0.3f;
+            pitchAngle = Mathf.MoveTowards(pitchAngle, -20f, 60f * dt);
+            smoothedTurn = Mathf.MoveTowards(smoothedTurn, 0f, 3f * dt);
+
+            Vector3 s = transform.position + (HorizontalForward() * CurrentSpeed + knockVelocity) * dt;
+            s.y = Mathf.Max(seabedY, s.y);
+            transform.position = s;
+            knockVelocity = Vector3.MoveTowards(knockVelocity, Vector3.zero, knockbackSpeed * 1.5f * dt);
+            UpdateVisual(smoothedTurn);
+            return;
+        }
 
         // --- Boost: a press starts a short burst of extra speed (with a cooldown). ---
         bool tap = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
@@ -217,9 +401,33 @@ public class SharkRise : MonoBehaviour
 
         Vector3 p = transform.position + direction * CurrentSpeed * dt;
         p.y = Mathf.Max(seabedY, p.y); // never below the seabed
+        // The feeding zone is the top: the shark always stays in the water.
+        p.y = Mathf.Min(p.y, gameManager.MaxHeight);
+
+        // 05:00 - 19:00 (dawn hour + day, not feeding time): an invisible wall at the top of the deep
+        // sea - the twilight zone opens at feeding time. It holds once the shark is in the deep (a
+        // late shark still up isn't trapped above it; from sunrise it loses health until it dives).
+        GameState now = gameManager.CurrentState;
+        if (now == GameState.Return || now == GameState.Day)
+        {
+            if (IsInDeep) dayWall = true;
+            if (dayWall) p.y = Mathf.Min(p.y, HomeY + daylightMargin * 0.5f);
+        }
         transform.position = p;
 
+        UpdateDaylightExposure(dt);
         UpdateVisual(smoothedTurn);
+    }
+
+    /// <summary>
+    /// Daytime is not feeding time: above the deep sea (home depth) the shark is easy to see in the
+    /// daylight and keeps losing health. Dive back into the deep to stop it.
+    /// </summary>
+    private void UpdateDaylightExposure(float dt)
+    {
+        // From sunrise (Day state) the shark must be in the deep; the dawn hour (Return) is the buffer.
+        IsExposed = gameManager.CurrentState == GameState.Day && !IsInDeep;
+        if (IsExposed) Health = Mathf.Max(0f, Health - daylightDamagePerSecond * dt);
     }
 
     private void UpdateSurface()

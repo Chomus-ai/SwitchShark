@@ -5,13 +5,43 @@ using UnityEngine;
 /// <summary>
 /// Put this on the shark's ROOT object (the one with the Rigidbody).
 /// When the shark's trigger collider (e.g. a "Mouth" child) touches a fish that has
-/// an Edible component during the Rise state, the fish is eaten.
-/// Stats reset each time Rise begins and stay readable afterwards (e.g. for the
-/// summary shown during Surface).
+/// an Edible component in the feeding zone (Eat state), the fish is eaten.
+///
+/// STOMACH: holds up to 'stomachCapacity' prey and DIGESTS SLOWLY, following the game clock
+/// (digestPerGameHour). A full stomach can't take more until some is digested.
+/// Each digested prey leaves a sinking FECAL PELLET and fires Digested(grams, inDeep):
+/// digested in the deep, its carbon is stored there (GameManager counts it); in shallow water
+/// it is recycled near the surface. That's how migrating animals move carbon to the deep sea.
+///
+/// EatenCount / species counts are per night (reset when Rise begins) - used for "ate enough".
 /// </summary>
 public class SharkEater : MonoBehaviour
 {
     [SerializeField] private GameManager gameManager;
+
+    [Header("Stomach")]
+    [Tooltip("How many prey fit in the stomach at once.")]
+    [SerializeField, Min(1)] private int stomachCapacity = 12;
+    [Tooltip("Prey digested per GAME hour (follows the clock). 1 = a full stomach of 12 takes half a day.")]
+    [SerializeField, Min(0f)] private float digestPerGameHour = 1f;
+
+    [Header("Carbon (the learning score)")]
+    [Tooltip("Estimated grams of carbon in one prey animal. Rough guide: small deep-sea prey weigh a few " +
+             "grams and are ~10% carbon, so ~0.5 g each. Shown in game as an estimate.")]
+    [SerializeField, Min(0f)] private float carbonPerPreyGrams = 0.5f;
+
+    [Header("Fecal pellets (digestion)")]
+    [SerializeField] private Color pelletColor = new Color(0.32f, 0.22f, 0.12f);
+    [Tooltip("Pellet size compared with the shark's length.")]
+    [SerializeField] private float pelletSizeVsShark = 0.05f;
+    [Tooltip("How fast pellets sink (units/s) - they carry carbon down.")]
+    [SerializeField] private float pelletSinkSpeed = 1.2f;
+    [SerializeField] private float pelletLifetime = 8f;
+
+    [Header("Bite assist")]
+    [Tooltip("Prey within this distance (x the shark's length) in front of the mouth is eaten too - " +
+             "a near miss still counts. 0 = only the mouth trigger.")]
+    [SerializeField, Min(0f)] private float biteAssistVsShark = 0.5f;
 
     [Header("Feedback (all optional)")]
     [Tooltip("Particle effect or object spawned where the fish was eaten. Destroyed after 3 seconds.")]
@@ -20,20 +50,47 @@ public class SharkEater : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float eatSoundVolume = 0.8f;
 
     private readonly Dictionary<string, int> speciesCounts = new Dictionary<string, int>();
+    private SharkRise shark;
+    private Material pelletMaterial;
+    private float sharkLength = 1f;
 
     public int Score { get; private set; }
+    /// <summary>Prey eaten tonight (since midnight).</summary>
     public int EatenCount { get; private set; }
 
-    /// <summary>How many of each species were eaten this run (species name -> count).</summary>
+    public int StomachCapacity => stomachCapacity;
+    /// <summary>Prey currently in the stomach (goes down slowly as it is digested).</summary>
+    public float StomachContents { get; private set; }
+    /// <summary>0 = empty, 1 = full.</summary>
+    public float Fullness => Mathf.Clamp01(StomachContents / stomachCapacity);
+    public bool IsFull => StomachContents >= stomachCapacity - 0.001f;
+    public bool IsDigesting => StomachContents > 0.001f;
+
+    /// <summary>Estimated grams of carbon in the stomach right now.</summary>
+    public float CarbonGrams => StomachContents * carbonPerPreyGrams;
+
+    /// <summary>How many of each species were eaten tonight (species name -> count).</summary>
     public IReadOnlyDictionary<string, int> SpeciesCounts => speciesCounts;
 
     /// <summary>Fired after each fish is eaten: (species name, points).</summary>
     public event Action<string, int> FishEaten;
+    /// <summary>Fired when one prey has been digested: (grams of carbon, was the shark in the deep?).</summary>
+    public event Action<float, bool> Digested;
+
+    private float digestProgress;
 
     private void Awake()
     {
+        shark = GetComponentInParent<SharkRise>();
+        if (shark == null) shark = GetComponentInChildren<SharkRise>();
+        if (gameManager == null) gameManager = FindAnyObjectByType<GameManager>();
         if (gameManager == null)
             Debug.LogError("SharkEater: 'gameManager' is not assigned.", this);
+    }
+
+    private void Start()
+    {
+        sharkLength = Mathf.Max(0.2f, MeshMeasure.Length(shark != null ? shark.gameObject : gameObject));
     }
 
     private void OnEnable()
@@ -48,35 +105,93 @@ public class SharkEater : MonoBehaviour
 
     private void HandleStateChanged(GameState previous, GameState next)
     {
-        if (next == GameState.Rise)
-            ResetStats();
+        bool newGame = previous == GameState.Title || previous == GameState.Intro;
+        if (newGame)
+        {
+            StomachContents = 0f;   // a brand-new game starts with an empty stomach
+            digestProgress = 0f;
+        }
+
+        // Each night counts its own meal; the stomach itself carries over (still digesting).
+        if (newGame || next == GameState.Rise)
+        {
+            Score = 0;
+            EatenCount = 0;
+            speciesCounts.Clear();
+        }
     }
 
-    private void ResetStats()
+    private bool Swimming =>
+        gameManager != null &&
+        (gameManager.CurrentState == GameState.Rise || gameManager.CurrentState == GameState.Eat ||
+         gameManager.CurrentState == GameState.Return || gameManager.CurrentState == GameState.Day);
+
+    // Only in the feeding zone, at feeding time: the deep is about surviving, not eating.
+    private bool CanEatNow =>
+        gameManager != null && gameManager.CurrentState == GameState.Eat && !IsFull;
+
+    private readonly Collider[] nearby = new Collider[16];
+
+    private void Update()
     {
-        Score = 0;
-        EatenCount = 0;
-        speciesCounts.Clear();
+        if (CanEatNow && biteAssistVsShark > 0f) BiteAssist();
+        if (!Swimming || !IsDigesting) return;
+
+        // Digest slowly, following the game clock.
+        float amount = Mathf.Min(StomachContents, digestPerGameHour * gameManager.GameHoursPerSecond * Time.deltaTime);
+        StomachContents -= amount;
+        digestProgress += amount;
+
+        while (digestProgress >= 1f)
+        {
+            digestProgress -= 1f;
+            bool inDeep = shark != null && shark.IsInDeep;
+            DropPellet();
+            Digested?.Invoke(carbonPerPreyGrams, inDeep);
+        }
+    }
+
+    /// <summary>Eats prey close in front of the mouth, so the player doesn't need a pixel-perfect hit.</summary>
+    private void BiteAssist()
+    {
+        Transform t = shark != null ? shark.transform : transform;
+        float radius = sharkLength * biteAssistVsShark;
+        Vector3 mouth = t.position + t.forward * sharkLength * 0.45f;
+        int n = Physics.OverlapSphereNonAlloc(mouth, radius, nearby, ~0, QueryTriggerInteraction.Collide);
+        for (int i = 0; i < n; i++)
+        {
+            Edible e = nearby[i] != null ? nearby[i].GetComponentInParent<Edible>() : null;
+            if (e != null && !e.IsEaten && TryEat(e)) return;   // one bite per frame
+        }
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (gameManager == null || gameManager.CurrentState != GameState.Rise) return;
+        if (!CanEatNow) return;
 
         // The collider may be on a child of the fish, so look up the hierarchy.
         Edible edible = other.GetComponentInParent<Edible>();
-        if (edible == null) return;
+        if (edible != null) TryEat(edible);
+    }
+
+    private bool TryEat(Edible edible)
+    {
+        if (!CanEatNow) return false;
 
         // Read everything we need first, because eating destroys the fish.
         Vector3 position = edible.transform.position;
         string species = edible.SpeciesName;
         int points = edible.Points;
 
-        if (!edible.TryConsume()) return;
+        if (!edible.TryConsume()) return false;
 
         Score += points;
         EatenCount++;
+        StomachContents = Mathf.Min(stomachCapacity, StomachContents + 1f);
         speciesCounts[species] = (speciesCounts.TryGetValue(species, out int n) ? n : 0) + 1;
+
+        // Food heals the wounds from the deep.
+        if (shark != null) shark.Heal(shark.HealPerPrey);
 
         if (eatEffectPrefab != null)
             Destroy(Instantiate(eatEffectPrefab, position, Quaternion.identity), 3f);
@@ -85,6 +200,31 @@ public class SharkEater : MonoBehaviour
             AudioSource.PlayClipAtPoint(eatSound, position, eatSoundVolume);
 
         FishEaten?.Invoke(species, points);
-        Debug.Log($"[SharkEater] Ate {species}. Total eaten: {EatenCount}, score: {Score}");
+        Debug.Log($"[SharkEater] Ate {species}. Stomach {StomachContents:0.0}/{stomachCapacity}, tonight: {EatenCount}");
+        return true;
+    }
+
+    /// <summary>A small sinking fecal pellet behind the shark: the carbon heading down.</summary>
+    private void DropPellet()
+    {
+        var pellet = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        pellet.name = "Fecal pellet";
+        Destroy(pellet.GetComponent<Collider>());
+
+        if (pelletMaterial == null)
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            pelletMaterial = lit != null ? new Material(lit) : new Material(pellet.GetComponent<Renderer>().sharedMaterial);
+            pelletMaterial.color = pelletColor;
+            if (pelletMaterial.HasProperty("_BaseColor")) pelletMaterial.SetColor("_BaseColor", pelletColor);
+        }
+        pellet.GetComponent<Renderer>().sharedMaterial = pelletMaterial;
+
+        Transform t = shark != null ? shark.transform : transform;
+        float size = sharkLength * pelletSizeVsShark;
+        pellet.transform.localScale = new Vector3(size, size * 1.4f, size);
+        pellet.transform.SetPositionAndRotation(t.position - t.forward * sharkLength * 0.55f,
+                                                Quaternion.Euler(90f, t.eulerAngles.y, 0f));
+        pellet.AddComponent<SinkingPellet>().Init(pelletSinkSpeed, pelletLifetime);
     }
 }

@@ -80,6 +80,17 @@ public class STerrainGuard : MonoBehaviour
                              "Put your terrain on a layer and select it.", this);
     }
 
+    /// <summary>
+    /// Call after moving the shark instantly (spawn, reset to the start pose), so the next
+    /// sweep doesn't treat the jump as movement through the terrain.
+    /// </summary>
+    public void Teleported()
+    {
+        lastPosition = transform.position;
+        AvoidanceSteer = 0f;
+        centerWasBlocked = false;
+    }
+
     private void LateUpdate()
     {
         // During the Intro the shark may be teleported back to its start pose,

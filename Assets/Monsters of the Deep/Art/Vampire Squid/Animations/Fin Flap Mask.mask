@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!319 &101100000
+AvatarMask:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Fin Flap Mask
+  m_Mask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+  m_Elements:
+  - m_Path: 
+    m_Weight: 1
+  - m_Path: Rig
+    m_Weight: 0
+  - m_Path: Rig/Root
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+    m_Weight: 0
+  - m_Path: Rig/Root/Mantle/Fin_1_L
+    m_Weight: 1
+  - m_Path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+    m_Weight: 1
+  - m_Path: Rig/Root/Mantle/Fin_1_R
+    m_Weight: 1
+  - m_Path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+    m_Weight: 1
+  - m_Path: Vampire_Squid_Model
+    m_Weight: 1

@@ -180,13 +180,16 @@ public class ControlModeMenu : MonoBehaviour
             : !selected ? "CHOOSE A CONTROL OPTION FIRST"
             : "WAITING FOR CONTROLLER";
 
-        bool playing = gameManager.CurrentState == GameState.Rise || gameManager.CurrentState == GameState.Intro;
+        GameState state = gameManager.CurrentState;
+        bool playing = state == GameState.Intro || state == GameState.Rise ||
+                       state == GameState.Eat || state == GameState.Return || state == GameState.Day;
         playHint.gameObject.SetActive(playing);
-        playHint.text = gameManager.CurrentState == GameState.Intro
+        playHint.text = state == GameState.Intro
             ? "Watch the control guide before your journey begins."
+            : input.UsingHardware && !input.HardwareConnected
+            ? "Arduino disconnected. Reconnect the controller to continue steering."
             : input.UsingHardware
-            ? (input.HardwareConnected ? "Arduino: tilt to steer | Squeeze to boost"
-                                      : "Arduino disconnected. Reconnect the controller to continue steering.")
+            ? "Arduino: tilt to steer | Squeeze to boost"
             : DesktopHelp + "\nSpace / Enter / left click: boost";
 
         if (displayedGuide != input.Mode || displayedHardwareConnected != input.HardwareConnected)
@@ -271,11 +274,12 @@ public class ControlModeMenu : MonoBehaviour
         startHint.fontSizeMin = 14f;
         startHint.fontSizeMax = 23f;
 
+        // Bottom centre: the radar is in the bottom-left corner and the clock in the bottom-right.
         playHint = Label("Play controls", canvasRoot.transform, "", 21f, Vector2.zero, new Vector2(1180f, 68f));
-        playHint.rectTransform.anchorMin = playHint.rectTransform.anchorMax = new Vector2(0f, 0f);
-        playHint.rectTransform.pivot = Vector2.zero;
-        playHint.rectTransform.anchoredPosition = new Vector2(24f, 20f);
-        playHint.alignment = TextAlignmentOptions.BottomLeft;
+        playHint.rectTransform.anchorMin = playHint.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        playHint.rectTransform.pivot = new Vector2(0.5f, 0f);
+        playHint.rectTransform.anchoredPosition = new Vector2(0f, 20f);
+        playHint.alignment = TextAlignmentOptions.Bottom;
     }
 
     private static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)

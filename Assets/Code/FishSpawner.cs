@@ -30,9 +30,15 @@ public class FishSpecies
 }
 
 /// <summary>
-/// Spawns fish ahead of the shark while the game is in the Rise state.
-/// Fish are biased to spawn above the shark (within its climbable cone) and
-/// species are chosen based on the world height at the spawn point.
+/// Spawns sea life ahead of the shark:
+///   Rise /
+///   Day    : deep-sea life - the non-migrating species (vampire squid, eels...) by height band.
+///            Not food: the deep is about surviving (see DangerSpawner).
+///   Eat    : prey - only the Night Migrants (krill, prawn, lanternfish, hatchetfish, squid...)
+///            around the shark's own height, plus a burst on arrival.
+///   Return : dawn - no new prey; the ones left behind are cleaned up as the shark sinks away.
+///   End / Title : everything is cleared.
+/// Species are chosen based on the world height at the spawn point.
 /// </summary>
 public class FishSpawner : MonoBehaviour
 {
@@ -73,6 +79,32 @@ public class FishSpawner : MonoBehaviour
     [SerializeField] private float surfaceHeight = 100f;
     [SerializeField] private float surfaceMargin = 3f;
 
+    [Header("Feeding phase (Eat)")]
+    [Range(0f, 1f)]
+    [Tooltip("Above Bias while feeding. Low = prey mostly level with the shark, since it has arrived.")]
+    [SerializeField] private float eatAboveBias = 0.15f;
+    [Tooltip("Extra prey spawned the moment feeding starts.")]
+    [SerializeField] private int eatBurst = 8;
+    [Tooltip("Species that migrate up at night like the lantern shark (krill/shrimp, lanternfish, squid). " +
+             "In the feeding zone ONLY these spawn, at any height (their Height Band is ignored there). " +
+             "Names must match the species list above. Empty = use the height bands as usual.")]
+    [SerializeField] private List<string> nightMigrants = new List<string> { "Prawn", "Lanternfish", "Squid" };
+    [Tooltip("While feeding, prey spread this far below the shark (and a little above), so they are easy to reach.")]
+    [SerializeField] private float eatVerticalSpread = 8f;
+    [Tooltip("While feeding: min / max distance ahead of the shark (closer than the climb's spread).")]
+    [SerializeField] private Vector2 eatDistanceAhead = new Vector2(5f, 30f);
+    [Tooltip("While feeding: how far to the left and right of the shark's path prey appear.")]
+    [SerializeField] private float eatLateralRange = 14f;
+
+    [Header("Deep-sea life (Rise / Day)")]
+    [Tooltip("On the climb and through the day, the non-migrating species (vampire squid, eels...) live in the " +
+             "deep around the shark, using their height bands. They can't be eaten outside the feeding zone.")]
+    [SerializeField] private bool deepLife = true;
+    [SerializeField] private float deepLifeInterval = 1.2f;
+    [SerializeField] private int deepLifeMax = 14;
+    [Tooltip("Species never used as deep-sea life (the stinging jellyfish are dangers - harmless look-alikes would confuse).")]
+    [SerializeField] private List<string> deepLifeExclude = new List<string> { "Jellyfish" };
+
     [Header("Spacing & terrain")]
     [Tooltip("Spawn attempts are retried if a fish would appear closer than this to another.")]
     [SerializeField] private float minSpacing = 3f;
@@ -86,7 +118,17 @@ public class FishSpawner : MonoBehaviour
     [SerializeField] private float despawnMaxDistance = 60f;
 
     private readonly List<GameObject> alive = new List<GameObject>();
-    private bool spawning;
+
+    /// <summary>The fish currently out (for the HUD radar). Some may have just been eaten (inactive).</summary>
+    public IReadOnlyList<GameObject> AliveFish => alive;
+
+    /// <summary>True while the spawned fish are food (the feeding zone at feeding time).</summary>
+    public bool FishAreFood => feeding;
+    private bool spawning;     // new fish appear
+    private bool cleaning;     // far-away fish are removed (also after spawning stops at dawn)
+    private bool feeding;      // in the feeding zone: night migrants only, around the shark's height
+    private bool ambient;      // climb / day: deep-sea life (non-migrants), fewer of them
+    private float currentAboveBias;
     private float timer;
 
     private readonly Dictionary<EntityId, ObjectPool<GameObject>> poolDictionary =
@@ -155,38 +197,75 @@ public class FishSpawner : MonoBehaviour
 
     private void HandleStateChanged(GameState previous, GameState next)
     {
-        if (next == GameState.Rise)
-            StartSpawning();
-        else if (previous == GameState.Rise)
-            StopAndClear();
+        switch (next)
+        {
+            case GameState.Rise:
+            case GameState.Day:
+                // The deep: non-migrating deep-sea life around the shark (not food here).
+                feeding = false;
+                if (!deepLife) { StopAndClear(); break; }
+                bool wasDeep = ambient && (previous == GameState.Rise || previous == GameState.Day);
+                ambient = true;
+                if (!wasDeep) StartSpawning();
+                currentAboveBias = next == GameState.Rise ? aboveBias : 0.3f;
+                break;
+
+            case GameState.Eat:
+                // Arrived in the feeding zone: night-migrating prey all around, not just above.
+                feeding = true;
+                ambient = false;
+                StartSpawning();
+                currentAboveBias = eatAboveBias;
+                for (int i = 0; i < eatBurst; i++)
+                    TrySpawnOne();
+                break;
+
+            case GameState.Return:
+                // Dawn: no new prey, but keep tidying up as the shark sinks away.
+                feeding = ambient = false;
+                spawning = false;
+                cleaning = true;
+                break;
+
+            default:
+                feeding = ambient = false;
+                StopAndClear();
+                break;
+        }
     }
 
     private void StartSpawning()
     {
         ClearAll();
-        spawning = true;
-        timer = spawnInterval;
+        currentAboveBias = aboveBias;
+        spawning = cleaning = true;
+        timer = CurrentInterval;
 
-        for (int i = 0; i < initialBurst; i++)
+        int burst = ambient ? Mathf.Min(initialBurst, deepLifeMax / 2) : initialBurst;
+        for (int i = 0; i < burst; i++)
             TrySpawnOne();
     }
 
+    private float CurrentInterval => ambient ? deepLifeInterval : spawnInterval;
+    private int CurrentMaxAlive => ambient ? deepLifeMax : maxAlive;
+
     private void StopAndClear()
     {
-        spawning = false;
+        spawning = cleaning = false;
         ClearAll();
     }
 
     private void Update()
     {
-        if (!spawning || shark == null) return;
+        if (!cleaning || shark == null) return;
 
         RemoveFarFish();
+        if (!spawning) return;
 
         timer -= Time.deltaTime;
         if (timer <= 0f)
         {
-            timer = spawnInterval;
+            timer = CurrentInterval;
             TrySpawnOne();
         }
     }
@@ -196,7 +275,7 @@ public class FishSpawner : MonoBehaviour
     private void TrySpawnOne()
     {
         PruneEatenFish();
-        if (alive.Count >= maxAlive) return;
+        if (alive.Count >= CurrentMaxAlive) return;
 
         // Position first, then pick a species that lives at that height.
         for (int attempt = 0; attempt < 5; attempt++)
@@ -245,14 +324,14 @@ public class FishSpawner : MonoBehaviour
     {
         float total = 0f;
         foreach (FishSpecies s in species)
-            total += s.WeightAt(y);
+            total += Weight(s, y);
 
         if (total <= 0f) return null;
 
         float roll = Random.Range(0f, total);
         foreach (FishSpecies s in species)
         {
-            float w = s.WeightAt(y);
+            float w = Weight(s, y);
             if (w <= 0f) continue;
             roll -= w;
             if (roll <= 0f) return s;
@@ -260,15 +339,40 @@ public class FishSpawner : MonoBehaviour
         return null;
     }
 
+    /// <summary>
+    /// In the feeding zone only the night migrants spawn, whatever their usual height band
+    /// (they rise at night too - that's why the lantern shark follows them up).
+    /// </summary>
+    private float Weight(FishSpecies s, float y)
+    {
+        if (feeding && HasNightMigrants)
+            return nightMigrants.Contains(s.name) && s.prefab != null ? Mathf.Max(0f, s.spawnWeight) : 0f;
+        if (ambient)   // the deep: residents only (migrants are up feeding at night)
+            return nightMigrants.Contains(s.name) || deepLifeExclude.Contains(s.name) ? 0f : s.WeightAt(y);
+        return s.WeightAt(y);
+    }
+
+    private bool HasNightMigrants
+    {
+        get
+        {
+            foreach (FishSpecies s in species)
+                if (s.prefab != null && s.spawnWeight > 0f && nightMigrants.Contains(s.name)) return true;
+            return false;
+        }
+    }
+
     private Vector3 RandomSpawnPosition()
     {
         Vector3 forward = FlatForward();
         Vector3 right = Vector3.Cross(Vector3.up, forward);
 
-        float distance = Random.Range(distanceAhead.x, distanceAhead.y);
+        Vector2 ahead = feeding ? eatDistanceAhead : distanceAhead;
+        float lateral = feeding ? eatLateralRange : lateralRange;
+        float distance = Random.Range(ahead.x, ahead.y);
         Vector3 pos = shark.position
                       + forward * distance
-                      + right * Random.Range(-lateralRange, lateralRange);
+                      + right * Random.Range(-lateral, lateral);
 
         pos.y = shark.position.y + PickHeightOffset(distance);
 
@@ -291,7 +395,10 @@ public class FishSpawner : MonoBehaviour
     /// </summary>
     private float PickHeightOffset(float distance)
     {
-        if (Random.value < aboveBias)
+        // Feeding zone: mostly level with or a little below the shark (it is at the top of its climb).
+        if (feeding) return Random.Range(-eatVerticalSpread, 2f);
+
+        if (Random.value < currentAboveBias)
         {
             float reachable = distance * Mathf.Tan(maxClimbAngle * Mathf.Deg2Rad) * reachFraction;
             return Random.Range(minAbove, Mathf.Max(minAbove, reachable));

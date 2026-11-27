@@ -1,0 +1,1853 @@
+fileFormatVersion: 2
+guid: 18837fc3183ce9e479e0a0f05867484c
+ModelImporter:
+  serializedVersion: 24600
+  internalIDToNameTable:
+  - first:
+      1: 100000
+    second: Armature
+  - first:
+      1: 100002
+    second: BodyMain
+  - first:
+      1: 100004
+    second: Camera
+  - first:
+      1: 100006
+    second: CTRL_Tentacle_Collapse
+  - first:
+      1: 100008
+    second: CTRL_Tentacle_Lower
+  - first:
+      1: 100010
+    second: CTRL_Tentacle_Mid
+  - first:
+      1: 100012
+    second: Fin_1_L
+  - first:
+      1: 100014
+    second: Fin_1_R
+  - first:
+      1: 100016
+    second: Fin_2_L
+  - first:
+      1: 100018
+    second: Fin_2_R
+  - first:
+      1: 100020
+    second: Lamp
+  - first:
+      1: 100022
+    second: Lamp_001
+  - first:
+      1: 100024
+    second: Mantle
+  - first:
+      1: 100026
+    second: Tentacle_A_1
+  - first:
+      1: 100028
+    second: Tentacle_A_2
+  - first:
+      1: 100030
+    second: Tentacle_A_3
+  - first:
+      1: 100032
+    second: Tentacle_B_1
+  - first:
+      1: 100034
+    second: Tentacle_B_2
+  - first:
+      1: 100036
+    second: Tentacle_B_3
+  - first:
+      1: 100038
+    second: Tentacle_C_1
+  - first:
+      1: 100040
+    second: Tentacle_C_2
+  - first:
+      1: 100042
+    second: Tentacle_C_3
+  - first:
+      1: 100044
+    second: Tentacle_D_1
+  - first:
+      1: 100046
+    second: Tentacle_D_2
+  - first:
+      1: 100048
+    second: Tentacle_D_3
+  - first:
+      1: 100050
+    second: Tentacle_E_1
+  - first:
+      1: 100052
+    second: Tentacle_E_2
+  - first:
+      1: 100054
+    second: Tentacle_E_3
+  - first:
+      1: 100056
+    second: Tentacle_F_1
+  - first:
+      1: 100058
+    second: Tentacle_F_2
+  - first:
+      1: 100060
+    second: Tentacle_F_3
+  - first:
+      1: 100062
+    second: Tentacle_G_1
+  - first:
+      1: 100064
+    second: Tentacle_G_2
+  - first:
+      1: 100066
+    second: Tentacle_G_3
+  - first:
+      1: 100068
+    second: Tentacle_H_1
+  - first:
+      1: 100070
+    second: Tentacle_H_2
+  - first:
+      1: 100072
+    second: Tentacle_H_3
+  - first:
+      1: 100074
+    second: //RootNode
+  - first:
+      1: 100076
+    second: Vampire_Squid_Model
+  - first:
+      1: 100078
+    second: Rig
+  - first:
+      1: 100080
+    second: Root
+  - first:
+      1: 100082
+    second: Vapire_Squid_HiPoly
+  - first:
+      1: 100084
+    second: Vapire_Squid_HiPoly_MeshPart0
+  - first:
+      1: 100086
+    second: Vapire_Squid_HiPoly_MeshPart1
+  - first:
+      1: 100088
+    second: Vapire_Squid_HiPoly_MeshPart10
+  - first:
+      1: 100090
+    second: Vapire_Squid_HiPoly_MeshPart11
+  - first:
+      1: 100092
+    second: Vapire_Squid_HiPoly_MeshPart12
+  - first:
+      1: 100094
+    second: Vapire_Squid_HiPoly_MeshPart13
+  - first:
+      1: 100096
+    second: Vapire_Squid_HiPoly_MeshPart14
+  - first:
+      1: 100098
+    second: Vapire_Squid_HiPoly_MeshPart15
+  - first:
+      1: 100100
+    second: Vapire_Squid_HiPoly_MeshPart16
+  - first:
+      1: 100102
+    second: Vapire_Squid_HiPoly_MeshPart17
+  - first:
+      1: 100104
+    second: Vapire_Squid_HiPoly_MeshPart18
+  - first:
+      1: 100106
+    second: Vapire_Squid_HiPoly_MeshPart19
+  - first:
+      1: 100108
+    second: Vapire_Squid_HiPoly_MeshPart2
+  - first:
+      1: 100110
+    second: Vapire_Squid_HiPoly_MeshPart3
+  - first:
+      1: 100112
+    second: Vapire_Squid_HiPoly_MeshPart4
+  - first:
+      1: 100114
+    second: Vapire_Squid_HiPoly_MeshPart5
+  - first:
+      1: 100116
+    second: Vapire_Squid_HiPoly_MeshPart6
+  - first:
+      1: 100118
+    second: Vapire_Squid_HiPoly_MeshPart7
+  - first:
+      1: 100120
+    second: Vapire_Squid_HiPoly_MeshPart8
+  - first:
+      1: 100122
+    second: Vapire_Squid_HiPoly_MeshPart9
+  - first:
+      4: 400000
+    second: Armature
+  - first:
+      4: 400002
+    second: BodyMain
+  - first:
+      4: 400004
+    second: Camera
+  - first:
+      4: 400006
+    second: CTRL_Tentacle_Collapse
+  - first:
+      4: 400008
+    second: CTRL_Tentacle_Lower
+  - first:
+      4: 400010
+    second: CTRL_Tentacle_Mid
+  - first:
+      4: 400012
+    second: Fin_1_L
+  - first:
+      4: 400014
+    second: Fin_1_R
+  - first:
+      4: 400016
+    second: Fin_2_L
+  - first:
+      4: 400018
+    second: Fin_2_R
+  - first:
+      4: 400020
+    second: Lamp
+  - first:
+      4: 400022
+    second: Lamp_001
+  - first:
+      4: 400024
+    second: Mantle
+  - first:
+      4: 400026
+    second: Tentacle_A_1
+  - first:
+      4: 400028
+    second: Tentacle_A_2
+  - first:
+      4: 400030
+    second: Tentacle_A_3
+  - first:
+      4: 400032
+    second: Tentacle_B_1
+  - first:
+      4: 400034
+    second: Tentacle_B_2
+  - first:
+      4: 400036
+    second: Tentacle_B_3
+  - first:
+      4: 400038
+    second: Tentacle_C_1
+  - first:
+      4: 400040
+    second: Tentacle_C_2
+  - first:
+      4: 400042
+    second: Tentacle_C_3
+  - first:
+      4: 400044
+    second: Tentacle_D_1
+  - first:
+      4: 400046
+    second: Tentacle_D_2
+  - first:
+      4: 400048
+    second: Tentacle_D_3
+  - first:
+      4: 400050
+    second: Tentacle_E_1
+  - first:
+      4: 400052
+    second: Tentacle_E_2
+  - first:
+      4: 400054
+    second: Tentacle_E_3
+  - first:
+      4: 400056
+    second: Tentacle_F_1
+  - first:
+      4: 400058
+    second: Tentacle_F_2
+  - first:
+      4: 400060
+    second: Tentacle_F_3
+  - first:
+      4: 400062
+    second: Tentacle_G_1
+  - first:
+      4: 400064
+    second: Tentacle_G_2
+  - first:
+      4: 400066
+    second: Tentacle_G_3
+  - first:
+      4: 400068
+    second: Tentacle_H_1
+  - first:
+      4: 400070
+    second: Tentacle_H_2
+  - first:
+      4: 400072
+    second: Tentacle_H_3
+  - first:
+      4: 400074
+    second: //RootNode
+  - first:
+      4: 400076
+    second: Vampire_Squid_Model
+  - first:
+      4: 400078
+    second: Rig
+  - first:
+      4: 400080
+    second: Root
+  - first:
+      4: 400082
+    second: Vapire_Squid_HiPoly
+  - first:
+      4: 400084
+    second: Vapire_Squid_HiPoly_MeshPart0
+  - first:
+      4: 400086
+    second: Vapire_Squid_HiPoly_MeshPart1
+  - first:
+      4: 400088
+    second: Vapire_Squid_HiPoly_MeshPart10
+  - first:
+      4: 400090
+    second: Vapire_Squid_HiPoly_MeshPart11
+  - first:
+      4: 400092
+    second: Vapire_Squid_HiPoly_MeshPart12
+  - first:
+      4: 400094
+    second: Vapire_Squid_HiPoly_MeshPart13
+  - first:
+      4: 400096
+    second: Vapire_Squid_HiPoly_MeshPart14
+  - first:
+      4: 400098
+    second: Vapire_Squid_HiPoly_MeshPart15
+  - first:
+      4: 400100
+    second: Vapire_Squid_HiPoly_MeshPart16
+  - first:
+      4: 400102
+    second: Vapire_Squid_HiPoly_MeshPart17
+  - first:
+      4: 400104
+    second: Vapire_Squid_HiPoly_MeshPart18
+  - first:
+      4: 400106
+    second: Vapire_Squid_HiPoly_MeshPart19
+  - first:
+      4: 400108
+    second: Vapire_Squid_HiPoly_MeshPart2
+  - first:
+      4: 400110
+    second: Vapire_Squid_HiPoly_MeshPart3
+  - first:
+      4: 400112
+    second: Vapire_Squid_HiPoly_MeshPart4
+  - first:
+      4: 400114
+    second: Vapire_Squid_HiPoly_MeshPart5
+  - first:
+      4: 400116
+    second: Vapire_Squid_HiPoly_MeshPart6
+  - first:
+      4: 400118
+    second: Vapire_Squid_HiPoly_MeshPart7
+  - first:
+      4: 400120
+    second: Vapire_Squid_HiPoly_MeshPart8
+  - first:
+      4: 400122
+    second: Vapire_Squid_HiPoly_MeshPart9
+  - first:
+      23: 2300000
+    second: Vapire_Squid_HiPoly_MeshPart0
+  - first:
+      23: 2300002
+    second: Vapire_Squid_HiPoly_MeshPart1
+  - first:
+      23: 2300004
+    second: Vapire_Squid_HiPoly_MeshPart10
+  - first:
+      23: 2300006
+    second: Vapire_Squid_HiPoly_MeshPart11
+  - first:
+      23: 2300008
+    second: Vapire_Squid_HiPoly_MeshPart12
+  - first:
+      23: 2300010
+    second: Vapire_Squid_HiPoly_MeshPart13
+  - first:
+      23: 2300012
+    second: Vapire_Squid_HiPoly_MeshPart14
+  - first:
+      23: 2300014
+    second: Vapire_Squid_HiPoly_MeshPart15
+  - first:
+      23: 2300016
+    second: Vapire_Squid_HiPoly_MeshPart16
+  - first:
+      23: 2300018
+    second: Vapire_Squid_HiPoly_MeshPart17
+  - first:
+      23: 2300020
+    second: Vapire_Squid_HiPoly_MeshPart18
+  - first:
+      23: 2300022
+    second: Vapire_Squid_HiPoly_MeshPart19
+  - first:
+      23: 2300024
+    second: Vapire_Squid_HiPoly_MeshPart2
+  - first:
+      23: 2300026
+    second: Vapire_Squid_HiPoly_MeshPart3
+  - first:
+      23: 2300028
+    second: Vapire_Squid_HiPoly_MeshPart4
+  - first:
+      23: 2300030
+    second: Vapire_Squid_HiPoly_MeshPart5
+  - first:
+      23: 2300032
+    second: Vapire_Squid_HiPoly_MeshPart6
+  - first:
+      23: 2300034
+    second: Vapire_Squid_HiPoly_MeshPart7
+  - first:
+      23: 2300036
+    second: Vapire_Squid_HiPoly_MeshPart8
+  - first:
+      23: 2300038
+    second: Vapire_Squid_HiPoly_MeshPart9
+  - first:
+      33: 3300000
+    second: Vapire_Squid_HiPoly_MeshPart0
+  - first:
+      33: 3300002
+    second: Vapire_Squid_HiPoly_MeshPart1
+  - first:
+      33: 3300004
+    second: Vapire_Squid_HiPoly_MeshPart10
+  - first:
+      33: 3300006
+    second: Vapire_Squid_HiPoly_MeshPart11
+  - first:
+      33: 3300008
+    second: Vapire_Squid_HiPoly_MeshPart12
+  - first:
+      33: 3300010
+    second: Vapire_Squid_HiPoly_MeshPart13
+  - first:
+      33: 3300012
+    second: Vapire_Squid_HiPoly_MeshPart14
+  - first:
+      33: 3300014
+    second: Vapire_Squid_HiPoly_MeshPart15
+  - first:
+      33: 3300016
+    second: Vapire_Squid_HiPoly_MeshPart16
+  - first:
+      33: 3300018
+    second: Vapire_Squid_HiPoly_MeshPart17
+  - first:
+      33: 3300020
+    second: Vapire_Squid_HiPoly_MeshPart18
+  - first:
+      33: 3300022
+    second: Vapire_Squid_HiPoly_MeshPart19
+  - first:
+      33: 3300024
+    second: Vapire_Squid_HiPoly_MeshPart2
+  - first:
+      33: 3300026
+    second: Vapire_Squid_HiPoly_MeshPart3
+  - first:
+      33: 3300028
+    second: Vapire_Squid_HiPoly_MeshPart4
+  - first:
+      33: 3300030
+    second: Vapire_Squid_HiPoly_MeshPart5
+  - first:
+      33: 3300032
+    second: Vapire_Squid_HiPoly_MeshPart6
+  - first:
+      33: 3300034
+    second: Vapire_Squid_HiPoly_MeshPart7
+  - first:
+      33: 3300036
+    second: Vapire_Squid_HiPoly_MeshPart8
+  - first:
+      33: 3300038
+    second: Vapire_Squid_HiPoly_MeshPart9
+  - first:
+      43: 4300000
+    second: Vampire_Squid_Model
+  - first:
+      43: 4300002
+    second: Vapire_Squid_HiPoly_MeshPart0
+  - first:
+      43: 4300004
+    second: Vapire_Squid_HiPoly_MeshPart1
+  - first:
+      43: 4300006
+    second: Vapire_Squid_HiPoly_MeshPart2
+  - first:
+      43: 4300008
+    second: Vapire_Squid_HiPoly_MeshPart3
+  - first:
+      43: 4300010
+    second: Vapire_Squid_HiPoly_MeshPart4
+  - first:
+      43: 4300012
+    second: Vapire_Squid_HiPoly_MeshPart5
+  - first:
+      43: 4300014
+    second: Vapire_Squid_HiPoly_MeshPart6
+  - first:
+      43: 4300016
+    second: Vapire_Squid_HiPoly_MeshPart7
+  - first:
+      43: 4300018
+    second: Vapire_Squid_HiPoly_MeshPart8
+  - first:
+      43: 4300020
+    second: Vapire_Squid_HiPoly_MeshPart9
+  - first:
+      43: 4300022
+    second: Vapire_Squid_HiPoly_MeshPart10
+  - first:
+      43: 4300024
+    second: Vapire_Squid_HiPoly_MeshPart11
+  - first:
+      43: 4300026
+    second: Vapire_Squid_HiPoly_MeshPart12
+  - first:
+      43: 4300028
+    second: Vapire_Squid_HiPoly_MeshPart13
+  - first:
+      43: 4300030
+    second: Vapire_Squid_HiPoly_MeshPart14
+  - first:
+      43: 4300032
+    second: Vapire_Squid_HiPoly_MeshPart15
+  - first:
+      43: 4300034
+    second: Vapire_Squid_HiPoly_MeshPart16
+  - first:
+      43: 4300036
+    second: Vapire_Squid_HiPoly_MeshPart17
+  - first:
+      43: 4300038
+    second: Vapire_Squid_HiPoly_MeshPart18
+  - first:
+      43: 4300040
+    second: Vapire_Squid_HiPoly_MeshPart19
+  - first:
+      74: 7400000
+    second: Default Take
+  - first:
+      74: 7400002
+    second: PoseLib
+  - first:
+      74: 7400004
+    second: Vampire_Squid_Drift_Down
+  - first:
+      74: 7400006
+    second: Vampire_Squid_Fin_Flap
+  - first:
+      74: 7400008
+    second: Vampire_Squid_Idle
+  - first:
+      74: 7400010
+    second: Vampire_Squid_Squirt
+  - first:
+      74: 7400012
+    second: Vampire_Squid_Swim_Backward
+  - first:
+      74: 7400014
+    second: Vampire_Squid_Swim_Forward
+  - first:
+      74: 7400016
+    second: Vampire_Squid_Swim_Left
+  - first:
+      74: 7400018
+    second: Vampire_Squid_Swim_Right
+  - first:
+      74: 7400020
+    second: Vampire_Squid_Swim_Up
+  - first:
+      74: 7400022
+    second: Vampire_Squid_TentacleCollapse
+  - first:
+      95: 9500000
+    second: //RootNode
+  - first:
+      137: 13700000
+    second: Vampire_Squid_Model
+  externalObjects: {}
+  materials:
+    materialImportMode: 0
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 1
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations:
+    - serializedVersion: 16
+      name: Default Take
+      takeName: Default Take
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 79
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: PoseLib
+      takeName: PoseLib
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 1
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Drift_Down
+      takeName: Vampire_Squid_Drift_Down
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 99
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Fin_Flap
+      takeName: Vampire_Squid_Fin_Flap
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 79
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Idle
+      takeName: Vampire_Squid_Idle
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 225
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Squirt
+      takeName: Vampire_Squid_Squirt
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 39
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events:
+      - time: 0.55414015
+        functionName: SquirtInk
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 0
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Swim_Backward
+      takeName: Vampire_Squid_Swim_Backward
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 159
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Swim_Forward
+      takeName: Vampire_Squid_Swim_Forward
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 160
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Swim_Left
+      takeName: Vampire_Squid_Swim_Left
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 159
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Swim_Right
+      takeName: Vampire_Squid_Swim_Right
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 159
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: Vampire_Squid_Swim_Up
+      takeName: Vampire_Squid_Swim_Up
+      internalID: 0
+      firstFrame: 0
+      lastFrame: 39
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 1
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Rig
+        weight: 1
+      - path: Rig/Root
+        weight: 1
+      - path: Rig/Root/Mantle
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Collapse
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/CTRL_Tentacle_Mid/CTRL_Tentacle_Lower
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_A_1/Tentacle_A_2/Tentacle_A_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_B_1/Tentacle_B_2/Tentacle_B_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_C_1/Tentacle_C_2/Tentacle_C_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_D_1/Tentacle_D_2/Tentacle_D_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_E_1/Tentacle_E_2/Tentacle_E_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_F_1/Tentacle_F_2/Tentacle_F_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_G_1/Tentacle_G_2/Tentacle_G_3
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2
+        weight: 1
+      - path: Rig/Root/Mantle/BodyMain/Tentacle_H_1/Tentacle_H_2/Tentacle_H_3
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_L/Fin_2_L
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R
+        weight: 1
+      - path: Rig/Root/Mantle/Fin_1_R/Fin_2_R
+        weight: 1
+      - path: Vampire_Squid_Model
+        weight: 1
+      maskType: 0
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    isReadable: 1
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 0
+    importPhysicalCameras: 0
+    importVisibility: 0
+    importBlendShapes: 1
+    importCameras: 0
+    importLights: 0
+    nodeNameCollisionStrategy: 0
+    fileIdsGeneration: 1
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
+    meshOptimizationFlags: -1
+    indexFormat: 1
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 0
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 0
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 4
+    normalCalculationMode: 0
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 1
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 1
+  referencedClips: []
+  importAnimation: 1
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: Root
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 0
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 1
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 0
+  importBlendShapeDeformPercent: 0
+  remapMaterialsIfMaterialImportModeIsNone: 1
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

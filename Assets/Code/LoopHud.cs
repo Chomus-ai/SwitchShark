@@ -1,0 +1,679 @@
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// The game's HUD, built at runtime (GameManager adds it automatically, no scene setup needed):
+///   Status  (top left, same size as the minimap block): lantern shark portrait
+///           (Resources/UI/LanternSharkIcon), HEALTH, STOMACH (digesting slowly) and CARBON stored
+///   Banner  (top centre, evenly spaced between the side panels): what to do now; news and
+///           hits / heals flash on its second line (no pop-ups)
+///   Danger  (under the banner): a predator is hunting you / too shallow in daylight
+///   Radar   (bottom left, heading-up): green = food, red = danger; big solid dot = same depth,
+///           smaller fainter arrow = above (points up) / below (points down)
+///   Clock   (bottom right): the time, DAY n, NIGHT / DAWN / DAY
+///   Fact    (bottom centre): short lantern-shark facts for the current phase
+///   GAME OVER panel, and the high score on the Title screen.
+/// Works for Arduino and keyboard/mouse: it only reads game state (and names the dash button).
+/// </summary>
+public class LoopHud : MonoBehaviour
+{
+    private GameManager gm;
+    private SharkEater eater;
+    private SharkRise shark;
+    private DangerSpawner dangers;
+
+    private GameObject root;
+    private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup, recordGroup;
+    private TMP_Text clockTime, clockLabel, bannerTitle, bannerObjective, dangerText;
+    private TMP_Text healthLabel, stomachLabel, carbonLabel, factText, recordText;
+    private TMP_Text endTitle, endBody, endFact;
+    private RectTransform healthFill, stomachFill, healthBar, stomachBar, surviveMarker;
+    private Image healthFillImage, stomachFillImage;
+
+    private float factTimer;
+    private int factIndex;
+    private GameState factState = (GameState)(-1);
+    private float stomachPulse, healthPulse;
+
+    // Radar (bottom left, heading-up): green = food, red = danger; big solid dot = same depth,
+    // smaller fainter arrow = above (points up) / below (points down).
+    private FishSpawner fishSpawner;
+    private CanvasGroup radarGroup;
+    private RectTransform radarArea, sharkMarker;
+    private readonly System.Collections.Generic.List<Image> blips = new System.Collections.Generic.List<Image>();
+    private readonly System.Collections.Generic.List<Vector3> dangerPositions = new System.Collections.Generic.List<Vector3>();
+    private Sprite circleSprite, ringSprite, arrowSprite;
+    private const float RadarSize = 250f;
+    private const float RadarRange = 32f;       // world units from the centre to the edge
+    private const float SameDepthBand = 2.5f;   // within this height difference = "same depth"
+
+    // News flashed on the banner's second line instead of pop-ups.
+    private string flashText;
+    private Color flashColor;
+    private float flashUntil;
+
+    // Layout (reference resolution 1920 x 1080). The minimap block is 336 x 236 at 24 px from the corner.
+    private const float Margin = 24f;
+    private const float SideWidth = 336f;
+    private const float SideHeight = 236f;
+
+    private static readonly Color PanelColor = new Color(0.02f, 0.06f, 0.1f, 0.78f);
+    private static readonly Color BarBack = new Color(0.08f, 0.16f, 0.22f, 0.95f);
+    private static readonly Color Ink = new Color(0.9f, 0.96f, 1f);
+    private static readonly Color Soft = new Color(0.72f, 0.84f, 0.92f);
+    private static readonly Color Glow = new Color(0.45f, 0.85f, 1f);     // the shark's blue glow
+    private static readonly Color Warm = new Color(1f, 0.78f, 0.4f);      // dawn
+    private static readonly Color Full = new Color(1f, 0.62f, 0.35f);
+    private static readonly Color Good = new Color(0.45f, 0.95f, 0.6f);
+    private static readonly Color Danger = new Color(1f, 0.35f, 0.3f);
+
+    // Facts shown per phase (rotating). Kept general and accurate; see the research notes.
+    private static readonly string[] RiseFacts =
+    {
+        "Every night, countless deep-sea animals swim up to feed in the dark - the biggest daily migration on Earth.",
+        "Bigger sharks and fish hunt lantern sharks. Darkness is their best protection.",
+        "Lantern sharks glow: light organs on the belly hide their outline from animals below.",
+    };
+    private static readonly string[] EatFacts =
+    {
+        "Lantern sharks eat krill, shrimp, small fish and squid.",
+        "A small shark eats only a few percent of its body weight a day - its stomach fills up fast.",
+        "Food is energy: eating heals the shark for the trip home.",
+    };
+    private static readonly string[] ReturnFacts =
+    {
+        "At dawn the shark must hide in the deep again - in daylight it is easy to see.",
+        "Animals that feed near the surface and swim back down carry carbon into the deep sea.",
+        "Digestion takes hours - the deeper it happens, the longer that carbon stays down.",
+    };
+    private static readonly string[] DayFacts =
+    {
+        "By day, lantern sharks stay in the dark deep sea, where daylight hunters can't see them.",
+        "Fecal pellets sink fast: carbon digested in the deep can stay out of the air for centuries.",
+        "Up in the sunlit water, a small shark is easy to spot - stay deep until night.",
+    };
+
+    private void Start()
+    {
+        gm = GetComponent<GameManager>();
+        if (gm == null) gm = FindAnyObjectByType<GameManager>();
+        if (gm == null) { enabled = false; return; }
+
+        eater = gm.Eater;
+        shark = gm.Shark;
+        dangers = FindAnyObjectByType<DangerSpawner>();
+        fishSpawner = FindAnyObjectByType<FishSpawner>();
+        if (eater != null) eater.FishEaten += HandleFishEaten;
+        if (shark != null)
+        {
+            shark.Hurt += HandleHurt;
+            shark.Healed += HandleHealed;
+        }
+        gm.Announcement += HandleAnnouncement;
+
+        Build();
+        foreach (CanvasGroup g in Groups()) g.alpha = 0f;
+    }
+
+    private void OnDestroy()
+    {
+        if (eater != null) eater.FishEaten -= HandleFishEaten;
+        if (shark != null)
+        {
+            shark.Hurt -= HandleHurt;
+            shark.Healed -= HandleHealed;
+        }
+        if (gm != null) gm.Announcement -= HandleAnnouncement;
+        if (root != null) Destroy(root);
+    }
+
+    private void HandleFishEaten(string species, int points) => stomachPulse = 1f;
+
+    private void HandleHurt(string what, float damage)
+    {
+        healthPulse = 1f;
+        Flash(what == "predator" ? $"BITTEN by a predator!  -{damage:0} health" : $"STUNG by a jellyfish!  -{damage:0} health", Danger, 2f);
+    }
+
+    private void HandleHealed(float amount)
+    {
+        healthPulse = 1f;
+        Flash($"Food heals:  +{amount:0} health", Good, 1.5f);
+    }
+
+    private void HandleAnnouncement(string message, bool good) => Flash(message, good ? Good : Warm, 3.5f);
+
+    private void Flash(string text, Color color, float seconds)
+    {
+        flashText = text;
+        flashColor = color;
+        flashUntil = Time.time + seconds;
+    }
+
+    // ------------------------------------------------------------------
+    private void Update()
+    {
+        if (root == null) return;
+        GameState state = gm.CurrentState;
+        bool swimming = state == GameState.Rise || state == GameState.Eat || state == GameState.Return || state == GameState.Day;
+        bool gameOver = state == GameState.Surface;
+        bool hunting = (state == GameState.Rise || state == GameState.Return || state == GameState.Day) &&
+                       dangers != null && dangers.PredatorHunting;
+        bool exposed = shark != null && shark.IsExposed;
+
+        Fade(clockGroup, swimming || gameOver ? 1f : 0f);
+        Fade(bannerGroup, swimming ? 1f : 0f);
+        Fade(dangerGroup, swimming && (hunting || exposed) ? 0.75f + 0.25f * Mathf.Sin(Time.time * 10f) : 0f);
+        Fade(statusGroup, swimming ? 1f : 0f);
+        Fade(factGroup, swimming ? 1f : 0f);
+        Fade(radarGroup, swimming ? 1f : 0f);
+        Fade(endGroup, gameOver ? 1f : 0f);
+        Fade(recordGroup, state == GameState.Title && (gm.BestCarbonGrams > 0f || gm.BestDays > 0) ? 1f : 0f);
+
+        if (state == GameState.Title)
+            recordText.text = $"<size=70%>HIGH SCORE</size>\nCARBON  <b>{Grams(gm.BestCarbonGrams)}</b>   ·   DAYS  <b>{gm.BestDays}</b>";
+
+        if (!swimming && !gameOver) return;
+
+        UpdateClock();
+        if (swimming)
+        {
+            UpdateBanner(state);
+            UpdateStatus();
+            UpdateFact(state);
+            UpdateRadar();
+            if (exposed) dangerText.text = "TOO SHALLOW IN DAYLIGHT - LOSING HEALTH!  Dive back into the deep";
+            else if (hunting) dangerText.text = $"A BIGGER SHARK IS HUNTING YOU!  {DashHint()} and steer away";
+            if (exposed) healthPulse = Mathf.Max(healthPulse, 0.5f + 0.5f * Mathf.Sin(Time.time * 8f));
+        }
+        if (gameOver) UpdateGameOver();
+    }
+
+    private string DashHint()
+    {
+        var player = gm.InputProvider as PlayerInputProvider;
+        return player != null && player.UsingHardware ? "Squeeze to dash" : "Press SPACE to dash";
+    }
+
+    private void UpdateClock()
+    {
+        float h = gm.ClockHours;
+        int hh = Mathf.FloorToInt(h) % 24;
+        int mm = Mathf.FloorToInt((h - Mathf.Floor(h)) * 60f);
+        clockTime.text = $"{hh:00}:{mm:00}";
+
+        string label; Color color;
+        if (h >= 18f && h < 19.5f) { label = "DUSK"; color = Warm; }
+        else if (h >= 4.5f && h < 6f) { label = "DAWN"; color = Warm; }
+        else if (h >= 6f && h < 18f) { label = "DAY"; color = Full; }
+        else { label = "NIGHT"; color = Glow; }
+        clockLabel.text = $"<color=#E6F5FF>DAY {gm.CurrentDay}</color>\n<size=80%>{label}</size>";
+        clockLabel.color = color;
+    }
+
+    private void UpdateBanner(GameState state)
+    {
+        string objective;
+        switch (state)
+        {
+            case GameState.Rise:
+                bannerTitle.text = "THE DEEP SEA - SURVIVE THE CLIMB";
+                bannerTitle.color = Glow;
+                objective = $"Reach the feeding zone, avoid jellyfish and predators  ·  {Mathf.RoundToInt(gm.RiseProgress * 100f)}%";
+                break;
+
+            case GameState.Eat:
+                bool full = eater != null && eater.IsFull;
+                bannerTitle.text = full ? "STOMACH FULL - DIGESTING" : "FEEDING ZONE - EAT!";
+                bannerTitle.color = full ? Full : Good;
+                objective = full ? $"Wait for room, or head down early  ·  feeding ends at dawn ({Hour(gm.DawnHour)})"
+                          : gm.AteEnough ? $"Enough to survive the day - keep eating  ·  feeding ends at dawn ({Hour(gm.DawnHour)})"
+                          : $"Eat at least {gm.PreyNeeded} prey to survive the day  ·  feeding ends at dawn ({Hour(gm.DawnHour)})";
+                break;
+
+            case GameState.Return:
+                bannerTitle.text = "DAWN - SWIM BACK TO THE DEEP";
+                bannerTitle.color = Warm;
+                objective = shark != null && shark.IsInDeep
+                    ? $"Safe in the deep - stay here  ·  sunrise at {Hour(gm.SunriseHour)}"
+                    : $"Get below the twilight zone before sunrise ({Hour(gm.SunriseHour)})  ·  watch out for danger";
+                break;
+
+            default: // Day - not feeding time
+                float h = gm.ClockHours, open = gm.FeedingStartHour;
+                bool soon = h < open && h >= open - 1f;   // the hour before feeding time
+                bannerTitle.text = soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
+                bannerTitle.color = soon ? Glow : Warm;
+                objective = shark != null && shark.IsExposed
+                    ? "Too shallow in daylight - dive back into the deep!"
+                    : shark != null && shark.AtDayWall
+                    ? $"The twilight zone opens at feeding time ({Hour(open)}) - wait in the deep"
+                    : $"Survive in the deep, avoid danger  ·  feeding time at {Hour(open)}";
+                break;
+        }
+
+        // News, hits and heals take over the second line for a moment (no pop-ups).
+        bool flashing = Time.time < flashUntil && !string.IsNullOrEmpty(flashText);
+        bannerObjective.text = flashing ? flashText : objective;
+        bannerObjective.color = flashing ? flashColor : Ink;
+        bannerObjective.fontStyle = flashing ? FontStyles.Bold : FontStyles.Normal;
+    }
+
+    private void UpdateStatus()
+    {
+        // Health: hurt by the deep and by daylight, healed by food.
+        float hp = shark != null ? shark.Health01 : 1f;
+        healthLabel.text = $"HEALTH  <b>{Mathf.CeilToInt(shark != null ? shark.Health : 100f)}</b>";
+        SetFill(healthFill, hp);
+        healthFillImage.color = hp > 0.6f ? Good : hp > 0.3f ? Warm : Danger;
+
+        if (eater != null)
+        {
+            // Stomach: fills when eating, empties slowly as it digests.
+            string state = eater.IsFull ? "FULL" : eater.IsDigesting ? "digesting" : "empty";
+            string need = gm.IsFeedingTime && !gm.AteEnough ? $"  ·  need {gm.PreyNeeded} tonight ({eater.EatenCount})" : "";
+            stomachLabel.text = $"STOMACH  <b>{eater.StomachContents:0.#}/{eater.StomachCapacity}</b>  <size=80%>{state}{need}</size>";
+            SetFill(stomachFill, eater.Fullness);
+            stomachFillImage.color = eater.IsFull ? Full : Glow;
+
+            // Marker: how much the shark must eat tonight to survive the day.
+            if (surviveMarker != null)
+            {
+                float x = gm.PreyNeeded / (float)Mathf.Max(1, eater.StomachCapacity);
+                surviveMarker.anchorMin = new Vector2(x, 0f);
+                surviveMarker.anchorMax = new Vector2(x, 1f);
+                surviveMarker.gameObject.SetActive(gm.IsFeedingTime);
+            }
+
+            // Carbon: stored in the deep so far (the score), and what's still in the stomach.
+            carbonLabel.text = $"CARBON STORED  <b>{Grams(gm.TotalCarbonGrams)}</b>  <size=80%>in stomach {Grams(eater.CarbonGrams)}</size>";
+        }
+
+        float dt = Time.unscaledDeltaTime * 3f;
+        stomachPulse = Mathf.MoveTowards(stomachPulse, 0f, dt);
+        healthPulse = Mathf.MoveTowards(healthPulse, 0f, dt);
+        stomachBar.localScale = new Vector3(1f + 0.05f * stomachPulse, 1f + 0.4f * stomachPulse, 1f);
+        healthBar.localScale = new Vector3(1f + 0.05f * healthPulse, 1f + 0.4f * healthPulse, 1f);
+    }
+
+    private void UpdateFact(GameState state)
+    {
+        string[] facts = state == GameState.Eat ? EatFacts
+                       : state == GameState.Return ? ReturnFacts
+                       : state == GameState.Day ? DayFacts
+                       : RiseFacts;
+        if (state != factState) { factState = state; factIndex = 0; factTimer = 0f; }
+
+        factTimer += Time.deltaTime;
+        if (factTimer > 9f) { factTimer = 0f; factIndex = (factIndex + 1) % facts.Length; }
+        factText.text = facts[factIndex];
+    }
+
+    // ---------- Radar (heading-up: the shark is the arrow in the middle, ahead = up) ----------
+    private void UpdateRadar()
+    {
+        if (radarArea == null || shark == null) { HideBlips(0); return; }
+
+        Transform s = shark.transform;
+        Vector3 fwd = s.forward; fwd.y = 0f;
+        Quaternion toLocal = Quaternion.Inverse(Quaternion.LookRotation(fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward));
+        Vector3 sharkPos = s.position;
+        int used = 0;
+
+        // Food: only while it can be eaten (the feeding zone at feeding time).
+        if (fishSpawner != null && fishSpawner.FishAreFood && gm.CurrentState == GameState.Eat)
+            foreach (GameObject fish in fishSpawner.AliveFish)
+            {
+                if (fish == null || !fish.activeInHierarchy) continue;
+                Edible e = fish.GetComponent<Edible>();
+                if (e == null || e.IsEaten) continue;
+                Dot(ref used, sharkPos, toLocal, fish.transform.position, Good);
+            }
+
+        // Dangers.
+        dangerPositions.Clear();
+        if (dangers != null) dangers.GetDangerPositions(dangerPositions);
+        foreach (Vector3 p in dangerPositions) Dot(ref used, sharkPos, toLocal, p, Danger);
+
+        HideBlips(used);
+        if (sharkMarker != null) sharkMarker.SetAsLastSibling();   // the shark stays on top
+    }
+
+    /// <summary>Same depth = big solid dot; above / below = smaller, fainter arrow pointing up / down.</summary>
+    private void Dot(ref int used, Vector3 sharkPos, Quaternion toLocal, Vector3 pos, Color color)
+    {
+        Vector3 rel = pos - sharkPos;
+        Vector3 flat = toLocal * new Vector3(rel.x, 0f, rel.z);   // shark's heading = up on the radar
+        if (flat.magnitude > RadarRange) return;
+
+        Image img = GetBlip(used++);
+        img.rectTransform.anchoredPosition = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.5f - 10f);
+
+        float dy = rel.y;
+        bool sameDepth = Mathf.Abs(dy) <= SameDepthBand;
+        float t = Mathf.Clamp01((Mathf.Abs(dy) - SameDepthBand) / 15f);   // 0 = just off, 1 = far above / below
+        float size = sameDepth ? 16f : Mathf.Lerp(13f, 7f, t);
+
+        img.sprite = sameDepth ? circleSprite : arrowSprite;
+        img.rectTransform.sizeDelta = new Vector2(size, size);
+        img.rectTransform.localRotation = sameDepth ? Quaternion.identity : Quaternion.Euler(0f, 0f, dy > 0f ? 0f : 180f);
+        color.a = sameDepth ? 1f : Mathf.Lerp(0.85f, 0.3f, t);
+        img.color = color;
+        img.enabled = true;
+    }
+
+    private Image GetBlip(int index)
+    {
+        while (blips.Count <= index)
+        {
+            RectTransform r = Rect("Blip", radarArea, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(12f, 12f));
+            Image img = r.gameObject.AddComponent<Image>();
+            img.raycastTarget = false;
+            blips.Add(img);
+        }
+        return blips[index];
+    }
+
+    private void HideBlips(int from)
+    {
+        for (int i = from; i < blips.Count; i++)
+            if (blips[i] != null) blips[i].enabled = false;
+    }
+
+    private void UpdateGameOver()
+    {
+        endTitle.text = "GAME OVER";
+        endTitle.color = Danger;
+        var body = new System.Text.StringBuilder();
+
+        if (gm.NightOutcome == GameManager.Outcome.Killed)
+        {
+            body.AppendLine("<b>Your lantern shark ran out of health.</b>");
+            body.AppendLine($"<size=80%>Dodge the jellyfish and predators ({DashHint().ToLower()}), and stay in the deep by day.</size>");
+        }
+        else
+        {
+            int eaten = eater != null ? eater.EatenCount : 0;
+            body.AppendLine($"<b>Not enough food to survive the day.</b>  You ate {eaten}, you needed {gm.PreyNeeded}.");
+            body.AppendLine("<size=80%>Climb faster so there's more of the night left to feed.</size>");
+        }
+        body.AppendLine();
+
+        string newCarbon = gm.NewBestCarbon ? "  <color=#73F299>NEW BEST!</color>" : "";
+        string newDays = gm.NewBestDays ? "  <color=#73F299>NEW BEST!</color>" : "";
+        body.AppendLine($"CARBON STORED IN THE DEEP:  <b>{Grams(gm.TotalCarbonGrams)}</b>{newCarbon}");
+        body.AppendLine($"<size=80%>best {Grams(gm.BestCarbonGrams)}</size>");
+        body.AppendLine($"DAYS SURVIVED:  <b>{gm.DaysSurvived}</b>{newDays}");
+        body.AppendLine($"<size=80%>best {gm.BestDays}</size>");
+        endBody.text = body.ToString();
+    }
+
+    /// <summary>Carbon is an estimate (see SharkEater), so it is shown with a "~".</summary>
+    private static string Grams(float g) => $"~{g:0.0} g";
+    private static string Hour(float h) => $"{Mathf.FloorToInt(h):00}:00";
+
+    // ------------------------------------------------------------------
+    private CanvasGroup[] Groups() =>
+        new[] { clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup, recordGroup };
+
+    private void Build()
+    {
+        root = new GameObject("Game HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        Canvas canvas = root.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 25;   // under the control menu (30)
+        CanvasScaler scaler = root.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        // ---- Status: top left, mirroring the minimap block (336 x 236 at 24 px from the corner).
+        RectTransform status = Panel(root.transform, "Status", new Vector2(0f, 1f), new Vector2(0f, 1f),
+                                     new Vector2(Margin, -Margin), new Vector2(SideWidth, SideHeight), out statusGroup);
+        Texture2D icon = Resources.Load<Texture2D>("UI/LanternSharkIcon");
+        if (icon != null)
+        {
+            float w = 230f, h = Mathf.Min(52f, w * icon.height / Mathf.Max(1f, icon.width));
+            w = h * icon.width / Mathf.Max(1f, icon.height);
+            RectTransform iconRect = Rect("Lantern shark", status, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                                          new Vector2(0f, -12f), new Vector2(w, h));
+            RawImage iconImage = iconRect.gameObject.AddComponent<RawImage>();
+            iconImage.texture = icon;
+            iconImage.raycastTarget = false;
+        }
+        healthBar = StatRow(status, 34f, out healthLabel, out healthFill, out healthFillImage);
+        stomachBar = StatRow(status, -24f, out stomachLabel, out stomachFill, out stomachFillImage);
+        carbonLabel = Label(status, "Carbon", 20f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, -90f), new Vector2(300f, 30f));
+        carbonLabel.color = Good;
+        foreach (TMP_Text t in new[] { carbonLabel, stomachLabel, healthLabel })
+        {
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 12f;
+            t.fontSizeMax = 20f;
+        }
+
+        // White tick on the stomach bar = what must be eaten tonight to survive the day.
+        surviveMarker = Rect("Survive marker", stomachBar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                             Vector2.zero, new Vector2(4f, 10f));
+        surviveMarker.offsetMin = new Vector2(-2f, -5f);
+        surviveMarker.offsetMax = new Vector2(2f, 5f);
+        Image tick = surviveMarker.gameObject.AddComponent<Image>();
+        tick.color = Color.white;
+        tick.raycastTarget = false;
+
+        // ---- Clock: bottom right.
+        RectTransform clock = Panel(root.transform, "Clock", new Vector2(1f, 0f), new Vector2(1f, 0f),
+                                    new Vector2(-Margin, Margin), new Vector2(SideWidth, 84f), out clockGroup);
+        clockTime = Label(clock, "Time", 50f, FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(-62f, 0f), new Vector2(200f, 70f));
+        clockLabel = Label(clock, "Label", 24f, FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(100f, 0f), new Vector2(130f, 74f));
+        clockLabel.lineSpacing = -10f;
+
+        // ---- Radar: bottom left (under the health panel, where the player looks), heading-up.
+        ringSprite = MakeCircleSprite(128, 0.035f);
+        RectTransform radar = Empty(root.transform, "Radar", new Vector2(0f, 0f), new Vector2(0f, 0f),
+                                    new Vector2(Margin, Margin), new Vector2(RadarSize, RadarSize + 30f), out radarGroup);
+        radarArea = Rect("Disc", radar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(RadarSize, RadarSize));
+        Image disc = radarArea.gameObject.AddComponent<Image>();
+        disc.sprite = MakeCircleSprite(128, 0f);
+        disc.color = PanelColor;
+        disc.raycastTarget = false;
+        foreach (float ring in new[] { 1f, 0.5f })
+        {
+            RectTransform rr = Rect("Ring", radarArea, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                                    new Vector2(RadarSize, RadarSize) * ring);
+            Image ri = rr.gameObject.AddComponent<Image>();
+            ri.sprite = ringSprite;
+            ri.color = new Color(Glow.r, Glow.g, Glow.b, 0.35f);
+            ri.raycastTarget = false;
+        }
+        TMP_Text legend = Label(radar, "Legend", 16f, FontStyles.Normal, TextAlignmentOptions.Center,
+                                Vector2.zero, new Vector2(RadarSize + 30f, 24f));
+        legend.rectTransform.anchorMin = legend.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        legend.rectTransform.pivot = new Vector2(0.5f, 0f);
+        legend.rectTransform.anchoredPosition = Vector2.zero;
+        legend.text = "<color=#73F299>GREEN</color> food   <color=#FF5A4D>RED</color> danger   arrow = above / below";
+        legend.textWrappingMode = TextWrappingModes.NoWrap;
+        legend.enableAutoSizing = true;
+        legend.fontSizeMin = 10f;
+        legend.fontSizeMax = 16f;
+        legend.color = Soft;
+
+        // ---- Banner: top centre, filling the space between the side panels with equal gaps.
+        float bannerWidth = 1920f - 2f * (Margin + SideWidth + Margin);
+        RectTransform banner = Panel(root.transform, "Banner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                                     new Vector2(0f, -Margin), new Vector2(bannerWidth, 104f), out bannerGroup);
+        bannerTitle = Label(banner, "Title", 36f, FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(0f, 20f), new Vector2(bannerWidth - 40f, 48f));
+        bannerObjective = Label(banner, "Objective", 22f, FontStyles.Normal, TextAlignmentOptions.Center, new Vector2(0f, -24f), new Vector2(bannerWidth - 40f, 34f));
+        bannerObjective.textWrappingMode = TextWrappingModes.NoWrap;
+        bannerObjective.enableAutoSizing = true;
+        bannerObjective.fontSizeMin = 14f;
+        bannerObjective.fontSizeMax = 22f;
+
+        // ---- Danger warning: under the banner, same width.
+        RectTransform danger = Empty(root.transform, "Danger", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                                     new Vector2(0f, -(Margin + 104f + 10f)), new Vector2(bannerWidth, 46f), out dangerGroup);
+        Image dangerBack = danger.gameObject.AddComponent<Image>();
+        dangerBack.color = new Color(0.35f, 0.02f, 0.02f, 0.8f);
+        dangerBack.raycastTarget = false;
+        dangerText = Label(danger, "Text", 22f, FontStyles.Bold, TextAlignmentOptions.Center, Vector2.zero, new Vector2(bannerWidth - 20f, 46f));
+        dangerText.color = new Color(1f, 0.85f, 0.8f);
+
+        // ---- High score: top right on the Title screen (the minimap is hidden there).
+        RectTransform record = Panel(root.transform, "High score", new Vector2(1f, 1f), new Vector2(1f, 1f),
+                                     new Vector2(-Margin, -Margin), new Vector2(460f, 84f), out recordGroup);
+        recordText = Label(record, "Text", 24f, FontStyles.Normal, TextAlignmentOptions.Center, Vector2.zero, new Vector2(440f, 80f));
+        recordText.color = Good;
+
+        // ---- Fact line: bottom centre, above the controls hint, between the radar and the clock.
+        RectTransform fact = Empty(root.transform, "Fact", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                                   new Vector2(0f, 96f), new Vector2(1180f, 40f), out factGroup);
+        factText = Label(fact, "Text", 21f, FontStyles.Italic, TextAlignmentOptions.Center, Vector2.zero, new Vector2(1180f, 40f));
+        factText.enableAutoSizing = true;
+        factText.fontSizeMin = 14f;
+        factText.fontSizeMax = 21f;
+        factText.color = Soft;
+
+        // Radar dot shapes, and the shark's own arrow in the middle (drawn last, on top).
+        circleSprite = MakeCircleSprite(64, 0f);
+        arrowSprite = MakeArrowSprite(64);
+        RectTransform me = Rect("Shark", radarArea, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18f, 18f));
+        Image meImg = me.gameObject.AddComponent<Image>();
+        meImg.sprite = arrowSprite;
+        meImg.color = Glow;
+        meImg.raycastTarget = false;
+        sharkMarker = me;
+
+        // ---- GAME OVER: centre.
+        RectTransform endPanel = Panel(root.transform, "Game over", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                                       Vector2.zero, new Vector2(700f, 520f), out endGroup);
+        endTitle = Label(endPanel, "Title", 46f, FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(0f, 214f), new Vector2(660f, 60f));
+        endBody = Label(endPanel, "Body", 24f, FontStyles.Normal, TextAlignmentOptions.Top, new Vector2(0f, 30f), new Vector2(650f, 300f));
+        endFact = Label(endPanel, "Fact", 19f, FontStyles.Italic, TextAlignmentOptions.Bottom, new Vector2(0f, -200f), new Vector2(650f, 100f));
+        endFact.color = Soft;
+        endFact.text = "Lantern sharks feed near the surface at night and digest in the deep by day. " +
+                       "Animals that migrate like this carry carbon into the deep sea, helping the ocean store it. " +
+                       "(Carbon amounts are estimates: about 0.5 g per prey.)";
+    }
+
+    /// <summary>A soft-edged white disc (thickness 0) or ring (thickness = fraction of the radius).</summary>
+    private static Sprite MakeCircleSprite(int size, float thickness)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        float r = size * 0.5f, edge = 1.5f;
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
+                float outer = Mathf.Clamp01((r - d) / edge);
+                float a = thickness <= 0f ? outer : outer * Mathf.Clamp01((d - (r - thickness * r)) / edge);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    /// <summary>A white arrowhead pointing up (rotate 180 deg for "below").</summary>
+    private static Sprite MakeArrowSprite(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // Triangle: apex at the top centre, base along the bottom.
+                float u = (x + 0.5f) / size - 0.5f, v = (y + 0.5f) / size;   // v: 0 bottom, 1 top
+                float halfWidth = 0.5f * (1f - v);
+                float a = Mathf.Clamp01((halfWidth - Mathf.Abs(u)) * size / 1.5f) * Mathf.Clamp01(v * size / 1.5f);
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    private static void Fade(CanvasGroup g, float target)
+    {
+        if (g != null) g.alpha = Mathf.MoveTowards(g.alpha, target, Time.unscaledDeltaTime * 3f);
+    }
+
+    private static void SetFill(RectTransform fill, float fraction)
+    {
+        if (fill != null) fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1f);
+    }
+
+    // ---------- UI building helpers ----------
+    private static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+    {
+        var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = anchor;
+        rect.pivot = pivot;
+        rect.sizeDelta = size;
+        rect.anchoredPosition = pos;
+        return rect;
+    }
+
+    private static RectTransform Empty(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size,
+                                       out CanvasGroup group)
+    {
+        RectTransform rect = Rect(name, parent, anchor, pivot, pos, size);
+        group = rect.gameObject.AddComponent<CanvasGroup>();
+        group.interactable = group.blocksRaycasts = false;
+        return rect;
+    }
+
+    private static RectTransform Panel(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size,
+                                       out CanvasGroup group)
+    {
+        RectTransform rect = Empty(parent, name, anchor, pivot, pos, size, out group);
+        Image image = rect.gameObject.AddComponent<Image>();
+        image.color = PanelColor;
+        image.raycastTarget = false;
+        return rect;
+    }
+
+    /// <summary>A full-width stat in the status panel: label on top, bar underneath.</summary>
+    private static RectTransform StatRow(Transform parent, float y, out TMP_Text label, out RectTransform fill, out Image fillImage)
+    {
+        label = Label(parent, "Label", 20f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, y), new Vector2(300f, 28f));
+        return Bar(parent, new Vector2(0f, y - 26f), new Vector2(300f, 16f), out fill, out fillImage);
+    }
+
+    private static RectTransform Bar(Transform parent, Vector2 pos, Vector2 size, out RectTransform fill, out Image fillImage)
+    {
+        RectTransform back = Rect("Bar", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
+        Image backImage = back.gameObject.AddComponent<Image>();
+        backImage.color = BarBack;
+        backImage.raycastTarget = false;
+
+        fill = new GameObject("Fill", typeof(RectTransform)).GetComponent<RectTransform>();
+        fill.SetParent(back, false);
+        fill.anchorMin = Vector2.zero;
+        fill.anchorMax = new Vector2(0f, 1f);
+        fill.offsetMin = fill.offsetMax = Vector2.zero;
+        fillImage = fill.gameObject.AddComponent<Image>();
+        fillImage.color = Glow;
+        fillImage.raycastTarget = false;
+        return back;
+    }
+
+    private static TMP_Text Label(Transform parent, string name, float size, FontStyles style, TextAlignmentOptions align,
+                                  Vector2 pos, Vector2 bounds)
+    {
+        RectTransform rect = Rect(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, bounds);
+        TMP_Text label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+        label.font = TMP_Settings.defaultFontAsset;
+        label.fontSize = size;
+        label.fontStyle = style;
+        label.alignment = align;
+        label.color = Ink;
+        label.raycastTarget = false;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        return label;
+    }
+}
