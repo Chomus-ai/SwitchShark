@@ -8,8 +8,8 @@ using UnityEngine.UI;
 /// The gauge is coloured by the game's layers (where the food is):
 ///   sunlit (dim, no entry - too bright for a lantern shark) | upper twilight = FEEDING ZONE (most food) |
 ///   lower twilight = MIDDLE WATER (some food) | midnight = HOME, with a white line at the 200 m limit.
-/// The zone line under it names the layer, e.g. "UPPER TWILIGHT · FEEDING ZONE · most food".
-/// The Canvas and its elements are built by SwitchShark > Build Underwater Scene.
+/// The zone line names the layer and its role, e.g. "TWILIGHT · FEEDING ZONE".
+/// The scene supplies the minimap and gauge. LoopHud reuses this canvas and controls visibility.
 /// </summary>
 public class DepthHud : MonoBehaviour
 {
@@ -28,21 +28,43 @@ public class DepthHud : MonoBehaviour
     [SerializeField] private TMP_Text zoneText;
 
     [Header("Zone label colours")]
-    [SerializeField] private Color sunlightColor = new Color(1f, 0.86f, 0.45f);
-    [SerializeField] private Color twilightColor = new Color(0.45f, 0.75f, 1f);
-    [SerializeField] private Color midnightColor = new Color(0.7f, 0.55f, 1f);
+    [SerializeField] private Color sunlightColor = new Color(0.65f, 0.91f, 0.98f);
+    [SerializeField] private Color twilightColor = new Color(0.35f, 0.73f, 0.92f);
+    [SerializeField] private Color midnightColor = new Color(0.45f, 0.65f, 0.85f);
 
     [Header("Game layers on the gauge (where the food is)")]
     [SerializeField] private bool showGameLayers = true;
-    [SerializeField] private Color sunlitBand = new Color(1f, 0.86f, 0.45f, 0.22f);
-    [SerializeField] private Color feedingBand = new Color(0.45f, 0.95f, 0.6f, 0.9f);
-    [SerializeField] private Color middleBand = new Color(0.3f, 0.75f, 0.8f, 0.65f);
-    [SerializeField] private Color homeBand = new Color(0.55f, 0.4f, 0.9f, 0.65f);
+    [SerializeField] private Color sunlitBand = new Color(0.42f, 0.82f, 0.92f, 1f);
+    [SerializeField] private Color feedingBand = new Color(0.12f, 0.56f, 0.76f, 1f);
+    [SerializeField] private Color middleBand = new Color(0.06f, 0.26f, 0.50f, 1f);
+    [SerializeField] private Color homeBand = new Color(0.02f, 0.08f, 0.20f, 1f);
 
     private GameManager gm;
     private bool layersBuilt;
 
-    /// <summary>The minimap's rectangle (LoopHud puts the food / danger dots on it).</summary>
+    /// <summary>Only the fully wired navigation view can supply the shared gameplay canvas.</summary>
+    public bool IsConfigured => map != null && sharkMarker != null && gauge != null &&
+        depthMarker != null && depthText != null && zoneText != null && transform.Find("TopRight") != null;
+
+    /// <summary>Connect the scene navigation view to the same state and fades as the rest of the HUD.</summary>
+    public CanvasGroup Configure(GameManager manager)
+    {
+        gm = manager;
+        if (gm != null && gm.Shark != null) shark = gm.Shark.transform;
+        enabled = true;
+        Transform panel = transform.Find("TopRight");
+        if (panel == null) return null;
+        panel.gameObject.SetActive(true);
+        panel.localScale = Vector3.one;
+        CanvasGroup group = panel.GetComponent<CanvasGroup>();
+        if (group == null) group = panel.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = 0f;
+        group.interactable = group.blocksRaycasts = false;
+        zoneText.characterSpacing = 0f;
+        return group;
+    }
+
+    /// <summary>The minimap's rectangle. Nearby food and threats use LoopHud's separate radar.</summary>
     public RectTransform Map => map;
     public RectTransform SharkMarker => sharkMarker;
 
@@ -53,7 +75,7 @@ public class DepthHud : MonoBehaviour
     public bool WorldToMap(Vector3 p, out Vector2 anchored)
     {
         anchored = Vector2.zero;
-        if (map == null) return false;
+        if (map == null || mapArea.width <= 0f || mapArea.height <= 0f) return false;
         float u = (p.x - mapArea.x) / mapArea.width;
         float v = (p.z - mapArea.y) / mapArea.height;
         anchored = new Vector2((u - 0.5f) * map.rect.width, (v - 0.5f) * map.rect.height);
@@ -65,7 +87,7 @@ public class DepthHud : MonoBehaviour
         if (shark == null) return;
         Vector3 p = shark.position;
 
-        if (map != null && sharkMarker != null)
+        if (map != null && sharkMarker != null && mapArea.width > 0f && mapArea.height > 0f)
         {
             float u = Mathf.Clamp01((p.x - mapArea.x) / mapArea.width);
             float v = Mathf.Clamp01((p.z - mapArea.y) / mapArea.height);
@@ -99,13 +121,13 @@ public class DepthHud : MonoBehaviour
     private void NameLayer(float y)
     {
         if (y >= gm.CeilingY - 0.3f)
-        { zoneText.text = "TOP OF THE TWILIGHT  ·  too bright above"; zoneText.color = sunlightColor; }
+        { zoneText.text = "TWILIGHT LIMIT  ·  200 m"; zoneText.color = sunlightColor; }
         else if (y >= FeedingBottomY)
-        { zoneText.text = "UPPER TWILIGHT  ·  FEEDING ZONE  ·  most food"; zoneText.color = feedingBand; }
+        { zoneText.text = "TWILIGHT  ·  FEEDING ZONE"; zoneText.color = twilightColor; }
         else if (y > HomeY + 1f)
-        { zoneText.text = "LOWER TWILIGHT  ·  MIDDLE WATER  ·  some food"; zoneText.color = new Color(middleBand.r, middleBand.g, middleBand.b); }
+        { zoneText.text = "TWILIGHT  ·  MIDDLE WATER"; zoneText.color = twilightColor; }
         else
-        { zoneText.text = "MIDNIGHT ZONE  ·  HOME  ·  the dark deep"; zoneText.color = midnightColor; }
+        { zoneText.text = "MIDNIGHT  ·  HOME"; zoneText.color = midnightColor; }
     }
 
     /// <summary>Coloured bands on the gauge's bar (same mapping as the depth marker), and a line at the 200 m limit.</summary>

@@ -1,0 +1,9 @@
+Lantern shark HUD artwork
+Generated using the built-in image_gen tool with transparent_background=true.
+Project asset: Assets/Resources/UI/LanternSharkHud.png
+Preview rendered in Unity: Art/UI/LanternSharkHud-preview.png
+Visual reference: user-supplied Shark-Icon-Graphics-8317937-1.jpg.
+The three live bars and their labels are drawn by LoopHud, not baked into the image.
+
+Final refinement prompt (applied to the first generated shark HUD sprite):
+Refine this transparent game HUD shark sprite to read more specifically as a lantern shark. Preserve the 1536x1024 landscape composition, facing right, forked asymmetric shark tail left, TWO dorsal fins, large eye right and large plain empty central navy body reserved for live UI bars (x27%-72%,y37%-72%). Make the snout slightly more tapered/slender, eye a bit less cute with a small bright cyan iris and realistic dark pupil, and add a tiny leading spine on each of the two dorsal fins. Lantern-shark belly should be dark blue-black with small cyan bioluminescent photophore spots; replace the pale white belly band with dark blue-black while preserving the row of small cyan glowing spots. Keep the body large enough for the live HUD. Crucially REMOVE the broad blue fog/glow outside the body: crisp restrained thin teal silhouette outline and truly transparent exterior, no cloudy halo, black backdrop or rectangular background. Keep tail and fins fully inside canvas. Flat clean vector-like game GUI illustration. No drawn bars, labels or text. Do not add an anglerfish lure.

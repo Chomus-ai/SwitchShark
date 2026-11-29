@@ -5,9 +5,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The game's HUD, built at runtime (GameManager adds it automatically, no scene setup needed):
-///   Status  (top left, same size as the minimap block): lantern shark portrait
-///           (Resources/UI/LanternSharkIcon), HEALTH, STAMINA (the shark's breath, used by boosting),
-///           STOMACH (digesting slowly) and CARBON stored
+///   Status  (top left): lantern-shark silhouette with live HEALTH, STAMINA and STOMACH
+///           bars inside its body, plus CARBON stored. Visible throughout gameplay.
 ///   Banner  (top centre, evenly spaced between the side panels): what to do now; news and
 ///           hits / heals flash on its second line (no pop-ups)
 ///   Danger  (under the banner): a predator is hunting you / too shallow in daylight
@@ -21,6 +20,8 @@ using UnityEngine.UI;
 /// </summary>
 public class LoopHud : MonoBehaviour
 {
+    [SerializeField, Tooltip("Scene minimap and depth meter. Shares this HUD's canvas and gameplay visibility.")]
+    private DepthHud navigationHud;
     private GameManager gm;
     private SharkEater eater;
     private SharkRise shark;
@@ -28,6 +29,7 @@ public class LoopHud : MonoBehaviour
 
     private GameObject root;
     private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup;
+    private CanvasGroup navigationGroup;
     private TMP_Text clockTime, clockLabel, bannerTitle, bannerObjective, dangerText;
     private TMP_Text healthLabel, staminaLabel, stomachLabel, carbonLabel, factText;
     private TMP_Text endTitle, endBody, endFact;
@@ -67,7 +69,8 @@ public class LoopHud : MonoBehaviour
     // Layout (reference resolution 1920 x 1080). The minimap block is 336 x 236 at 24 px from the corner.
     private const float Margin = 24f;
     private const float SideWidth = 336f;
-    private const float SideHeight = 236f;
+    private const float StatusWidth = 432f;
+    private const float StatusHeight = 288f;
 
     private static readonly Color PanelColor = new Color(0.02f, 0.06f, 0.1f, 0.78f);
     private static readonly Color BarBack = new Color(0.08f, 0.16f, 0.22f, 0.95f);
@@ -196,6 +199,7 @@ public class LoopHud : MonoBehaviour
         Fade(bannerGroup, swimming ? 1f : 0f);
         Fade(dangerGroup, swimming && (hunting || exposed || sunlit) ? 0.75f + 0.25f * Mathf.Sin(Time.time * 10f) : 0f);
         Fade(statusGroup, swimming ? 1f : 0f);
+        Fade(navigationGroup, swimming ? 1f : 0f);
         Fade(factGroup, swimming ? 1f : 0f);
         Fade(radarGroup, swimming ? 1f : 0f);
         Fade(endGroup, gameOver ? 1f : 0f);
@@ -312,12 +316,9 @@ public class LoopHud : MonoBehaviour
         {
             float st = shark.Stamina01;
             bool breathless = shark.IsOutOfBreath;
-            // Short notes (the panel is narrow); the banner explains "out of breath" in full.
-            string note = breathless ? "OUT OF BREATH - let go"
-                        : shark.IsBoosting ? "dashing"
-                        : st < 0.999f ? "breathing in"
-                        : UsingArduino ? "hold squeeze to dash" : "hold SHIFT to dash";
-            staminaLabel.text = $"STAMINA  <b>{Mathf.CeilToInt(st * 100f)}</b>  <size=80%>{note}</size>";
+            // The banner and controls hint explain boosting; keep the in-body label readable.
+            staminaLabel.text = breathless ? "STAMINA  <b>REST</b>"
+                : $"STAMINA  <b>{Mathf.CeilToInt(st * 100f)}%</b>";
             SetFill(staminaFill, st);
             float blink = 0.6f + 0.4f * Mathf.Sin(Time.time * 10f);
             staminaFillImage.color = breathless ? Color.Lerp(Breathless, Warm, 0.5f - 0.5f * blink) : shark.IsBoosting ? Glow : Breath;
@@ -334,24 +335,21 @@ public class LoopHud : MonoBehaviour
         if (eater != null)
         {
             // Stomach: fills when eating, empties slowly as it digests.
-            string state = eater.IsFull ? "FULL" : eater.IsDigesting ? "digesting" : "empty";
-            string need = !gm.AteEnough ? $"  ·  need {gm.PreyNeeded} by 18:00 ({eater.EatenCount})" : "";
-            stomachLabel.text = $"STOMACH  <b>{eater.StomachContents:0.#}/{eater.StomachCapacity}</b>  <size=80%>{state}{need}</size>";
+            stomachLabel.text = $"STOMACH  <b>{eater.StomachContents:0.#}/{eater.StomachCapacity}</b>";
             SetFill(stomachFill, eater.Fullness);
             stomachFillImage.color = eater.IsFull ? Full : Glow;
 
             // Marker: how much the shark must eat tonight to survive the day.
             if (surviveMarker != null)
             {
-                float x = gm.PreyNeeded / (float)Mathf.Max(1, eater.StomachCapacity);
+                float x = Mathf.Clamp01(gm.PreyNeeded / (float)Mathf.Max(1, eater.StomachCapacity));
                 surviveMarker.anchorMin = new Vector2(x, 0f);
                 surviveMarker.anchorMax = new Vector2(x, 1f);
                 surviveMarker.gameObject.SetActive(!gm.AteEnough);
             }
 
-            // Carbon: stored in the deep so far (the score), and what's still in the stomach.
-            carbonLabel.text = $"CARBON STORED  <b>{Grams(gm.TotalCarbonGrams)}</b>  <size=80%>in stomach {Grams(eater.CarbonGrams)}</size>";
         }
+        carbonLabel.text = $"CARBON STORED  <b>{Grams(gm.TotalCarbonGrams)}</b>";
 
         float dt = Time.unscaledDeltaTime * 3f;
         stomachPulse = Mathf.MoveTowards(stomachPulse, 0f, dt);
@@ -533,18 +531,31 @@ public class LoopHud : MonoBehaviour
 
     // ------------------------------------------------------------------
     private CanvasGroup[] Groups() =>
-        new[] { clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup };
+        new[] { clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, radarGroup, navigationGroup, endGroup }
+            .Where(group => group != null).ToArray();
 
     private void Build()
     {
-        root = new GameObject("Game HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        // Reuse the scene's navigation canvas so every gameplay widget shares one owner.
+        // Include inactive objects: the old scene events used to hide this canvas on the title.
+        if (navigationHud == null)
+            navigationHud = FindObjectsByType<DepthHud>(FindObjectsInactive.Include)
+                .FirstOrDefault(hud => hud.gameObject.scene == gameObject.scene && hud.IsConfigured);
+        root = navigationHud != null ? navigationHud.gameObject
+            : new GameObject("Game HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        root.name = "Game HUD";
+        root.SetActive(true);
         Canvas canvas = root.GetComponent<Canvas>();
+        if (canvas == null) canvas = root.AddComponent<Canvas>();
+        canvas.enabled = true;
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 25;   // under the control menu (30)
         CanvasScaler scaler = root.GetComponent<CanvasScaler>();
+        if (scaler == null) scaler = root.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        if (navigationHud != null) navigationGroup = navigationHud.Configure(gm);
 
         // ---- Danger vignette: full screen, behind every panel. Coloured edges, clear centre.
         RectTransform vig = Rect("Danger vignette", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -555,34 +566,37 @@ public class LoopHud : MonoBehaviour
         vignette.sprite = MakeVignetteSprite(256);
         vignette.raycastTarget = false;
         vignette.enabled = false;
+        vig.SetAsFirstSibling();
 
-        // ---- Status: top left, mirroring the minimap block (336 x 236 at 24 px from the corner).
-        RectTransform status = Panel(root.transform, "Status", new Vector2(0f, 1f), new Vector2(0f, 1f),
-                                     new Vector2(Margin, -Margin), new Vector2(SideWidth, SideHeight), out statusGroup);
-        Texture2D icon = Resources.Load<Texture2D>("UI/LanternSharkIcon");
+        // ---- One always-active group; Update fades it with the other gameplay HUD elements.
+        // Empty already adds its CanvasGroup. Adding another aborts Build with a runtime error.
+        RectTransform status = Empty(root.transform, "Status", new Vector2(0f, 1f), new Vector2(0f, 1f),
+                                     new Vector2(Margin, -Margin), new Vector2(StatusWidth, StatusHeight), out statusGroup);
+        Texture2D icon = Resources.Load<Texture2D>("UI/LanternSharkHud");
         if (icon != null)
         {
-            float w = 230f, h = Mathf.Min(44f, w * icon.height / Mathf.Max(1f, icon.width));
-            w = h * icon.width / Mathf.Max(1f, icon.height);
-            RectTransform iconRect = Rect("Lantern shark", status, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                                          new Vector2(0f, -8f), new Vector2(w, h));
-            RawImage iconImage = iconRect.gameObject.AddComponent<RawImage>();
+            RawImage iconImage = status.gameObject.AddComponent<RawImage>();
             iconImage.texture = icon;
             iconImage.raycastTarget = false;
         }
-        // Four rows in the same 336 x 236 panel: health, stamina, stomach, carbon.
-        healthBar = StatRow(status, 50f, out healthLabel, out healthFill, out healthFillImage);
-        staminaBar = StatRow(status, 4f, out staminaLabel, out staminaFill, out staminaFillImage);
-        stomachBar = StatRow(status, -42f, out stomachLabel, out stomachFill, out stomachFillImage);
-        carbonLabel = Label(status, "Carbon", 19f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, -96f), new Vector2(300f, 28f));
-        carbonLabel.color = Good;
-        foreach (TMP_Text t in new[] { carbonLabel, stomachLabel, staminaLabel, healthLabel })
+        else
         {
-            t.textWrappingMode = TextWrappingModes.NoWrap;
-            t.enableAutoSizing = true;
-            t.fontSizeMin = 12f;
-            t.fontSizeMax = 19f;
+            // Stats remain readable if the artwork is missing from a build.
+            Image back = status.gameObject.AddComponent<Image>();
+            back.color = PanelColor;
+            back.raycastTarget = false;
         }
+        RectTransform vitals = Rect("Vitals", status, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                                    new Vector2(-9f, 0f), new Vector2(200f, 124f));
+        healthBar = StatRow(vitals, "Health", 32f, out healthLabel, out healthFill, out healthFillImage);
+        staminaBar = StatRow(vitals, "Stamina", 0f, out staminaLabel, out staminaFill, out staminaFillImage);
+        stomachBar = StatRow(vitals, "Stomach", -32f, out stomachLabel, out stomachFill, out stomachFillImage);
+        healthLabel.text = "HEALTH";
+        staminaLabel.text = "STAMINA";
+        stomachLabel.text = "STOMACH";
+        carbonLabel = Label(vitals, "Carbon", 13f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, -62f), new Vector2(200f, 16f));
+        carbonLabel.color = Good;
+        carbonLabel.textWrappingMode = TextWrappingModes.NoWrap;
 
         // White tick on the stamina bar while out of breath = where boosting comes back.
         recoverMarker = Rect("Recover marker", staminaBar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -641,7 +655,7 @@ public class LoopHud : MonoBehaviour
         legend.color = Soft;
 
         // ---- Banner: top centre, filling the space between the side panels with equal gaps.
-        float bannerWidth = 1920f - 2f * (Margin + SideWidth + Margin);
+        float bannerWidth = 1920f - 2f * (Margin + Mathf.Max(SideWidth, StatusWidth) + Margin);
         RectTransform banner = Panel(root.transform, "Banner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                                      new Vector2(0f, -Margin), new Vector2(bannerWidth, 104f), out bannerGroup);
         bannerTitle = Label(banner, "Title", 36f, FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(0f, 20f), new Vector2(bannerWidth - 40f, 48f));
@@ -796,11 +810,14 @@ public class LoopHud : MonoBehaviour
         return rect;
     }
 
-    /// <summary>A full-width stat in the status panel: label on top, bar underneath.</summary>
-    private static RectTransform StatRow(Transform parent, float y, out TMP_Text label, out RectTransform fill, out Image fillImage)
+    /// <summary>A compact, named live stat inside the shark's body.</summary>
+    private static RectTransform StatRow(Transform parent, string name, float y, out TMP_Text label, out RectTransform fill, out Image fillImage)
     {
-        label = Label(parent, "Label", 19f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, y), new Vector2(300f, 24f));
-        return Bar(parent, new Vector2(0f, y - 22f), new Vector2(300f, 14f), out fill, out fillImage);
+        label = Label(parent, name + " label", 15f, FontStyles.Normal, TextAlignmentOptions.Left, new Vector2(0f, y), new Vector2(200f, 18f));
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        RectTransform bar = Bar(parent, new Vector2(0f, y - 14f), new Vector2(200f, 9f), out fill, out fillImage);
+        bar.name = name + " bar";
+        return bar;
     }
 
     private static RectTransform Bar(Transform parent, Vector2 pos, Vector2 size, out RectTransform fill, out Image fillImage)

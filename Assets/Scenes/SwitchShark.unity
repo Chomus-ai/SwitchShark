@@ -128,6 +128,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 79392170}
+  - component: {fileID: 79392171}
   m_Layer: 5
   m_Name: TopRight
   m_TagString: Untagged
@@ -158,6 +159,18 @@ RectTransform:
   m_AnchoredPosition: {x: -24, y: -24}
   m_SizeDelta: {x: 336, y: 310}
   m_Pivot: {x: 1, y: 1}
+--- !u!225 &79392171
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 79392169}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 0
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
 --- !u!1 &98720734
 GameObject:
   m_ObjectHideFlags: 0
@@ -556,6 +569,7 @@ GameObject:
   - component: {fileID: 387599975}
   - component: {fileID: 387599976}
   - component: {fileID: 387599977}
+  - component: {fileID: 387599980}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -679,18 +693,6 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 532275642}
-        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-        m_MethodName: SetActive
-        m_Mode: 6
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
       - m_Target: {fileID: 1175575092}
         m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
         m_MethodName: SetActive
@@ -719,18 +721,6 @@ MonoBehaviour:
           m_BoolArgument: 1
         m_CallState: 2
       - m_Target: {fileID: 1473772018}
-        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-        m_MethodName: SetActive
-        m_Mode: 6
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-      - m_Target: {fileID: 532275642}
         m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
         m_MethodName: SetActive
         m_Mode: 6
@@ -781,18 +771,6 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 1
         m_CallState: 2
-      - m_Target: {fileID: 532275642}
-        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-        m_MethodName: SetActive
-        m_Mode: 6
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 1
-        m_CallState: 2
   onEnterEat:
     m_PersistentCalls:
       m_Calls: []
@@ -825,18 +803,6 @@ MonoBehaviour:
           m_FloatArgument: 0
           m_StringArgument: 
           m_BoolArgument: 1
-        m_CallState: 2
-      - m_Target: {fileID: 532275642}
-        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-        m_MethodName: SetActive
-        m_Mode: 6
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
         m_CallState: 2
   openingCutscene: {fileID: 497506106}
   endingCutscene: {fileID: 1131570780}
@@ -968,6 +934,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!114 &387599980
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387599971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0aed6e4b396b09740ba641372d8c171e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LoopHud
+  navigationHud: {fileID: 532275643}
 --- !u!225 &413082996 stripped
 CanvasGroup:
   m_CorrespondingSourceObject: {fileID: 4875646978754273485, guid: ac10a5d85d879254f8c3f5a73e60e6b0, type: 3}
@@ -1298,7 +1277,7 @@ GameObject:
   - component: {fileID: 532275644}
   - component: {fileID: 532275643}
   m_Layer: 5
-  m_Name: HUD Canvas
+  m_Name: Game HUD
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1329,9 +1308,14 @@ MonoBehaviour:
   depthMarker: {fileID: 135883405}
   depthText: {fileID: 1268982554}
   zoneText: {fileID: 1758113000}
-  sunlightColor: {r: 1, g: 0.86, b: 0.45, a: 1}
-  twilightColor: {r: 0.45, g: 0.75, b: 1, a: 1}
-  midnightColor: {r: 0.7, g: 0.55, b: 1, a: 1}
+  sunlightColor: {r: 0.65, g: 0.91, b: 0.98, a: 1}
+  twilightColor: {r: 0.35, g: 0.73, b: 0.92, a: 1}
+  midnightColor: {r: 0.45, g: 0.65, b: 0.85, a: 1}
+  showGameLayers: 1
+  sunlitBand: {r: 0.42, g: 0.82, b: 0.92, a: 1}
+  feedingBand: {r: 0.12, g: 0.56, b: 0.76, a: 1}
+  middleBand: {r: 0.06, g: 0.26, b: 0.5, a: 1}
+  homeBand: {r: 0.02, g: 0.08, b: 0.2, a: 1}
 --- !u!114 &532275644
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1377,7 +1361,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 10
+  m_SortingOrder: 25
   m_TargetDisplay: 0
 --- !u!224 &532275646
 RectTransform:
@@ -5474,7 +5458,6 @@ GameObject:
   - component: {fileID: 1175575096}
   - component: {fileID: 1175575095}
   - component: {fileID: 1175575094}
-  - component: {fileID: 1175575093}
   m_Layer: 5
   m_Name: IdlePic
   m_TagString: Untagged
@@ -5482,34 +5465,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1175575093
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1175575092}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f902c8afdb1e16b469590c41b32b484f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DepthHud
-  shark: {fileID: 682837841}
-  mapArea:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1000
-    height: 1000
-  map: {fileID: 0}
-  sharkMarker: {fileID: 0}
-  gauge: {fileID: 0}
-  depthMarker: {fileID: 0}
-  depthText: {fileID: 0}
-  zoneText: {fileID: 0}
-  sunlightColor: {r: 1, g: 0.86, b: 0.45, a: 1}
-  twilightColor: {r: 0.45, g: 0.75, b: 1, a: 1}
-  midnightColor: {r: 0.7, g: 0.55, b: 1, a: 1}
 --- !u!114 &1175575094
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5807,7 +5762,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1419066378
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6415,14 +6370,14 @@ MonoBehaviour:
   m_fontSize: 18
   m_fontSizeBase: 18
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 14
+  m_fontSizeMax: 18
   m_fontStyle: 0
   m_HorizontalAlignment: 4
   m_VerticalAlignment: 512
   m_textAlignment: 65535
-  m_characterSpacing: 4
+  m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
