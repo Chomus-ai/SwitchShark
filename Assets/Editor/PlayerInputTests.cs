@@ -163,12 +163,13 @@ public class PlayerInputTests
     [TestCase(Key.DownArrow, 0f, -1f)]
     [TestCase(Key.LeftArrow, -1f, 0f)]
     [TestCase(Key.RightArrow, 1f, 0f)]
-    public void KeyboardSteersAndPitches(Key key, float steer, float pitch)
+    public void KeyboardMovesWithoutTurningOrPitching(Key key, float strafe, float forward)
     {
         input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
         Keys(key);
-        Assert.That(input.Steer, Is.EqualTo(steer));
-        Assert.That(input.Pitch, Is.EqualTo(pitch));
+        Assert.That(input.DesktopMove, Is.EqualTo(new Vector2(strafe, forward)));
+        Assert.That(input.Steer, Is.Zero);
+        Assert.That(input.Pitch, Is.Zero);
     }
 
     [Test]
@@ -266,38 +267,42 @@ public class PlayerInputTests
         typeof(SharkRise).GetMethod("UpdateBoost", BindingFlags.Instance | BindingFlags.NonPublic)
                          .Invoke(shark, new object[] { held, dt });
 
-    [TestCase(0f, 0f, -1f, -1f)]
-    [TestCase(1f, 1f, 1f, 1f)]
-    [TestCase(0.5f, 0.5f, 0f, 0f)]
-    [TestCase(0.52f, 0.48f, 0f, 0f)]
-    public void RightMouseSteersWithACentreDeadzone(float x, float y, float steer, float pitch)
-    {
-        input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
-        Pointer(x, y, MouseButton.Right);
-        Assert.That(input.Steer, Is.EqualTo(steer).Within(0.0001f));
-        Assert.That(input.Pitch, Is.EqualTo(pitch).Within(0.0001f));
-    }
-
     [Test]
-    public void ReleasingRightMouseStopsMouseSteering()
-    {
-        input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
-        Pointer(1f, 1f, MouseButton.Right);
-        Assert.That(input.Steer, Is.EqualTo(1f));
-        InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width, Screen.height) });
-        InputSystem.Update();
-        Assert.That(input.Steer, Is.Zero);
-        Assert.That(input.Pitch, Is.Zero);
-    }
-
-    [Test]
-    public void KeyboardAndMouseInputIsClamped()
+    public void DiagonalMovementIsNormalizedAndOppositeKeysCancel()
     {
         input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
         Keys(Key.D, Key.W);
+        Assert.That(input.DesktopMove.magnitude, Is.EqualTo(1f).Within(0.0001f));
+        Keys(Key.W, Key.S, Key.A, Key.D);
+        Assert.That(input.DesktopMove, Is.EqualTo(Vector2.zero));
+    }
+
+    [Test]
+    public void MousePositionAndRightButtonDoNotSteerOrPitch()
+    {
+        input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
         Pointer(1f, 1f, MouseButton.Right);
-        Assert.That(input.Steer, Is.EqualTo(1f));
-        Assert.That(input.Pitch, Is.EqualTo(1f));
+        Assert.That(input.Steer, Is.Zero);
+        Assert.That(input.Pitch, Is.Zero);
+        Assert.That(input.MouseLookDelta, Is.EqualTo(Vector2.zero), "Mouse look requires active gameplay and capture");
+    }
+
+    [TestCase(0f, 0f, 0f, 1f, 0f, 0f, 1f)]
+    [TestCase(0f, 0f, 0f, -1f, 0f, 0f, -1f)]
+    [TestCase(0f, 0f, 1f, 0f, 1f, 0f, 0f)]
+    [TestCase(0f, 0f, -1f, 0f, -1f, 0f, 0f)]
+    [TestCase(90f, 0f, 0f, 1f, 1f, 0f, 0f)]
+    [TestCase(90f, 0f, 1f, 0f, 0f, 0f, -1f)]
+    [TestCase(0f, 30f, 0f, 1f, 0f, 0.5f, 0.8660254f)]
+    [TestCase(0f, 30f, 0f, -1f, 0f, -0.5f, -0.8660254f)]
+    [TestCase(0f, 60f, 1f, 0f, 1f, 0f, 0f)]
+    public void DesktopMovementFollowsAimAndStrafesLevel(float yaw, float pitch, float x, float y,
+                                                       float vx, float vy, float vz)
+    {
+        var method = typeof(SharkRise).GetMethod("DesktopDirection", BindingFlags.Static | BindingFlags.NonPublic);
+        var direction = (Vector3)method.Invoke(null, new object[] { yaw, pitch, new Vector2(x, y) });
+        Assert.That(Vector3.Distance(direction, new Vector3(vx, vy, vz)), Is.LessThan(0.0001f));
+        Assert.That(direction.magnitude, Is.LessThanOrEqualTo(1.0001f));
     }
 
     [Test]
@@ -355,7 +360,7 @@ public class PlayerInputTests
     public void MainSceneHasSelectedInputAndBothOpeningGuidesWired()
     {
         Scene previous = SceneManager.GetActiveScene();
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SwitchShark.unity", OpenSceneMode.Additive);
+        Scene scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/SwitchShark.unity");
         try
         {
             GameObject[] roots = scene.GetRootGameObjects();
@@ -372,7 +377,7 @@ public class PlayerInputTests
             var inputFields = new SerializedObject(sceneInput);
             Assert.That(inputFields.FindProperty("hardwareInput").objectReferenceValue, Is.TypeOf<ArduinoInputProvider>());
             var fields = new SerializedObject(menu);
-            foreach (string field in new[] { "input", "gameManager", "steeringGuide", "boostGuide", "controlGuide", "arduinoStartPrompt" })
+            foreach (string field in new[] { "input", "gameManager", "steeringGuide", "boostGuide", "controlGuide" })
                 Assert.That(fields.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
             SerializedProperty visuals = fields.FindProperty("arduinoGuideObjects");
             Assert.That(visuals.arraySize, Is.EqualTo(4));
@@ -381,9 +386,40 @@ public class PlayerInputTests
         }
         finally
         {
-            EditorSceneManager.CloseScene(scene, true);
-            SceneManager.SetActiveScene(previous);
+            EditorSceneManager.ClosePreviewScene(scene);
         }
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    public void MinimapVisibilityKeepsOtherHudPanelsActive(bool outerPanelReference, bool legacyContainer)
+    {
+        RectTransform MakePanel(string name, Transform parent)
+        {
+            var panel = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            panel.SetParent(parent, false);
+            return panel;
+        }
+        RectTransform canvas = MakePanel("Game HUD", root.transform);
+        var navigation = canvas.gameObject.AddComponent<DepthHud>();
+        Transform parent = legacyContainer ? MakePanel("TopRight", canvas) : canvas;
+        RectTransform depth = MakePanel("Depth", parent);
+        RectTransform gauge = MakePanel("Gauge", depth);
+        RectTransform minimap = MakePanel("MiniMap", parent);
+        RectTransform image = MakePanel("Map", minimap);
+        SetField(navigation, "map", outerPanelReference ? minimap : image);
+        SetField(navigation, "gauge", gauge);
+        navigation.SetMinimapVisible(false);
+        Assert.That(canvas.gameObject.activeInHierarchy, Is.True, "Hiding the map must preserve the shared canvas");
+        Assert.That(gauge.gameObject.activeInHierarchy, Is.True, "Depth must remain visible");
+        Assert.That(minimap.gameObject.activeInHierarchy, Is.False);
+        navigation.ConfigurePanels(manager);
+        Assert.That(canvas.gameObject.activeInHierarchy, Is.True, "Startup must preserve the shared canvas");
+        Assert.That(gauge.gameObject.activeInHierarchy, Is.True);
+        Assert.That(minimap.gameObject.activeInHierarchy, Is.False);
+        navigation.SetMinimapVisible(true);
+        Assert.That(image.gameObject.activeInHierarchy, Is.True, "The optional map can be restored independently");
     }
 
     private void Keys(params Key[] keys)
@@ -451,8 +487,8 @@ public class PlayerInputPlayTests
 
         highScore.onClick.Invoke();
         yield return null;
-        Assert.That(showing("CARBON STORED IN THE DEEP"), Is.True);
-        Assert.That(showing("DAYS SURVIVED"), Is.True);
+        Assert.That(showing("Ranked by carbon stored in the deep"), Is.True);
+        Assert.That(showing("then days survived"), Is.True);
         canvas.GetComponentsInChildren<Button>().Single(b => b.name == "BACK").onClick.Invoke();
         yield return null;
 
@@ -486,7 +522,7 @@ public class PlayerInputPlayTests
         var steering = (TMP_Text)menuFields.FindProperty("steeringGuide").objectReferenceValue;
         var boost = (TMP_Text)menuFields.FindProperty("boostGuide").objectReferenceValue;
         yield return null;
-        Assert.That(steering.text, Does.Contain("W / S"));
+        Assert.That(steering.text, Does.Contain("W A S D"));
         Assert.That(boost.text, Does.Contain("HOLD LEFT SHIFT"));
 
         // With an opening cutscene the guide is shown first; either way the game starts in the deep (Day).
@@ -510,6 +546,8 @@ public class PlayerInputPlayTests
         InputSystem.EnableDevice(keyboard);
         InputSystem.EnableDevice(mouse);
         Quaternion heading = shark.transform.rotation;
+        Vector3 moveStart = shark.transform.position;
+        Cursor.lockState = CursorLockMode.Locked;
         // Editor and player updates use separate input buffers. Feed the held
         // state into each update instead of letting an editor update consume it.
         Action moveInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
@@ -520,9 +558,10 @@ public class PlayerInputPlayTests
             while (Time.frameCount < movementFrame) yield return null;
         }
         finally { InputSystem.onBeforeUpdate -= moveInput; }
-        Assert.That(Quaternion.Angle(heading, shark.transform.rotation), Is.GreaterThan(0f), "D must turn");
+        Assert.That(Vector3.Dot(shark.transform.position - moveStart, heading * Vector3.right), Is.GreaterThan(0f), "D must strafe right");
+        Assert.That(Quaternion.Angle(heading, shark.transform.rotation), Is.LessThan(0.1f), "D must not turn");
 
-        Action boostInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+        Action boostInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.LeftShift));
         InputSystem.onBeforeUpdate += boostInput;
         try
         {
@@ -532,6 +571,38 @@ public class PlayerInputPlayTests
         finally { InputSystem.onBeforeUpdate -= boostInput; }
         Assert.That(shark.BoostFraction, Is.GreaterThan(0f), "Holding Left Shift must boost");
         Assert.That(shark.Stamina01, Is.LessThan(1f), "Boosting uses stamina");
+        var cameraBrain = Camera.main.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+        Assert.That(cameraBrain.enabled, Is.False, "Desktop follow camera owns the gameplay view");
+        float previousYaw = shark.transform.eulerAngles.y;
+        Action aimInput = () => {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(3f, 3f) });
+        };
+        InputSystem.onBeforeUpdate += aimInput;
+        try { int until = Time.frameCount + 10; while (Time.frameCount < until) yield return null; }
+        finally { InputSystem.onBeforeUpdate -= aimInput; }
+        Assert.That(Mathf.DeltaAngle(previousYaw, shark.transform.eulerAngles.y), Is.GreaterThan(0f), "Mouse right aims right");
+        Assert.That(shark.DesktopPitch, Is.GreaterThan(0f), "Mouse up aims upward");
+        Assert.That(Camera.main.transform.forward.y, Is.GreaterThan(0f), "Camera follows upward aim");
+
+        Action releaseInput = () => {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+        };
+        InputSystem.onBeforeUpdate += releaseInput;
+        try { int until = Time.frameCount + 4; while (Time.frameCount < until) yield return null; }
+        finally { InputSystem.onBeforeUpdate -= releaseInput; }
+        Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None), "Escape releases the cursor");
+        Assert.That(shark.CurrentSpeed, Is.Zero, "Releasing input stops desktop swimming");
+        Action captureInput = () => {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+        };
+        InputSystem.onBeforeUpdate += captureInput;
+        try { int until = Time.frameCount + 4; while (Time.frameCount < until) yield return null; }
+        finally { InputSystem.onBeforeUpdate -= captureInput; }
+        Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked), "Click recaptures the cursor");
+
         InputSystem.RemoveDevice(keyboard);
         InputSystem.RemoveDevice(mouse);
         foreach (InputDevice device in hostDevices) InputSystem.EnableDevice(device);

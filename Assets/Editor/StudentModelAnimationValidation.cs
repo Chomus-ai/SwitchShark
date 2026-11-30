@@ -36,7 +36,7 @@ public static class StudentModelAnimationValidation
         }
         string previousScene = EditorSceneManager.GetActiveScene().path;
         EditorSceneManager.OpenScene("Assets/Scenes/SwitchShark.unity");
-        var bridge = UnityEngine.Object.FindFirstObjectByType<SharkSwimAnimator>();
+        var bridge = UnityEngine.Object.FindAnyObjectByType<SharkSwimAnimator>();
         Require(bridge != null, "Gameplay scene is missing the shark animation bridge.");
         var references = new SerializedObject(bridge);
         var sceneAnimator = references.FindProperty("animator").objectReferenceValue as Animator;

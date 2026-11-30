@@ -6,9 +6,9 @@ using UnityEngine.InputSystem;
 ///   Intro   : the selected input source starts/skips the intro via GameManager.
 ///   Rise /
 ///   Eat /
-///   Day     : the shark swims forward automatically along its nose direction.
-///             Tilt the controller left/right (or A / D) to turn.
-///             Tilt it up/down (or W / S) to pitch the nose up/down. Because the shark swims
+///   Day     : hardware auto-swims along the nose; desktop uses mouse look and WASD movement.
+///             Tilt the physical controller left/right to turn.
+///             Tilt it up/down to pitch the nose up/down. Because the shark swims
 ///             along its nose, pitching up makes it climb.
 ///             Holding the squeeze (or Left Shift) boosts. Boosting uses STAMINA - the shark's
 ///             breath: squeeze = breathe out and dash, let go = breathe in and recover. At 0 the
@@ -29,6 +29,12 @@ public class SharkRise : MonoBehaviour
     [Tooltip("Optional. A child object holding the shark MODEL (with identity rotation). " +
              "It is pitched and banked to match the movement. Leave empty to skip.")]
     [SerializeField] private Transform visual;
+
+    /// <summary>Mouse-look aim for the desktop follow camera, positive upward.</summary>
+    public float DesktopPitch => pitchAngle;
+
+    [Header("Desktop swimming")]
+    [SerializeField, Range(10f, 85f)] private float desktopLookLimit = 70f;
 
     [Header("Forward movement")]
     [SerializeField] private float forwardSpeed = 5f;
@@ -234,6 +240,9 @@ public class SharkRise : MonoBehaviour
 
     private void Start()
     {
+        if (gameManager != null && gameManager.InputProvider is PlayerInputProvider &&
+            GetComponent<DesktopSwimCamera>() == null)
+            gameObject.AddComponent<DesktopSwimCamera>();
         startPosition = transform.position;
         startRotation = transform.rotation;
         seabedY = startPosition.y;
@@ -435,6 +444,12 @@ public class SharkRise : MonoBehaviour
             return;
         }
 
+        if (Input is PlayerInputProvider desktop && desktop.Mode == PlayerInputProvider.ControlMode.KeyboardAndMouse)
+        {
+            UpdateDesktopSwimming(desktop, dt);
+            return;
+        }
+
         UpdateBoost(held, dt);
         CurrentSpeed = forwardSpeed + boostSpeedBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
 
@@ -476,6 +491,39 @@ public class SharkRise : MonoBehaviour
         Vector3 direction = HorizontalForward() * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
 
         Vector3 p = transform.position + direction * CurrentSpeed * dt;
+        transform.position = ConstrainSwimPosition(p);
+
+        UpdateDaylightExposure(dt);
+        UpdateVisual(smoothedTurn);
+    }
+
+    private void UpdateDesktopSwimming(PlayerInputProvider desktop, float dt)
+    {
+        Vector2 move = desktop.DesktopControlActive ? desktop.DesktopMove : Vector2.zero;
+        Vector2 look = desktop.MouseLookDelta;
+        transform.Rotate(0f, look.x, 0f, Space.World);
+        pitchAngle = Mathf.Clamp(pitchAngle + look.y, -desktopLookLimit, desktopLookLimit);
+        smoothedTurn = dt > 0f ? Mathf.Clamp(look.x / (90f * dt) + move.x * 0.6f, -1f, 1f) : 0f;
+        UpdateBoost(move.sqrMagnitude > 0f && desktop.ActionHeld, dt);
+        float speed = forwardSpeed + boostSpeedBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
+        Vector3 velocity = DesktopDirection(transform.eulerAngles.y, pitchAngle, move) * speed;
+        CurrentSpeed = velocity.magnitude;
+        transform.position = ConstrainSwimPosition(transform.position + velocity * dt);
+        UpdateDaylightExposure(dt);
+        UpdateVisual(smoothedTurn);
+    }
+
+    // Pitch affects forward/back movement; strafing stays level. Clamp to avoid faster diagonals.
+    internal static Vector3 DesktopDirection(float yaw, float pitch, Vector2 movement)
+    {
+        movement = Vector2.ClampMagnitude(movement, 1f);
+        Vector3 forward = Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward;
+        Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+        return forward * movement.y + right * movement.x;
+    }
+
+    private Vector3 ConstrainSwimPosition(Vector3 p)
+    {
         p.y = Mathf.Max(seabedY, p.y); // never below the seabed
         // Up to the top of the twilight zone (200 m): lantern sharks don't enter the bright sunlit zone.
         p.y = Mathf.Min(p.y, gameManager.CeilingY);
@@ -489,10 +537,8 @@ public class SharkRise : MonoBehaviour
             if (invisibleDayWall && IsInDeep) dayWall = true;
             if (dayWall) p.y = Mathf.Min(p.y, HomeY + daylightMargin * 0.5f);
         }
-        transform.position = p;
+        return p;
 
-        UpdateDaylightExposure(dt);
-        UpdateVisual(smoothedTurn);
     }
 
     /// <summary>

@@ -61,7 +61,8 @@ public static class HudBuilder
         var scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        scaler.matchWidthOrHeight = 1f;
 
         // Everything sits in one block anchored to the top-right corner, 24 px from the edges.
         RectTransform topRight = MakeRect("TopRight", canvasGo.transform, new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(336f, 310f));

@@ -79,6 +79,7 @@ public class ControlModeMenu : MonoBehaviour
 
     private TMP_Text desktopSteeringDiagram;
     private TMP_Text desktopBoostDiagram;
+    private TMP_Text steeringNote, boostNote;
     private PlayerInputProvider.ControlMode displayedGuide = (PlayerInputProvider.ControlMode)(-1);
     private bool displayedHardwareConnected;
 
@@ -88,7 +89,7 @@ public class ControlModeMenu : MonoBehaviour
     private static readonly Color Ink = new Color(0.9f, 0.96f, 1f);
     private static readonly Color Soft = new Color(0.72f, 0.84f, 0.92f);
     private const string Warn = "#FFB35A";
-    private const string DesktopHelp = "W / S: climb / dive    A / D: turn    Hold right mouse + point: steer";
+    private const string DesktopHelp = "Mouse: look / aim    W / S: forward / back    A / D: strafe";
 
     private const string FallbackCredits =
         "<b>reSURFACE</b>\nA lantern shark's night\nNUS College of Design and Engineering (CDE)\n" +
@@ -110,11 +111,12 @@ public class ControlModeMenu : MonoBehaviour
         {
             // These share the original guide's CanvasGroup, so the existing intro
             // timing and fades apply to the desktop instructions too.
-            desktopSteeringDiagram = Label("Desktop steering", controlGuide, "W\nA    S    D\nOR RIGHT MOUSE", 72f,
-                                            new Vector2(-620f, -100f), new Vector2(750f, 400f));
+            desktopSteeringDiagram = Label("Desktop steering", controlGuide, "W\nA    S    D\n+ MOUSE LOOK", 72f,
+                                            new Vector2(-460f, -100f), new Vector2(640f, 340f));
             desktopBoostDiagram = Label("Desktop boost", controlGuide, "HOLD\nLEFT SHIFT", 64f,
-                                        new Vector2(638f, -100f), new Vector2(750f, 400f));
+                                        new Vector2(460f, -100f), new Vector2(640f, 340f));
         }
+        ApplyOpeningGuideLayout();
         ShowPage(Page.Main);
         Refresh();
     }
@@ -318,7 +320,7 @@ public class ControlModeMenu : MonoBehaviour
             ? "Arduino disconnected. Reconnect the controller to continue steering."
             : input.UsingHardware
             ? "Arduino: tilt to steer  |  Hold the squeeze to dash (uses stamina)"
-            : DesktopHelp + "\nHold Left Shift: dash (uses stamina)";
+            : DesktopHelp + "\nHold Left Shift: dash  |  Scroll: zoom  |  Esc: release mouse  |  Click: resume";
 
         if (displayedGuide != input.Mode || displayedHardwareConnected != input.HardwareConnected)
             RefreshOpeningGuide();
@@ -378,24 +380,7 @@ public class ControlModeMenu : MonoBehaviour
         displayedGuide = input.Mode;
         displayedHardwareConnected = input.HardwareConnected;
         bool desktop = input.Mode == PlayerInputProvider.ControlMode.KeyboardAndMouse;
-        if (steeringGuide != null)
-        {
-            steeringGuide.enableAutoSizing = desktop;
-            steeringGuide.fontSizeMin = 24f;
-            steeringGuide.fontSizeMax = 48f;
-            steeringGuide.text = desktop
-                ? "USE W / S TO CLIMB / DIVE AND A / D TO TURN\nOR HOLD RIGHT MOUSE AND POINT TO STEER"
-                : "POINT IN A DIRECTION TO STEER THE SHARK";
-        }
-        if (boostGuide != null)
-        {
-            boostGuide.enableAutoSizing = desktop;
-            boostGuide.fontSizeMin = 24f;
-            boostGuide.fontSizeMax = 48f;
-            boostGuide.text = desktop
-                ? "HOLD LEFT SHIFT TO GIVE THE SHARK A BOOST"
-                : "HOLD THE SQUEEZE TO GIVE THE SHARK A BOOST";
-        }
+        SetOpeningGuideText(desktop);
 
         if (arduinoGuideObjects != null)
             foreach (GameObject guideObject in arduinoGuideObjects)
@@ -403,6 +388,112 @@ public class ControlModeMenu : MonoBehaviour
 
         if (desktopSteeringDiagram != null) desktopSteeringDiagram.gameObject.SetActive(desktop);
         if (desktopBoostDiagram != null) desktopBoostDiagram.gameObject.SetActive(desktop);
+    }
+
+    private void SetOpeningGuideText(bool desktop)
+    {
+        if (steeringGuide != null)
+        {
+            steeringGuide.text = desktop
+                ? "LOOK WITH THE MOUSE\nMOVE WITH W A S D"
+                : "TILT THE CONTROLLER\nTO STEER";
+        }
+        if (boostGuide != null)
+        {
+            boostGuide.text = desktop
+                ? "HOLD LEFT SHIFT\nTO BOOST"
+                : "HOLD THE SQUEEZE\nTO BOOST";
+        }
+        if (steeringNote != null) steeringNote.text = desktop
+            ? "W / S: forward / back   \u00B7   A / D: strafe"
+            : "The shark swims forward automatically.";
+        if (boostNote != null) boostNote.text = "Boost uses stamina. Release to recover.";
+
+    }
+
+    /// <summary>Keep opening instructions inside two cards, independent of the display wall's width.</summary>
+    public void ApplyOpeningGuideLayout()
+    {
+        if (controlGuide == null) return;
+        RectTransform left = GuideCard("LeftBand", -460f);
+        RectTransform right = GuideCard("RightBand", 460f);
+        FitGuideText(steeringGuide, left, new Vector2(0f, 230f), new Vector2(720f, 112f), 36f, 28f);
+        FitGuideText(boostGuide, right, new Vector2(0f, 230f), new Vector2(720f, 112f), 36f, 28f);
+        FitGuideVisual(FindGuideElement("Steering Demo"), left, new Vector2(640f, 360f));
+        FitGuideVisual(FindGuideElement("Squeeze Demo"), right, new Vector2(640f, 360f));
+        FitGuideText(desktopSteeringDiagram, left, new Vector2(0f, -50f), new Vector2(640f, 340f), 64f, 44f);
+        FitGuideText(desktopBoostDiagram, right, new Vector2(0f, -50f), new Vector2(640f, 340f), 60f, 44f);
+        steeringNote = left.Find("Steering note")?.GetComponent<TMP_Text>();
+        if (steeringNote == null)
+            steeringNote = Label("Steering note", left, "The shark swims forward automatically.", 22f, Vector2.zero, Vector2.zero);
+        boostNote = right.Find("Boost note")?.GetComponent<TMP_Text>();
+        if (boostNote == null)
+            boostNote = Label("Boost note", right, "Boost uses stamina. Release to recover.", 22f, Vector2.zero, Vector2.zero);
+        FitGuideText(steeringNote, left, new Vector2(0f, -280f), new Vector2(720f, 40f), 22f, 18f);
+        FitGuideText(boostNote, right, new Vector2(0f, -280f), new Vector2(720f, 40f), 22f, 18f);
+        steeringNote.color = boostNote.color = Soft;
+        SetOpeningGuideText(input != null && input.Mode == PlayerInputProvider.ControlMode.KeyboardAndMouse);
+    }
+
+    private RectTransform GuideCard(string name, float x)
+    {
+        RectTransform card = controlGuide.Find(name) as RectTransform;
+        if (card == null)
+        {
+            card = Rect(name, controlGuide, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            card.gameObject.AddComponent<Image>();
+        }
+        PlaceGuideRect(card, new Vector2(x, -20f), new Vector2(800f, 640f));
+        Image background = card.GetComponent<Image>();
+        background.color = new Color(0.015f, 0.06f, 0.09f, 0.9f);
+        background.raycastTarget = false;
+        return card;
+    }
+
+    private RectTransform FindGuideElement(string name)
+    {
+        foreach (RectTransform child in controlGuide.GetComponentsInChildren<RectTransform>(true))
+            if (child.name == name) return child;
+        return null;
+    }
+
+    private static void FitGuideVisual(RectTransform visual, Transform card, Vector2 size)
+    {
+        if (visual == null) return;
+        visual.SetParent(card, false);
+        RawImage image = visual.GetComponent<RawImage>();
+        if (image != null && image.texture != null && image.texture.height > 0)
+        {
+            float aspect = image.texture.width / (float)image.texture.height;
+            if (size.x / size.y > aspect) size.x = size.y * aspect;
+            else size.y = size.x / aspect;
+        }
+        PlaceGuideRect(visual, new Vector2(0f, -50f), size);
+    }
+
+    private static void FitGuideText(TMP_Text label, Transform card, Vector2 position, Vector2 size, float maximum, float minimum)
+    {
+        if (label == null) return;
+        label.rectTransform.SetParent(card, false);
+        PlaceGuideRect(label.rectTransform, position, size);
+        label.margin = Vector4.zero;
+        label.characterSpacing = label.wordSpacing = label.lineSpacing = label.paragraphSpacing = 0f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = minimum;
+        label.fontSizeMax = label.fontSize = maximum;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        label.overflowMode = TextOverflowModes.Overflow;
+        label.raycastTarget = false;
+    }
+
+    private static void PlaceGuideRect(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
     }
 
     // ------------------------------------------------------------------ building
@@ -419,19 +510,20 @@ public class ControlModeMenu : MonoBehaviour
         CanvasScaler scaler = canvasRoot.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        scaler.matchWidthOrHeight = 1f;
 
         BuildMainPage();
         BuildHighScorePage();
         BuildCreditsPage();
         BuildConfirmExitPage();
 
-        // Bottom centre: the radar is in the bottom-left corner and the clock in the bottom-right.
-        playHint = Label("Play controls", canvasRoot.transform, "", 21f, Vector2.zero, new Vector2(1180f, 68f));
-        playHint.rectTransform.anchorMin = playHint.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        playHint.rectTransform.pivot = new Vector2(0.5f, 0f);
-        playHint.rectTransform.anchoredPosition = new Vector2(0f, 20f);
-        playHint.alignment = TextAlignmentOptions.Bottom;
+        // Secondary guidance stays at the top; the lower centre is reserved for gameplay objectives.
+        playHint = Label("Play controls", canvasRoot.transform, "", 21f, Vector2.zero, new Vector2(1040f, 68f));
+        playHint.rectTransform.anchorMin = playHint.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+        playHint.rectTransform.pivot = new Vector2(0.5f, 1f);
+        playHint.rectTransform.anchoredPosition = new Vector2(0f, -48f);
+        playHint.alignment = TextAlignmentOptions.Top;
     }
 
     private void BuildMainPage()
@@ -543,7 +635,7 @@ public class ControlModeMenu : MonoBehaviour
     {
         RectTransform panel = Rect(name, canvasRoot.transform, new Vector2(0.5f, 0f), Vector2.zero, size);
         panel.pivot = new Vector2(0.5f, 0f);
-        panel.anchoredPosition = new Vector2(0f, 40f);
+        panel.anchoredPosition = new Vector2(0f, 64f);
         panel.gameObject.AddComponent<Image>().color = PanelColor;
         panel.gameObject.SetActive(false);
         pages[owner] = panel.gameObject;

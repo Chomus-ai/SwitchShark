@@ -17,7 +17,7 @@ public class JoyconManager: MonoBehaviour
 	private const ushort product_l = 0x2006;
 	private const ushort product_r = 0x2007;
 
-    public List<Joycon> j; // Array of all connected Joy-Cons
+    [NonSerialized] public List<Joycon> j; // Runtime connections contain native handles, not scene data.
     static JoyconManager instance;
 
     public static JoyconManager Instance

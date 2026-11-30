@@ -16,7 +16,6 @@ namespace SaltwaterFish {
 		public float surfaceOffset = 0.1f;
 		public Vector3 spawnLimits = new Vector3(1, 1, 1);
 		public Vector3 swimLimits = new Vector3(5, 5, 5);
-		private float timer = 5;
 		public int numFish = 1;
 		public Shoal[] allFish;
 		[Header("Fish Settings")]

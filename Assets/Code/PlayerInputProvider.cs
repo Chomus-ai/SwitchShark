@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 /// The player explicitly chooses a source on the title screen. Missing hardware
 /// never switches to desktop input silently.
 /// </summary>
+[DefaultExecutionOrder(-100)]
 public class PlayerInputProvider : ControllerInputProvider
 {
     public enum ControlMode { Unselected, Arduino, KeyboardAndMouse }
@@ -14,15 +15,21 @@ public class PlayerInputProvider : ControllerInputProvider
     [SerializeField] private ControllerInputProvider hardwareInput;
     [SerializeField] private GameManager gameManager;
 
-    [Header("Mouse steering")]
-    [Tooltip("Hold the right mouse button and point away from the screen centre to steer.")]
-    [SerializeField, Range(0f, 0.9f)] private float mouseDeadzone = 0.08f;
+    [Header("Desktop mouse look")]
+    [Tooltip("Degrees of look rotation per mouse pixel, matching the student 2 controls.")]
+    [SerializeField, Min(0.001f)] private float mouseSensitivity = 0.12f;
     [SerializeField] private bool invertMousePitch;
 
     public ControlMode Mode
     {
         get => mode;
-        set => mode = value;
+        set
+        {
+            if (mode == value) return;
+            ReleaseCursor();
+            desktopWasSwimming = false;
+            mode = value;
+        }
     }
 
     public bool HardwareConnected => hardwareInput != null && hardwareInput != this &&
@@ -96,17 +103,17 @@ public class PlayerInputProvider : ControllerInputProvider
 
     public override float Steer => UsingHardware
         ? (HardwareConnected ? hardwareInput.Steer : 0f)
-        : (mode == ControlMode.KeyboardAndMouse ? Mathf.Clamp(KeyboardAxes().x + MouseAxes().x, -1f, 1f) : 0f);
+        : 0f;
 
     public override float Pitch => UsingHardware
         ? (HardwareConnected ? hardwareInput.Pitch : 0f)
-        : (mode == ControlMode.KeyboardAndMouse ? Mathf.Clamp(KeyboardAxes().y + MouseAxes().y, -1f, 1f) : 0f);
+        : 0f;
 
     public override bool RockedThisFrame => UsingHardware && HardwareConnected && hardwareInput.RockedThisFrame;
 
     public override float Stillness => UsingHardware
         ? (HardwareConnected ? hardwareInput.Stillness : 0f)
-        : (Connected && KeyboardAxes().sqrMagnitude + MouseAxes().sqrMagnitude < 0.001f ? 1f : 0f);
+        : (Connected && DesktopMove.sqrMagnitude + MouseLookDelta.sqrMagnitude < 0.001f ? 1f : 0f);
 
     public override void ResetRock()
     {
@@ -118,33 +125,72 @@ public class PlayerInputProvider : ControllerInputProvider
         if (UsingHardware && HardwareConnected) hardwareInput.CalibrateTilt();
     }
 
-    private static Vector2 KeyboardAxes()
+    public bool DesktopSwimming => mode == ControlMode.KeyboardAndMouse && gameManager != null &&
+        (gameManager.CurrentState == GameState.Rise || gameManager.CurrentState == GameState.Eat ||
+         gameManager.CurrentState == GameState.Return || gameManager.CurrentState == GameState.Day);
+
+    public bool DesktopControlActive => DesktopSwimming && Application.isFocused &&
+        Cursor.lockState == CursorLockMode.Locked;
+
+    /// <summary>X = strafe, Y = forward/back. Diagonal input has the same speed as a single key.</summary>
+    public Vector2 DesktopMove => mode == ControlMode.KeyboardAndMouse
+        ? Vector2.ClampMagnitude(KeyboardMove(), 1f) : Vector2.zero;
+
+    /// <summary>Mouse movement in degrees for this frame. No right-button hold or screen-edge steering.</summary>
+    public Vector2 MouseLookDelta
+    {
+        get
+        {
+            if (!DesktopControlActive || suppressLookFrame == Time.frameCount || Mouse.current == null)
+                return Vector2.zero;
+            Vector2 delta = Mouse.current.delta.ReadValue() * mouseSensitivity;
+            if (invertMousePitch) delta.y = -delta.y;
+            return delta;
+        }
+    }
+
+    private bool desktopWasSwimming, capturedCursor;
+    private int suppressLookFrame = -1;
+
+    private void Update()
+    {
+        bool swimming = DesktopSwimming;
+        if (!swimming) ReleaseCursor();
+        else if (!desktopWasSwimming && Application.isFocused) CaptureCursor();
+        else if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ReleaseCursor();
+        else if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused &&
+                 Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) CaptureCursor();
+        desktopWasSwimming = swimming;
+    }
+
+    private void CaptureCursor()
+    {
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        capturedCursor = true;
+        suppressLookFrame = Time.frameCount; // Discard the click/warp delta on capture.
+    }
+
+    private void ReleaseCursor()
+    {
+        if (!capturedCursor) return;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        capturedCursor = false;
+    }
+
+    private void OnApplicationFocus(bool focused) { if (!focused) ReleaseCursor(); }
+    private void OnDisable() => ReleaseCursor();
+
+    private static Vector2 KeyboardMove()
     {
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null) return Vector2.zero;
-
-        float steer = 0f, pitch = 0f;
-        if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) steer += 1f;
-        if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) steer -= 1f;
-        if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) pitch += 1f;
-        if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) pitch -= 1f;
-        return new Vector2(steer, pitch);
-    }
-
-    private Vector2 MouseAxes()
-    {
-        Mouse mouse = Mouse.current;
-        if (mouse == null || !mouse.rightButton.isPressed) return Vector2.zero;
-
-        Vector2 position = mouse.position.ReadValue();
-        float x = position.x / Mathf.Max(1f, Screen.width) * 2f - 1f;
-        float y = position.y / Mathf.Max(1f, Screen.height) * 2f - 1f;
-        return new Vector2(ApplyDeadzone(x), ApplyDeadzone(invertMousePitch ? -y : y));
-    }
-
-    private float ApplyDeadzone(float value)
-    {
-        float deadzone = Mathf.Clamp(mouseDeadzone, 0f, 0.9f);
-        return Mathf.Sign(value) * Mathf.Clamp01((Mathf.Abs(value) - deadzone) / (1f - deadzone));
+        float strafe = 0f, forward = 0f;
+        if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) strafe += 1f;
+        if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) strafe -= 1f;
+        if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) forward += 1f;
+        if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) forward -= 1f;
+        return new Vector2(strafe, forward);
     }
 }
