@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The game's HUD, built at runtime (GameManager adds it automatically, no scene setup needed):
+/// The game's HUD. Uses the saved scene layout, with runtime building as a fallback.
 ///   Status  (top left): lantern-shark silhouette with live HEALTH, STAMINA and STOMACH
 ///           bars inside its body, plus CARBON stored. Visible throughout gameplay.
 ///   Banner  (top centre, evenly spaced between the side panels): what to do now; news and
@@ -27,15 +27,18 @@ public class LoopHud : MonoBehaviour
     private SharkRise shark;
     private DangerSpawner dangers;
 
-    private GameObject root;
-    private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup;
-    private CanvasGroup navigationGroup;
-    private TMP_Text clockTime, clockLabel, bannerTitle, bannerObjective, dangerText;
-    private TMP_Text healthLabel, staminaLabel, stomachLabel, carbonLabel, factText;
-    private TMP_Text endTitle, endBody, endFact;
-    private RectTransform healthFill, staminaFill, stomachFill, healthBar, staminaBar, stomachBar;
-    private RectTransform surviveMarker, recoverMarker;
-    private Image healthFillImage, staminaFillImage, stomachFillImage;
+    [SerializeField, HideInInspector] private GameObject root;
+    [SerializeField, HideInInspector] private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup;
+    [SerializeField, HideInInspector] private CanvasGroup navigationGroup;
+    [SerializeField, HideInInspector] private CanvasGroup[] navigationGroups;
+    [SerializeField, HideInInspector] private TMP_Text clockTime, clockLabel, bannerTitle, bannerObjective, dangerText;
+    [SerializeField, HideInInspector] private TMP_Text healthLabel, staminaLabel, stomachLabel, carbonLabel, factText;
+    [SerializeField, HideInInspector] private TMP_Text endTitle, endBody, endFact;
+    [SerializeField, HideInInspector] private RectTransform healthFill, staminaFill, stomachFill, healthBar, staminaBar, stomachBar;
+    [SerializeField, HideInInspector] private RectTransform surviveMarker, recoverMarker;
+    [SerializeField, HideInInspector] private Image healthFillImage, staminaFillImage, stomachFillImage;
+
+    private bool ownsRuntimeCanvas;
 
     private float factTimer;
     private int factIndex;
@@ -45,20 +48,20 @@ public class LoopHud : MonoBehaviour
     // Radar (bottom left, heading-up): green = food, orange = obstacle, red = predator; big solid dot = same depth,
     // smaller fainter arrow = above (points up) / below (points down).
     private FishSpawner fishSpawner;
-    private CanvasGroup radarGroup;
-    private RectTransform radarArea, sharkMarker;
+    [SerializeField, HideInInspector] private CanvasGroup radarGroup;
+    [SerializeField, HideInInspector] private RectTransform radarArea, sharkMarker;
     private readonly System.Collections.Generic.List<Image> blips = new System.Collections.Generic.List<Image>();
     private readonly System.Collections.Generic.List<Vector3> dangerPositions = new System.Collections.Generic.List<Vector3>();
-    private Sprite circleSprite, ringSprite, arrowSprite;
+    [SerializeField, HideInInspector] private Sprite circleSprite, ringSprite, arrowSprite;
     private const float RadarSize = 250f;
     private const float RadarRange = 32f;       // world units from the centre to the edge
     private const float SameDepthBand = 2.5f;   // within this height difference = "same depth"
 
     // Danger you can feel without the radar: red (predator) / orange (obstacle) screen edges that
     // grow as the threat closes in, a red flash when hit, and an arrow to a predator hunting off-screen.
-    private Image vignette;
-    private RectTransform threatArrow;
-    private Image threatArrowImage;
+    [SerializeField, HideInInspector] private Image vignette;
+    [SerializeField, HideInInspector] private RectTransform threatArrow;
+    [SerializeField, HideInInspector] private Image threatArrowImage;
     private float hitFlash;
 
     // News flashed on the banner's second line instead of pop-ups.
@@ -147,7 +150,7 @@ public class LoopHud : MonoBehaviour
             shark.OutOfBreath -= HandleOutOfBreath;
         }
         if (gm != null) gm.Announcement -= HandleAnnouncement;
-        if (root != null) Destroy(root);
+        if (Application.isPlaying && ownsRuntimeCanvas && root != null) Destroy(root);
     }
 
     private void HandleFishEaten(string species, int points)
@@ -199,7 +202,7 @@ public class LoopHud : MonoBehaviour
         Fade(bannerGroup, swimming ? 1f : 0f);
         Fade(dangerGroup, swimming && (hunting || exposed || sunlit) ? 0.75f + 0.25f * Mathf.Sin(Time.time * 10f) : 0f);
         Fade(statusGroup, swimming ? 1f : 0f);
-        Fade(navigationGroup, swimming ? 1f : 0f);
+        FadeNavigation(swimming ? 1f : 0f);
         Fade(factGroup, swimming ? 1f : 0f);
         Fade(radarGroup, swimming ? 1f : 0f);
         Fade(endGroup, gameOver ? 1f : 0f);
@@ -532,15 +535,46 @@ public class LoopHud : MonoBehaviour
     // ------------------------------------------------------------------
     private CanvasGroup[] Groups() =>
         new[] { clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, radarGroup, navigationGroup, endGroup }
-            .Where(group => group != null).ToArray();
+            .Concat(navigationGroups ?? System.Array.Empty<CanvasGroup>())
+            .Where(group => group != null)
+            .Distinct()
+            .ToArray();
+
+    private void ConfigureNavigation()
+    {
+        if (navigationHud == null) return;
+        navigationGroups = navigationHud.ConfigurePanels(gm);
+        navigationGroup = navigationGroups.Length > 0 ? navigationGroups[0] : null;
+    }
+
+    private void FadeNavigation(float target)
+    {
+        if (navigationGroups != null && navigationGroups.Length > 0)
+        {
+            foreach (CanvasGroup group in navigationGroups) Fade(group, target);
+        }
+        else
+        {
+            Fade(navigationGroup, target);
+        }
+    }
 
     private void Build()
     {
+        // Scene references survive saving and Play-mode reloads. Reuse their layout.
+        if (root != null && statusGroup != null && endGroup != null && radarArea != null)
+        {
+            root.SetActive(true);
+            ConfigureNavigation();
+            return;
+        }
+
         // Reuse the scene's navigation canvas so every gameplay widget shares one owner.
         // Include inactive objects: the old scene events used to hide this canvas on the title.
         if (navigationHud == null)
             navigationHud = FindObjectsByType<DepthHud>(FindObjectsInactive.Include)
                 .FirstOrDefault(hud => hud.gameObject.scene == gameObject.scene && hud.IsConfigured);
+        ownsRuntimeCanvas = navigationHud == null;
         root = navigationHud != null ? navigationHud.gameObject
             : new GameObject("Game HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
         root.name = "Game HUD";
@@ -555,7 +589,7 @@ public class LoopHud : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
-        if (navigationHud != null) navigationGroup = navigationHud.Configure(gm);
+        ConfigureNavigation();
 
         // ---- Danger vignette: full screen, behind every panel. Coloured edges, clear centre.
         RectTransform vig = Rect("Danger vignette", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -712,6 +746,38 @@ public class LoopHud : MonoBehaviour
                        "Animals that migrate like this carry carbon into the deep sea, helping the ocean store it. " +
                        "(Carbon amounts are estimates: about 0.5 g per prey.)";
     }
+
+#if UNITY_EDITOR
+    /// <summary>Used by the scene builder to create and preview the editable gameplay UI.</summary>
+    public void BuildSceneLayout()
+    {
+        gm = GetComponent<GameManager>();
+        shark = gm != null ? gm.Shark : null;
+        eater = gm != null ? gm.Eater : null;
+        Build();
+        foreach (CanvasGroup group in Groups()) group.alpha = 1f;
+        dangerGroup.alpha = endGroup.alpha = 0f;
+        vignette.enabled = threatArrowImage.enabled = false;
+        healthLabel.text = "HEALTH  <b>100</b>";
+        staminaLabel.text = "STAMINA  <b>100%</b>";
+        stomachLabel.text = "STOMACH  <b>0/" + (eater != null ? eater.StomachCapacity : 12) + "</b>";
+        carbonLabel.text = "CARBON STORED  <b>~0.0 g</b>";
+        SetFill(healthFill, 1f);
+        SetFill(staminaFill, 1f);
+        SetFill(stomachFill, 0f);
+        healthFillImage.color = Good;
+        staminaFillImage.color = Breath;
+        stomachFillImage.color = Glow;
+        recoverMarker.gameObject.SetActive(false);
+        surviveMarker.gameObject.SetActive(false);
+        clockTime.text = "19:00";
+        clockLabel.text = "DAY 1\n<size=80%>NIGHT</size>";
+        bannerTitle.text = "FEEDING ZONE - EAT!";
+        bannerTitle.color = Good;
+        bannerObjective.text = "Eat, avoid predators, and return to the deep before daylight.";
+        factText.text = "Lantern sharks glow: light organs on the belly hide their outline from animals below.";
+    }
+#endif
 
     /// <summary>A soft-edged white disc (thickness 0) or ring (thickness = fraction of the radius).</summary>
     private static Sprite MakeCircleSprite(int size, float thickness)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,29 +40,57 @@ public class DepthHud : MonoBehaviour
     [SerializeField] private Color middleBand = new Color(0.06f, 0.26f, 0.50f, 1f);
     [SerializeField] private Color homeBand = new Color(0.02f, 0.08f, 0.20f, 1f);
 
+    private static readonly string[] PanelNames = { "depth", "minimap", "topright" };
+
     private GameManager gm;
     private bool layersBuilt;
 
     /// <summary>Only the fully wired navigation view can supply the shared gameplay canvas.</summary>
     public bool IsConfigured => map != null && sharkMarker != null && gauge != null &&
-        depthMarker != null && depthText != null && zoneText != null && transform.Find("TopRight") != null;
+        depthMarker != null && depthText != null && zoneText != null && FindNavigationPanels().Count > 0;
 
     /// <summary>Connect the scene navigation view to the same state and fades as the rest of the HUD.</summary>
     public CanvasGroup Configure(GameManager manager)
     {
+        CanvasGroup[] groups = ConfigurePanels(manager);
+        return groups.Length > 0 ? groups[0] : null;
+    }
+
+    /// <summary>Connect all scene navigation panels (Depth, MiniMap, or legacy TopRight) to the HUD fades.</summary>
+    public CanvasGroup[] ConfigurePanels(GameManager manager)
+    {
         gm = manager;
         if (gm != null && gm.Shark != null) shark = gm.Shark.transform;
         enabled = true;
-        Transform panel = transform.Find("TopRight");
-        if (panel == null) return null;
-        panel.gameObject.SetActive(true);
-        panel.localScale = Vector3.one;
-        CanvasGroup group = panel.GetComponent<CanvasGroup>();
-        if (group == null) group = panel.gameObject.AddComponent<CanvasGroup>();
-        group.alpha = 0f;
-        group.interactable = group.blocksRaycasts = false;
-        zoneText.characterSpacing = 0f;
-        return group;
+        if (zoneText != null) zoneText.characterSpacing = 0f;
+
+        List<Transform> panels = FindNavigationPanels();
+        var groups = new CanvasGroup[panels.Count];
+        for (int i = 0; i < panels.Count; i++)
+        {
+            Transform panel = panels[i];
+            panel.gameObject.SetActive(true);
+            panel.localScale = Vector3.one;
+            CanvasGroup group = panel.GetComponent<CanvasGroup>();
+            if (group == null) group = panel.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = group.blocksRaycasts = false;
+            groups[i] = group;
+        }
+        return groups;
+    }
+
+    private List<Transform> FindNavigationPanels()
+    {
+        var panels = new List<Transform>();
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            Transform child = transform.GetChild(i);
+            string lower = child.name.ToLowerInvariant();
+            if (System.Array.IndexOf(PanelNames, lower) >= 0)
+                panels.Add(child);
+        }
+        return panels;
     }
 
     /// <summary>The minimap's rectangle. Nearby food and threats use LoopHud's separate radar.</summary>
