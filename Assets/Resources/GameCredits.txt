@@ -30,6 +30,8 @@ Project VR-303  ·  JAC OceanXplorer  ·  "Beneath the Surface" exhibit</color><
 <b>Coral Reef Decor Pack</b>  <size=85%><color=#88B9D1>·  Unity Asset Store</color></size>
 // TODO: add the Saltwater Fish pack's publisher name from its Asset Store page.
 <b>Saltwater Fish URP Complete Pack</b>  <size=85%><color=#88B9D1>·  Unity Asset Store (pelagic & reef fauna)</color></size>
+<b>Procedural Ocean Hazards & Shaders</b>  <size=85%><color=#88B9D1>·  Original project assets (Unity URP)</color></size>
+<size=82%><color=#A5D4E8>Brine pools & waterfalls, cold seeps, ghost nets, plastic debris, waste drums, shipwrecks, UXO mines</color></size>
 |||
 <size=105%><color=#59F0C4><b>FREE 3D MODELS</b></color></size>
 <size=84%><color=#7FB0C8>CC BY 4.0 (creativecommons.org/licenses/by/4.0)  ·  CC0 (public domain)
@@ -39,6 +41,8 @@ Converted, rescaled, and re-shaded for this exhibit.</color></size>
 <b>Soft Coral Set</b>  <size=85%><color=#88B9D1>·  Kanna-Nakajima (Sketchfab, CC BY 4.0)</color></size>
 <b>Porifera: Spongia officinalis</b>  <size=85%><color=#88B9D1>·  Emily Hauf, Digital Atlas of Ancient Life (CC0)</color></size>
 <b>Coast Rocks 02</b>  <size=85%><color=#88B9D1>·  Rob Tuytel, Rico Cilliers (Poly Haven, CC0)</color></size>
+<b>Barrel 01 & Barrel 03</b>  <size=85%><color=#88B9D1>·  Jorge Camacho, Serhii Khromov (Poly Haven, CC0)</color></size>
+<b>Rusted Metal PBR Textures</b>  <size=85%><color=#88B9D1>·  Rob Tuytel, Dimitrios Savva, Rico Cilliers (Poly Haven, CC0)</color></size>
 <b>Barramundi Fish</b>  <size=85%><color=#88B9D1>·  Microsoft (Khronos glTF Sample Assets, CC0)</color></size>
 <b>Squid With Procedural Texturing</b>  <size=85%><color=#88B9D1>·  Joachim Bornemann (BlendKit, CC0)</color></size>
 <b>Objaverse</b>  <size=85%><color=#88B9D1>·  Deitke et al., 2022 (ODC-By 1.0)</color></size>
@@ -48,6 +52,7 @@ Converted, rescaled, and re-shaded for this exhibit.</color></size>
 <b>Swimming 2</b>  <size=85%><color=#88B9D1>·  eaglaxle (Pixabay)</color></size>
 <b>Under ocean sounds</b>  <size=85%><color=#88B9D1>·  freesound_community (Pixabay)</color></size>
 <b>Underwater whoosh</b>  <size=85%><color=#88B9D1>·  Slava Pogorelsky (Pixabay)</color></size>
+<b>Custom Underwater SFX Pack (37 clips)</b>  <size=85%><color=#88B9D1>·  Original synthesized project audio</color></size>
 
 <size=105%><color=#59F0C4><b>SCIENCE</b></color></size>
 <color=#C4E8F7>Lantern sharks rise to feed in the twilight zone at night and return to the dark deep by day, carrying carbon into the deep ocean.</color>
@@ -55,3 +60,4 @@ Converted, rescaled, and re-shaded for this exhibit.</color></size>
 
 <size=105%><color=#59F0C4><b>MADE WITH</b></color></size>
 <color=#C4E8F7>Unity 6 (URP)  ·  TextMeshPro  ·  Cinemachine  ·  Arduino  ·  Blender</color>
+<size=86%><color=#9BD9EE><b>Special Mention — AI-Assisted Development:</b>  Google Antigravity  ·  Gemini  ·  Claude Code  ·  Codex</color></size>

@@ -200,21 +200,93 @@ public class SharkRise : MonoBehaviour
     private float stunRemaining;
     private float hitProtectionUntil;
     private Vector3 knockVelocity;
+    private float externalDragMultiplier = 1f;
+    private float externalDragUntil;
+
+    /// <summary>Temporarily slows swimming speed (e.g. tangled in a ghost fishing net or coated in bunker oil).</summary>
+    public void ApplyExternalDrag(float speedMultiplier, float duration)
+    {
+        float m = Mathf.Clamp(speedMultiplier, 0.2f, 1f);
+        if (Time.time >= externalDragUntil || m < externalDragMultiplier)
+            externalDragMultiplier = m;
+        externalDragUntil = Mathf.Max(externalDragUntil, Time.time + Mathf.Max(0.05f, duration));
+    }
+
+    /// <summary>Drains stamina directly from environmental stress (oil plumes, breaking free of nets).</summary>
+    public void DrainStamina(float amount)
+    {
+        if (amount <= 0f) return;
+        Stamina = Mathf.Max(0f, Stamina - amount);
+        if (Stamina <= 0f && !IsOutOfBreath)
+        {
+            IsBoosting = false;
+            IsOutOfBreath = true;
+            boostNeedsRelease = true;
+            OutOfBreath?.Invoke();
+        }
+    }
+
+    private float ActiveExternalDrag => Time.time < externalDragUntil ? externalDragMultiplier : 1f;
 
     /// <summary>
-    /// Called by a danger (jellyfish sting, predator bite). Knocks the shark away from 'source'
-    /// and back down, and takes control away for a moment. One recovery window protects against all dangers.
+    /// Called by a danger (jellyfish sting, predator bite, brine, pollution, ordnance). Knocks the shark away
+    /// from 'source' and takes control away for a moment. One recovery window protects against stacked hits.
     /// </summary>
     public void Hit(Vector3 source, string what)
     {
         if (Health <= 0f || IsHitProtected) return;
-        float damage = Mathf.Min(Health, what == "predator" ? PredatorDamage : JellyfishDamage);
+        bool isBrine = what == "brine";
+        bool isMine = what == "mine";
+        bool isRadiation = what == "radiation";
+        bool isOil = what == "oil";
+        bool isNet = what == "net";
+        bool isPlastic = what == "plastic";
+
+        float rawDamage = isMine ? 18f
+                        : isBrine ? 12f
+                        : isRadiation ? 8f
+                        : isOil ? 7f
+                        : (isNet || isPlastic) ? 6f
+                        : what == "predator" ? PredatorDamage
+                        : JellyfishDamage;
+
+        float damage = Mathf.Min(Health, rawDamage);
         if (damage <= 0f) return;
+
         Vector3 away = transform.position - source;
-        away.y = 0f;
+        if (!isMine) away.y = 0f;
         away = away.sqrMagnitude > 0.001f ? away.normalized : -HorizontalForward();
-        knockVelocity = (away + Vector3.down * 0.8f).normalized * knockbackSpeed;
-        stunRemaining = HitStunDuration;
+
+        if (isMine)
+        {
+            // Heavy underwater blast shockwave flings the shark outward in 3D!
+            knockVelocity = (away + Vector3.up * 0.25f).normalized * (knockbackSpeed * 1.55f);
+            stunRemaining = HitStunDuration * 1.15f;
+        }
+        else if (isBrine)
+        {
+            // Dense hypersaline brine bounces the shark UPWARD off the halocline and saps oxygen (stamina)!
+            knockVelocity = (away * 0.45f + Vector3.up * 0.95f).normalized * knockbackSpeed;
+            Stamina = Mathf.Max(0f, Stamina - 20f);
+            stunRemaining = HitStunDuration * 0.65f;
+        }
+        else if (isPlastic)
+        {
+            knockVelocity = away * (knockbackSpeed * 0.25f);
+            stunRemaining = HitStunDuration * 0.30f;
+        }
+        else if (isNet || isRadiation || isOil)
+        {
+            knockVelocity = (away * 0.85f + Vector3.up * 0.20f).normalized * (knockbackSpeed * 0.65f);
+            if (isOil) Stamina = Mathf.Max(0f, Stamina - 15f);
+            stunRemaining = HitStunDuration * 0.45f;
+        }
+        else
+        {
+            knockVelocity = (away + Vector3.down * 0.8f).normalized * knockbackSpeed;
+            stunRemaining = HitStunDuration;
+        }
+
         hitProtectionUntil = Time.time + HitProtectionDuration;
         boostLevel = 0f;
         IsBoosting = false;
@@ -322,9 +394,11 @@ public class SharkRise : MonoBehaviour
     {
         stateChangeFrame = Time.frameCount;
 
-        // A new state always clears any stun / knockback in progress.
+        // A new state always clears any stun / knockback / net drag in progress.
         stunRemaining = 0f;
         knockVelocity = Vector3.zero;
+        externalDragMultiplier = 1f;
+        externalDragUntil = 0f;
 
         bool newGame = previous == GameState.Intro || previous == GameState.Title;
         if (newGame)
@@ -471,7 +545,7 @@ public class SharkRise : MonoBehaviour
 
         UpdateBoost(held, dt);
         float boostBonus = forwardSpeed * Mathf.Max(0f, boostMultiplier - 1f);
-        CurrentSpeed = forwardSpeed + boostBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
+        CurrentSpeed = (forwardSpeed + boostBonus * Mathf.SmoothStep(0f, 1f, boostLevel)) * ActiveExternalDrag;
 
         // --- Steering (left/right): tilt or A / D, smoothed. ---
         float turnInput = 0f;
@@ -528,7 +602,7 @@ public class SharkRise : MonoBehaviour
         // Auto-swim forward along the mouse-aimed direction (matching Arduino); hold Left Mouse to boost.
         UpdateBoost(desktop.DesktopControlActive && desktop.ActionHeld, dt);
         float boostBonus = forwardSpeed * Mathf.Max(0f, boostMultiplier - 1f);
-        CurrentSpeed = forwardSpeed + boostBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
+        CurrentSpeed = (forwardSpeed + boostBonus * Mathf.SmoothStep(0f, 1f, boostLevel)) * ActiveExternalDrag;
         Vector3 direction = DesktopDirection(transform.eulerAngles.y, pitchAngle, Vector2.up);
         transform.position = ConstrainSwimPosition(transform.position + direction * CurrentSpeed * dt);
         UpdateDaylightExposure(dt);

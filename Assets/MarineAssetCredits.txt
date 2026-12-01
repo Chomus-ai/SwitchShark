@@ -42,6 +42,29 @@ Objaverse: A Universe of Annotated 3D Objects, Deitke et al. (2022). Public mode
 Powered by Poly Haven
 https://polyhaven.com
 
+Barrel 01 (Corroded Metal Drum)
+By Jorge Camacho
+https://polyhaven.com/a/Barrel_01
+Licence: CC0-1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: 1K FBX mesh + diffuse and OpenGL normal maps imported into Assets/Resources/OceanHazards/ for deep-sea radioactive waste drum sites.
+
+Barrel 03 (Industrial Metal Drum)
+By Serhii Khromov
+https://polyhaven.com/a/barrel_03
+Licence: CC0-1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: 1K FBX mesh + diffuse and OpenGL normal maps imported into Assets/Resources/OceanHazards/ for deep-sea waste drum sites.
+
+Green Metal Rust, Rust Coarse 01 & Rusty Metal 02 (PBR Textures)
+By Rob Tuytel, Dimitrios Savva, Rico Cilliers
+https://polyhaven.com/a/green_metal_rust
+https://polyhaven.com/a/rust_coarse_01
+https://polyhaven.com/a/rusty_metal_02
+Licence: CC0-1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: 1K diffuse and OpenGL normal maps imported into Assets/Resources/OceanHazards/ and applied in URP Lit materials to sunken shipwrecks, tethered naval sea mines, and unexploded missiles.
+
 Squid With Procedural Texturing
 By Joachim Bornemann
 https://www.blendkit.com/asset-gallery-detail/a1f3d3fa-c3d6-43d6-a450-c3b9bcec8937/
@@ -73,3 +96,19 @@ This work is based on "Soft Coral Set" (https://sketchfab.com/3d-models/soft-cor
 Liberation Sans font (TextMesh Pro essential resources)
 Licence: SIL Open Font License 1.1 (full text in Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt)
 https://openfontlicense.org
+
+Original Project Procedural 3D Hazards, Shaders & Terrain Sculpting
+By NUS CDE / SwitchShark project team (original project assets)
+Licence: Original project work (no third-party copyright restrictions; safe for public museum exhibition)
+Contents:
+- DeepSeaHazards.cs & BrineHazard.shader: Brine Pools (halocline discs & salt-crust crater rims), Underwater Brine Waterfalls, Cold-Seep Sulfide Chimneys, Abyssal Basalt Spires, and procedural soft Gaussian mist particles.
+- OceanPollutionHazards.cs & OceanDebris.shader: Drifting Ghost Fishing Nets, Drifting Plastic Bags, Corroded Radioactive Waste Drums, Sunken Shipwrecks with leaking bunker-oil plumes, Sunken Unexploded Missiles, and Tethered Naval Sea Mines (all support optional Inspector prefab overrides if replaced with external models later).
+- DeepTerrainSculptor.cs: Sculpted abyssal canyon basins and waterfall cliffs on Assets/New Terrain.asset.
+
+Original Synthesized Underwater SFX Pack (37 .wav clips in Assets/Resources/Audio/)
+By NUS CDE / SwitchShark project team (synthesized programmatically via Python stdlib; 100% original)
+Licence: Original project work (no third-party copyright restrictions)
+Contents: UI cues, boost hydro-rush, stealth spotted/heartbeat/search-ping/clear audio, depth-zone chimes, feeding/digestion/stamina cues, predator/jellyfish/brine impacts, ghost net tangle, plastic ingestion, Geiger-counter ticks, and muffled underwater mine detonation.
+
+Special Mention — AI-Assisted Development Tools
+Google Antigravity, Gemini, Claude Code, and Codex were used to assist with coding, gameplay iteration, shader/audio synthesis, UI polish, and documentation.

@@ -44,6 +44,11 @@ public class GameAudioManager : MonoBehaviour
     [SerializeField] private AudioClip stealthClearClip;
     [SerializeField] private AudioClip hitPredatorClip;
     [SerializeField] private AudioClip hitJellyfishClip;
+    [SerializeField] private AudioClip hitBrineClip;
+    [SerializeField] private AudioClip netTangleClip;
+    [SerializeField] private AudioClip plasticSickClip;
+    [SerializeField] private AudioClip geigerTickClip;
+    [SerializeField] private AudioClip mineBoomClip;
     [SerializeField] private AudioClip lightWarningClip;
     [SerializeField] private AudioClip duskRiseClip;
     [SerializeField] private AudioClip dawnReturnClip;
@@ -91,6 +96,7 @@ public class GameAudioManager : MonoBehaviour
     private float lastStomachFullTime = -10f;
     private float lastPreyStartleTime = -10f;
     private float lastGiantPassTime = -20f;
+    private float lastNetTangleTime = -10f;
     private float bgmDuckUntil = -10f;
     private float pendingQuotaChimeAt = -1f;
 
@@ -174,6 +180,11 @@ public class GameAudioManager : MonoBehaviour
         stealthClearClip = OrLoad(stealthClearClip, "Audio/sfx_stealth_clear");
         hitPredatorClip = OrLoad(hitPredatorClip, "Audio/sfx_hit_predator");
         hitJellyfishClip = OrLoad(hitJellyfishClip, "Audio/sfx_hit_jellyfish");
+        hitBrineClip = OrLoad(hitBrineClip, "Audio/sfx_hit_brine");
+        netTangleClip = OrLoad(netTangleClip, "Audio/sfx_net_tangle");
+        plasticSickClip = OrLoad(plasticSickClip, "Audio/sfx_plastic_sick");
+        geigerTickClip = OrLoad(geigerTickClip, "Audio/sfx_geiger_tick");
+        mineBoomClip = OrLoad(mineBoomClip, "Audio/sfx_mine_boom");
         lightWarningClip = OrLoad(lightWarningClip, "Audio/sfx_light_warning");
         duskRiseClip = OrLoad(duskRiseClip, "Audio/sfx_dusk_rise");
         dawnReturnClip = OrLoad(dawnReturnClip, "Audio/sfx_dawn_return");
@@ -450,10 +461,38 @@ public class GameAudioManager : MonoBehaviour
 
     public void PlayHit(string source)
     {
-        if (!string.IsNullOrEmpty(source) && source.ToLowerInvariant().Contains("jelly"))
+        string s = string.IsNullOrEmpty(source) ? "" : source.ToLowerInvariant();
+        if (s.Contains("mine"))
+        {
+            bgmDuckUntil = Time.unscaledTime + 1.8f;
+            PlaySfx(mineBoomClip, 0.96f, Random.Range(0.95f, 1.04f));
+        }
+        else if (s.Contains("net"))
+            PlaySfx(netTangleClip, 0.80f, Random.Range(0.92f, 1.08f));
+        else if (s.Contains("plastic"))
+            PlaySfx(plasticSickClip, 0.78f, Random.Range(0.94f, 1.06f));
+        else if (s.Contains("radiation"))
+            PlaySfx(hitBrineClip, 0.78f, Random.Range(0.80f, 0.90f));
+        else if (s.Contains("oil") || s.Contains("brine"))
+            PlaySfx(hitBrineClip, 0.86f, Random.Range(0.94f, 1.06f));
+        else if (s.Contains("jelly"))
             PlaySfx(hitJellyfishClip, 0.82f, Random.Range(0.95f, 1.08f));
         else
             PlaySfx(hitPredatorClip, 0.88f, Random.Range(0.92f, 1.05f));
+    }
+
+    public void PlayNetTangle()
+    {
+        float now = Time.unscaledTime;
+        if (now - lastNetTangleTime < 1.15f) return;
+        lastNetTangleTime = now;
+        PlaySfx(netTangleClip, 0.62f, Random.Range(0.90f, 1.10f));
+    }
+
+    public void PlayGeigerTick(float intensity01)
+    {
+        float vol = Mathf.Lerp(0.18f, 0.56f, Mathf.Clamp01(intensity01));
+        PlaySfx(geigerTickClip, vol, Random.Range(0.92f, 1.12f));
     }
 
     public void PlayUiHover()

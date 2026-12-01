@@ -166,9 +166,9 @@ public class GameManager : MonoBehaviour
     /// <summary>0 on day 1, climbing smoothly to 1.0 by day 15+ for predator stamina, recovery, and attack pacing.</summary>
     public float DifficultyProgress => Mathf.Clamp01(Mathf.Max(0, DaysSurvived) / 14f);
 
-    /// <summary>Twilight patrols grow faster than deep patrols as difficulty rises.</summary>
+    /// <summary>Both twilight and deep patrols grow as difficulty rises for balanced challenge.</summary>
     public int HunterPopulationBonus => Mathf.Min(6, Mathf.Max(0, DaysSurvived) / 2);
-    public int DeepPredatorPopulationBonus => Mathf.Min(3, Mathf.Max(0, DaysSurvived) / 3);
+    public int DeepPredatorPopulationBonus => Mathf.Min(4, Mathf.Max(0, DaysSurvived) / 3);
 
     /// <summary>More required meals do not multiply the healing budget: a day's target heals the same total.</summary>
     public float PreyHealingMultiplier => Mathf.Min(1f, Mathf.Max(1, preyNeededToSurvive) / (float)Mathf.Max(1, PreyNeeded));
@@ -341,6 +341,8 @@ public class GameManager : MonoBehaviour
         if (FindAnyObjectByType<DangerSpawner>() == null) gameObject.AddComponent<DangerSpawner>();
         if (FindAnyObjectByType<NameEntry>() == null) gameObject.AddComponent<NameEntry>();
         if (FindAnyObjectByType<SunlitLife>() == null) gameObject.AddComponent<SunlitLife>();
+        if (FindAnyObjectByType<DeepSeaHazards>() == null) gameObject.AddComponent<DeepSeaHazards>();
+        if (FindAnyObjectByType<OceanPollutionHazards>() == null) gameObject.AddComponent<OceanPollutionHazards>();
         if (FindAnyObjectByType<GameAudioManager>() == null) gameObject.AddComponent<GameAudioManager>();
 
         if (eater != null) eater.Digested += HandleDigested;

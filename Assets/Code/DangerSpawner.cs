@@ -17,8 +17,8 @@ using UnityEngine;
 public class DangerSpawner : MonoBehaviour
 {
     [Header("Predator")]
-    [Tooltip("Base deep predators on day 1 (more join as difficulty rises).")]
-    [SerializeField, Min(0)] private int baseDeepPredators = 5;
+    [Tooltip("Base deep predators on day 1 (scales up to 11 to match twilight challenge).")]
+    [SerializeField, Min(0)] private int baseDeepPredators = 7;
     [Tooltip("Base twilight sight hunters on day 1 (more join as difficulty rises).")]
     [SerializeField, Min(0)] private int baseTwilightHunters = 7;
     [Tooltip("Attack grace after a run starts (Day 1 -> max difficulty) for deep predators.")]
@@ -27,7 +27,7 @@ public class DangerSpawner : MonoBehaviour
     [SerializeField] private Vector2 hunterGraceRange = new Vector2(4f, 1.5f);
     [Tooltip("Length of the predator compared with the lantern shark.")]
     [SerializeField] private float sizeVsShark = 2.6f;
-    [SerializeField] private float patrolSpeed = 2.8f;
+    [SerializeField] private float patrolSpeed = 3.1f;
     [Tooltip("Faster than the lantern shark's cruise (4.5) so it pressures the player, slower than 2x boost (9.0).")]
     [SerializeField] private float chaseSpeed = 5.8f;
     [SerializeField] private float leaveSpeed = 4.2f;
@@ -292,7 +292,7 @@ public class DangerSpawner : MonoBehaviour
 
     private void ResetPredatorsForNewRun()
     {
-        int deepTarget = baseDeepPredators + Mathf.Clamp(gm.DeepPredatorPopulationBonus, 0, 3);
+        int deepTarget = baseDeepPredators + Mathf.Clamp(gm.DeepPredatorPopulationBonus, 0, 4);
         int hunterTarget = baseTwilightHunters + Mathf.Clamp(gm.HunterPopulationBonus, 0, 6);
         int deepSeen = 0, hunterSeen = 0;
         for (int i = predators.Count - 1; i >= 0; i--)
@@ -344,7 +344,7 @@ public class DangerSpawner : MonoBehaviour
 
     private void PreloadPopulationStep(int maxPredatorsPerFrame, int maxJelliesPerFrame)
     {
-        int deepTarget = baseDeepPredators + Mathf.Clamp(gm.DeepPredatorPopulationBonus, 0, 3);
+        int deepTarget = baseDeepPredators + Mathf.Clamp(gm.DeepPredatorPopulationBonus, 0, 4);
         int hunterTarget = baseTwilightHunters + Mathf.Clamp(gm.HunterPopulationBonus, 0, 6);
         int spawnedPreds = 0;
         for (int i = CountPredators(false); i < deepTarget && spawnedPreds < maxPredatorsPerFrame; i++)

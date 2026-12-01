@@ -69,6 +69,8 @@ public class SharkEater : MonoBehaviour
     public int StomachCapacity => stomachCapacity + ExtraCapacity;
     /// <summary>Prey currently in the stomach (goes down slowly as it is digested).</summary>
     public float StomachContents { get; private set; }
+    /// <summary>Indigestible plastic currently taking up stomach room (yields zero carbon &amp; zero healing).</summary>
+    public float PlasticUnits { get; private set; }
     /// <summary>0 = empty, 1 = full.</summary>
     public float Fullness => Mathf.Clamp01(StomachContents / StomachCapacity);
     public bool IsFull => StomachContents >= StomachCapacity - 0.001f;
@@ -76,8 +78,8 @@ public class SharkEater : MonoBehaviour
     public bool HasRoomForPrey => StomachCapacity - StomachContents >= 1f - 0.0001f;
     public bool IsDigesting => StomachContents > 0.001f;
 
-    /// <summary>Estimated grams of carbon in the stomach right now.</summary>
-    public float CarbonGrams => StomachContents * carbonPerPreyGrams;
+    /// <summary>Estimated grams of carbon in the stomach right now (plastic carries zero organic carbon).</summary>
+    public float CarbonGrams => Mathf.Max(0f, StomachContents - PlasticUnits) * carbonPerPreyGrams;
 
     /// <summary>How many of each species were eaten tonight (species name -> count).</summary>
     public IReadOnlyDictionary<string, int> SpeciesCounts => speciesCounts;
@@ -120,6 +122,7 @@ public class SharkEater : MonoBehaviour
         if (newGame)
         {
             StomachContents = 0f;   // a brand-new game starts with an empty stomach
+            PlasticUnits = 0f;
             digestProgress = 0f;
         }
 
@@ -156,8 +159,10 @@ public class SharkEater : MonoBehaviour
         float hoursLeft = Mathf.Max(0.05f, gameManager.HoursUntilFeedingStart);
         float perGameHour = StomachContents / hoursLeft;
         float amount = Mathf.Min(StomachContents, perGameHour * gameManager.GameHoursPerSecond * Time.deltaTime);
+        float organicRatio = StomachContents > 0.0001f ? Mathf.Clamp01((StomachContents - PlasticUnits) / StomachContents) : 1f;
         StomachContents -= amount;
-        digestProgress += amount;
+        PlasticUnits = Mathf.Max(0f, PlasticUnits - amount * (1f - organicRatio));
+        digestProgress += amount * organicRatio;
 
         while (digestProgress >= 1f)
         {
@@ -169,8 +174,10 @@ public class SharkEater : MonoBehaviour
     /// <summary>Called at feeding time (19:00): yesterday's meal is digested completely - the stomach is empty again.</summary>
     public void DigestRemaining()
     {
-        digestProgress += StomachContents;
+        float organicLeft = Mathf.Max(0f, StomachContents - PlasticUnits);
+        digestProgress += organicLeft;
         StomachContents = 0f;
+        PlasticUnits = 0f;
         while (digestProgress >= 1f)
         {
             digestProgress -= 1f;
@@ -178,6 +185,23 @@ public class SharkEater : MonoBehaviour
         }
         if (digestProgress > 0.01f) ReleasePellet(carbonPerPreyGrams * digestProgress);
         digestProgress = 0f;
+    }
+
+    /// <summary>
+    /// Accidentally swallowing a drifting plastic bag fills 1 stomach unit with indigestible waste:
+    /// zero healing, zero food-quota credit, and zero carbon stored!
+    /// </summary>
+    public bool SwallowPlastic()
+    {
+        if (!Swimming || (shark != null && shark.Health <= 0f)) return false;
+        float room = Mathf.Max(0f, StomachCapacity - StomachContents);
+        float added = Mathf.Min(1f, room);
+        if (added > 0.01f)
+        {
+            StomachContents += added;
+            PlasticUnits += added;
+        }
+        return true;
     }
 
     private void ReleasePellet(float grams)

@@ -17,6 +17,8 @@ public partial class LoopHud : MonoBehaviour
     private SharkEater eater;
     private SharkRise shark;
     private DangerSpawner dangers;
+    private DeepSeaHazards deepHazards;
+    private OceanPollutionHazards pollutionHazards;
 
     [SerializeField, HideInInspector] private GameObject root;
     [SerializeField, HideInInspector] private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup;
@@ -94,6 +96,7 @@ public partial class LoopHud : MonoBehaviour
     // Facts shown per phase (rotating). Kept general and accurate; see the research notes.
     private static readonly string[] RiseFacts =
     {
+        "Watch out for drifting ghost fishing nets in the twilight zone - boost to rip free if tangled!",
         "Avoid predators' yellow sight cones to slip past unseen - watch which way they face on sonar.",
         "Save stamina to chase prey or escape predators - avoid holding boost non-stop.",
         "Every night, countless deep-sea animals swim up to feed in the dark - the biggest daily migration on Earth.",
@@ -102,6 +105,8 @@ public partial class LoopHud : MonoBehaviour
     };
     private static readonly string[] EatFacts =
     {
+        "Don't bite pale drifting plastic bags! Real prey have a faint green shimmer - plastic wastes stomach space.",
+        "Abandoned ghost nets keep trapping marine life for decades - weave around purple hazard diamonds on sonar.",
         "Sneak up behind green prey arrows on sonar - fish spot you much faster from the front.",
         "Keep some stamina in reserve to burst after fleeing prey or escape a sudden predator chase.",
         "Upper twilight: most food. Lower twilight: fewer prey and patrolling hunters.",
@@ -112,6 +117,7 @@ public partial class LoopHud : MonoBehaviour
     };
     private static readonly string[] ReturnFacts =
     {
+        "Use sunken shipwrecks in the deep as solid cover against predators, but avoid their dark oil leaks!",
         "Save bursts of stamina for dodging daylight hunters on the dive back down.",
         "At dawn the shark must hide in the deep again - in daylight it is easy to see.",
         "Animals that feed near the surface and swim back down carry carbon into the deep sea.",
@@ -120,6 +126,11 @@ public partial class LoopHud : MonoBehaviour
     };
     private static readonly string[] DayFacts =
     {
+        "Hear a Geiger counter clicking? Corroding radioactive waste drums lie nearby - swim clear of the green glow!",
+        "Watch for red-glinting tethered sea mines and sunken unexploded missiles on sonar - their shockwaves hit hard!",
+        "Beware glowing seabed Brine Pools - 5x saltier than seawater and oxygen-free!",
+        "Underwater Brine Waterfalls pour dense toxic salt down deep cliffs - steer clear or boost out!",
+        "Cold-seep chimneys glow before erupting with toxic sulfide plumes - keep moving in the deep!",
         "By day, lantern sharks stay in the dark deep sea, where daylight hunters can't see them.",
         "Fecal pellets sink fast: carbon digested in the deep can stay out of the air for centuries.",
         "Up in the sunlit water, a small shark is easy to spot - stay deep until night.",
@@ -135,6 +146,8 @@ public partial class LoopHud : MonoBehaviour
         eater = gm.Eater;
         shark = gm.Shark;
         dangers = FindAnyObjectByType<DangerSpawner>();
+        deepHazards = FindAnyObjectByType<DeepSeaHazards>();
+        pollutionHazards = FindAnyObjectByType<OceanPollutionHazards>();
         fishSpawner = FindAnyObjectByType<FishSpawner>();
         if (eater != null) eater.FishEaten += HandleFishEaten;
         if (shark != null)
@@ -176,7 +189,15 @@ public partial class LoopHud : MonoBehaviour
         companionHurtUntil = Time.unscaledTime + 1.1f;
         healthPulse = 1f;
         hitFlash = 1f;
-        Flash(what == "predator" ? $"BITTEN by a predator!  -{damage:0} health" : $"STUNG by a jellyfish!  -{damage:0} health", Danger, 2f);
+        string msg = what == "predator" ? $"BITTEN by a predator!  -{damage:0} health"
+                   : what == "brine" ? $"TOXIC BRINE SHOCK!  Too salty & oxygen-free  -{damage:0} health"
+                   : what == "mine" ? $"UNDERWATER BLAST!  Hit unexploded ordnance  -{damage:0} health"
+                   : what == "radiation" ? $"RADIATION BURN!  Corroding waste drums  -{damage:0} health"
+                   : what == "oil" ? $"TOXIC OIL LEAK!  Coated in bunker oil  -{damage:0} health"
+                   : what == "net" ? $"SCRAPED BY GHOST NET!  Boost to rip free  -{damage:0} health"
+                   : what == "plastic" ? $"SWALLOWED PLASTIC!  Zero nutrition & takes stomach room  -{damage:0} health"
+                   : $"STUNG by a jellyfish!  -{damage:0} health";
+        Flash(msg, Danger, 2.5f);
     }
 
     private void HandleHealed(float amount)
@@ -212,8 +233,13 @@ public partial class LoopHud : MonoBehaviour
         // At the top of the twilight zone: the sunlit water above is too bright for a lantern shark.
         bool sunlit = shark != null && shark.AtLightLimit;
 
+        if (pollutionHazards == null) pollutionHazards = FindAnyObjectByType<OceanPollutionHazards>();
+        bool netTangled = swimming && pollutionHazards != null && pollutionHazards.IsEntangledInNet;
+        bool inRadiation = swimming && pollutionHazards != null && pollutionHazards.RadiationIntensity > 0.38f;
+        bool inOil = swimming && pollutionHazards != null && pollutionHazards.InOilPlume;
+
         bool controllerLost = gm.InputProvider is PlayerInputProvider player && player.UsingHardware && !player.HardwareConnected;
-        bool alarm = hunting || searching || exposed || sunlit || controllerLost;
+        bool alarm = hunting || searching || netTangled || inRadiation || inOil || exposed || sunlit || controllerLost;
         Fade(companionGroup, swimming ? 1f : 0f);
         clockGroup.alpha = bannerGroup.alpha = statusGroup.alpha = radarGroup.alpha = companionStats.alpha = 1f;
         if (navigationGroups != null) foreach (var group in navigationGroups) if (group != null) group.alpha = 1f;
@@ -242,10 +268,13 @@ public partial class LoopHud : MonoBehaviour
             if (hunting && hunter) dangerText.text = $"A HUNTER HAS SPOTTED YOU!  {DashHint()} and dive into the dark deep";
             else if (hunting) dangerText.text = $"A BIGGER SHARK IS HUNTING YOU!  {DashHint()} and steer away";
             else if (searching) dangerText.text = "PREDATOR SEARCHING NEARBY - stay out of its sweeping cone!";
+            else if (netTangled) dangerText.text = $"TANGLED IN GHOST NET!  {DashHint()} to rip free!";
+            else if (inRadiation) dangerText.text = "RADIATION ZONE!  Leaking waste drums nearby - swim clear!";
+            else if (inOil) dangerText.text = "LEAKING SHIPWRECK OIL!  Draining stamina - swim clear!";
             else if (exposed) dangerText.text = "DAYLIGHT - HUNTERS CAN SEE YOU UP HERE!  Dive back into the deep";
             else if (sunlit) dangerText.text = "TOO BRIGHT ABOVE - lantern sharks stay out of the sunlit zone";
             else if (controllerLost) dangerText.text = "CONTROLLER DISCONNECTED\nReconnect the Arduino to steer again.";
-            UpdateCompanion(exposed || sunlit || controllerLost, hunting, searching);
+            UpdateCompanion(netTangled || inRadiation || inOil || exposed || sunlit || controllerLost, hunting, searching);
         }
         if (!swimming) HideThreatFeedback();
         if (gameOver) UpdateGameOver();
@@ -519,9 +548,13 @@ public partial class LoopHud : MonoBehaviour
             }
         }
 
-        // Obstacles (bioluminescent purple diamonds: stinging jellyfish - stay clear).
+        // Obstacles (bioluminescent purple diamonds: jellyfish, brine hazards, ghost nets, radiation dumps, oil plumes & sea mines).
         dangerPositions.Clear();
         if (dangers != null) dangers.GetObstaclePositions(dangerPositions);
+        if (deepHazards == null) deepHazards = FindAnyObjectByType<DeepSeaHazards>();
+        if (deepHazards != null) deepHazards.GetHazardPositions(dangerPositions);
+        if (pollutionHazards == null) pollutionHazards = FindAnyObjectByType<OceanPollutionHazards>();
+        if (pollutionHazards != null) pollutionHazards.GetHazardPositions(dangerPositions);
         foreach (Vector3 p in dangerPositions) ObstacleBlip(ref used, sharkPos, toLocal, p, Obstacle, DangerVerticalRange);
 
         // Predators (red directional darts + yellow view area wedges on sonar so players can avoid their sight).
@@ -655,7 +688,7 @@ public partial class LoopHud : MonoBehaviour
         if (gm.NightOutcome == GameManager.Outcome.Killed)
         {
             body.AppendLine("<b>Your lantern shark ran out of health.</b>");
-            body.AppendLine($"<size=80%>Dodge the jellyfish and predators ({DashHint().ToLower()}), and stay in the deep by day.</size>");
+            body.AppendLine($"<size=80%>Avoid predators, jellyfish, and toxic seabed brine ({DashHint().ToLower()}), and watch the sonar.</size>");
         }
         else
         {
