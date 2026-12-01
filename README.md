@@ -23,26 +23,25 @@ Open [SwitchShark.unity](Assets/Scenes/SwitchShark.unity) and press **Play**.
 
 ### Main Menu & High Score
 
-The ocean-themed main menu includes **START** (Arduino), **START (MOUSE)**, **HIGH SCORE**, and **CREDITS** (press **Esc** at any time to close the game).
+The ocean-themed main menu includes **START** (Arduino), **START (MOUSE)**, **HIGH SCORE**, and **CREDITS**.
 
 - **Arduino:** Tilt up / down to highlight an option, then squeeze to confirm (just like pointing and clicking with a mouse). A squeeze on either Start button starts Arduino mode (shows a connection warning if no controller is detected).
-- **Museum Mode:** Tick **Museum Mode** on the `ControlModeMenu` component to hide **START (MOUSE)** so exhibit visitors only see **START**, **HIGH SCORE**, and **CREDITS**.
+- **Museum Mode:** Tick **Museum Mode** on the `ControlModeMenu` component to hide **START (MOUSE)** so exhibit visitors only see **START**, **HIGH SCORE**, and **CREDITS**. Visitors only have access to the Arduino controller (no keyboard or mouse); **Esc** is kept as a staff shortcut to close the game cleanly from any screen.
 - **Credits:** Editable directly in [GameCredits.txt](Assets/Resources/GameCredits.txt) with no code changes.
-- **High Score & Virtual Keyboard:** Ranked by **carbon stored in the deep** first, then **days survived**. After **GAME OVER**, any run that makes the Top 10 opens an ocean-themed on-screen virtual keyboard (`A–Z`, `SPACE`, `DEL`, `DONE`) usable via Arduino (tilt up / down / left / right to highlight a key, then squeeze to confirm), mouse point + Left Click, arrow keys + Enter, or typing on a physical keyboard.
+- **High Score & Virtual Keyboard:** Ranked by **carbon stored in the deep** first, then **days survived**. After **GAME OVER**, any run that makes the Top 10 opens an ocean-themed on-screen virtual keyboard (`A–Z`, `SPACE`, `DEL`, `DONE`) usable via Arduino (tilt up / down / left / right to highlight a key, then squeeze to confirm) or mouse point + Left Click.
 
 ### Controls
 
-The lantern shark **swims forward automatically** in both Arduino and Mouse modes so desktop playtesting mirrors the physical exhibit controller: **moving the mouse** corresponds to **tilting the Arduino**, and **Left Click / Hold** corresponds to **squeezing**. Holding boost doubles swimming speed (**`2×` cruise**) using **stamina** (the shark's breath). Save stamina for chasing fleeing prey or escaping predators, and release to recover.
+The game supports **Arduino** (the museum exhibit controller) and **Mouse** (for development and desktop testing). Both use the same auto-swim forward movement so desktop testing mirrors the physical controller: **moving the mouse** corresponds to **tilting the Arduino**, and **Left Click / Hold** corresponds to **squeezing**. Holding boost doubles swimming speed (**`2×` cruise**) using **stamina** (the shark's breath). Save stamina for chasing fleeing prey or escaping predators, and release to recover.
 
-| Input (Arduino) | Input (Mouse & Keyboard) | Action |
+| Input (Arduino — Museum) | Input (Mouse — Dev / Testing) | Action |
 | --- | --- | --- |
 | Tilt left / right | Move mouse left / right | Turn (auto-swim forward) |
 | Tilt up / down | Move mouse up / down | Climb / dive |
 | Hold squeeze | Hold Left Mouse | Boost (`2×` speed, uses stamina) |
-| Tilt to highlight, then squeeze | Point with mouse (or Arrow keys), then Left Click (or Enter / Space) | Select menu options & virtual keyboard keys |
-| — | Backspace | Go back from High Score / Credits |
-| — | `1` / `2` on Main Menu | Quick-start Arduino / Mouse mode |
-| — | Esc | Quit the game from anywhere |
+| Tilt to highlight, then squeeze | Point with mouse, then Left Click | Select menu options & virtual keyboard keys |
+
+*Staff / testing keyboard shortcuts (not exposed to museum visitors):* **Esc** closes the game cleanly from any screen (staff exit in Museum Mode); **Backspace**, **`1` / `2`**, and **Arrow keys / typing + Enter** also work when a keyboard is attached for testing.
 
 ## Gameplay & Mechanics
 

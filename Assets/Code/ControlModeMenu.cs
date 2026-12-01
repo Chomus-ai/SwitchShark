@@ -344,8 +344,8 @@ public class ControlModeMenu : MonoBehaviour
             : input.UsingHardware && !input.HardwareConnected
             ? "Arduino disconnected. Reconnect the controller to continue steering."
             : input.UsingHardware
-            ? "Arduino: tilt to steer  |  Hold the squeeze to dash (uses stamina)"
-            : DesktopHelp + "\nHold Left Mouse: dash  |  Esc: quit";
+            ? "Arduino: tilt to steer  |  Hold the squeeze to boost (uses stamina)"
+            : DesktopHelp + "\nHold Left Mouse: boost  |  Esc: quit";
 
         if (displayedGuide != input.Mode || displayedHardwareConnected != input.HardwareConnected)
             RefreshOpeningGuide();
@@ -358,21 +358,21 @@ public class ControlModeMenu : MonoBehaviour
             ? "<b>Arduino:</b> tilt up / down to choose  ·  squeeze to select"
             : $"<color={(blink ? "#FFFFFF" : Warn)}>Arduino not detected. Please check the USB cable and controller connection.</color>";
         return ShowTestingOptions
-            ? arduino + "\n<b>Keyboard:</b> Up / Down to choose  ·  Enter to select  ·  Esc to quit  ·  or click"
+            ? arduino + "\n<b>Mouse:</b> Point & Left Click to select  ·  <b>Esc</b> to quit"
             : arduino;
     }
 
     private string ArduinoStartHint(bool on)
     {
         if (!input.HardwareConnected) return $"<color={Warn}>Arduino not detected - check the USB cable</color>";
-        return on ? "<b>squeeze to start</b>" : "tilt to steer  ·  hold the squeeze to dash";
+        return on ? "<b>squeeze to start</b>" : "tilt to steer  ·  hold the squeeze to boost";
     }
 
     private string KeyboardStartHint(bool on) =>
-        on ? "<b>press Enter or click to start</b>" : "Move mouse to steer  ·  hold Left Mouse to dash";
+        on ? "<b>click to start</b>" : "Move mouse to steer  ·  hold Left Mouse to boost";
 
     private string BackHint(bool on) =>
-        !on ? "" : input.HardwareConnected ? "squeeze to go back" : "Enter, Backspace or click to go back";
+        !on ? "" : input.HardwareConnected ? "squeeze to go back" : "click to go back";
 
     /// <summary>The top-10 board (HighScoreTable): rank, name, carbon stored, days survived.</summary>
     private static string HighScoreText()
