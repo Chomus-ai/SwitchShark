@@ -1,6 +1,6 @@
 # SwitchShark / reSURFACE
 
-**reSURFACE: A Lantern Shark's Night** is a Unity 6 underwater game about diel vertical migration and the ocean's biological carbon pump, built for both a custom **Arduino shark controller** and **mouse** controls.
+**reSURFACE: A Lantern Shark's Night** is a Unity 6 underwater exhibit game about **diel vertical migration** and the **ocean's biological carbon pump**, built for both a custom **Arduino shark controller** and **mouse** controls.
 
 Open the project with **Unity 6000.6.4f1**.
 
@@ -13,7 +13,7 @@ The branches identify these rounds of work, in this order:
 | 1 | [`help-student-1`](https://github.com/tedngmt/SwitchShark/tree/help-student-1) | First round of help: Python model builders, Blender sources, textures, rigs and animal animations. |
 | 2 | [`help-student-2`](https://github.com/tedngmt/SwitchShark/tree/help-student-2) | Second round of help, formerly `ted`: the coral reef pack, environment assets, underwater effects and free-roam prototype. |
 | 3 | [`student-final`](https://github.com/tedngmt/SwitchShark/tree/student-final) | The student's submitted game, preserved at commit `b0bdd66d7bfc6c0a945d29e8c3f12eb9e3db7046`. |
-| 4 | [`main`](https://github.com/tedngmt/SwitchShark/tree/main) | Current integration and improvements: ocean-themed UI & `reSURFACE` branding, mouse controls matching Arduino, smart circadian food-web AI, solid creature collisions, pre-loaded ocean life, and difficulty balance. |
+| 4 | [`main`](https://github.com/tedngmt/SwitchShark/tree/main) | Current integration and improvements: ocean-themed UI & `reSURFACE` branding, lantern shark companion HUD, mouse controls matching Arduino, circadian food-web AI, solid creature collisions, pre-loaded ocean life, and difficulty balance. |
 
 These branches preserve their original development histories. Keep the submitted `student-final` snapshot unchanged; continue new work on `main`.
 
@@ -21,50 +21,76 @@ These branches preserve their original development histories. Keep the submitted
 
 Open [SwitchShark.unity](Assets/Scenes/SwitchShark.unity) and press **Play**.
 
-### Main Menu
+### Main Menu & High Score
 
-The ocean-themed main menu includes **START** (Arduino), **START (MOUSE)**, **HIGH SCORE**, and **CREDITS** (press **Esc** at any time to quit the game).
+The ocean-themed main menu includes **START** (Arduino), **START (MOUSE)**, **HIGH SCORE**, and **CREDITS** (press **Esc** at any time to close the game).
 
 - **Arduino:** Tilt up / down to move the highlight and squeeze to choose. A squeeze on either Start button starts Arduino mode (shows a connection warning if no controller is detected).
 - **Museum Mode:** Tick **Museum Mode** on the `ControlModeMenu` component to hide **START (MOUSE)** so exhibit visitors only see **START**, **HIGH SCORE**, and **CREDITS**.
 - **Credits:** Editable directly in [GameCredits.txt](Assets/Resources/GameCredits.txt) with no code changes.
-- **High Score & Virtual Keyboard:** After **GAME OVER**, any run that makes the Top 10 opens an ocean-themed virtual on-screen keyboard (`A–Z`, `SPACE`, `DEL`, `DONE`) usable via Arduino tilt + squeeze, mouse clicks, arrow keys, or typing on a keyboard.
+- **High Score & Virtual Keyboard:** Ranked by **carbon stored in the deep** first, then **days survived**. After **GAME OVER**, any run that makes the Top 10 opens an ocean-themed on-screen virtual keyboard (`A–Z`, `SPACE`, `DEL`, `DONE`) usable via Arduino tilt + squeeze, mouse clicks, arrow keys, or typing on a physical keyboard.
 
 ### Controls
 
-The lantern shark **swims forward automatically** in both Arduino and Mouse modes so desktop testing mirrors the physical exhibit controller. Holding boost doubles your speed (**2× cruise**) using **stamina** (save stamina for chasing fleeing prey or escaping predators; release to recover).
+The lantern shark **swims forward automatically** in both Arduino and Mouse modes so desktop playtesting mirrors the physical exhibit controller. Holding boost doubles swimming speed (**`2×` cruise**) using **stamina** (the shark's breath). Save stamina for chasing fleeing prey or escaping predators, and release to recover.
 
-#### Arduino Controller
-See [Lantern Shark Controller.png](Lantern%20Shark%20Controller.png) for controller hardware design concepts.
+| Input (Arduino) | Input (Mouse & Keyboard) | Action |
+| --- | --- | --- |
+| Tilt left / right | Move mouse left / right | Turn (auto-swim forward) |
+| Tilt up / down | Move mouse up / down | Climb / dive |
+| Hold squeeze | Hold Left Mouse | Boost (`2×` speed, uses stamina) |
+| — | Mouse scroll wheel | Zoom camera in / out |
+| Tilt up / down + squeeze | Up / Down (or W / S), Enter / Space, or Click | Navigate menus & virtual keyboard |
+| — | Backspace | Go back from High Score / Credits |
+| — | `1` / `2` on Main Menu | Quick-start Arduino / Mouse mode |
+| — | Esc | Quit the game from anywhere |
 
-| Input | Action |
-| --- | --- |
-| Tilt left / right | Turn |
-| Tilt up / down | Climb / dive |
-| Hold squeeze | Boost (`2×` speed, uses stamina) |
-| Tilt up / down + squeeze (menus / keyboard) | Navigate and select |
+## Gameplay & Mechanics
 
-#### Mouse & Keyboard (`START (MOUSE)`)
+### 1. One Day in the Life of a Lantern Shark
+The game runs on a continuous 24-hour clock (`1 game hour = 6 real seconds`, ~`2.4 minutes` per full day — time never jumps or skips, and nothing teleports the shark):
 
-| Input | Action |
-| --- | --- |
-| Move mouse | Steer and pitch (auto-swim forward) |
-| Hold Left Mouse | Boost (`2×` speed, uses stamina) |
-| Mouse scroll wheel | Zoom camera in / out |
-| Up / Down (or W / S), Enter / Space, or Mouse Click | Navigate menus and virtual keyboard |
-| Backspace | Go back from High Score / Credits |
-| `1` / `2` on Main Menu | Quick-start Arduino / Mouse mode |
-| Esc | Quit the game from anywhere |
+- **18:00 — New Cycle (`Day` / Dusk):** The shark starts at the boundary between the midnight and twilight zones. Every 24 hours at `18:00`, the survival check runs: if you met the daily food target, you survive the day, your shark grows, and the daily food counter resets to `0/required`.
+- **19:00–05:00 — Night Feeding (`Rise` → `Eat`):** Climb into the twilight feeding zone under cover of darkness to hunt prey and fill your stomach. While hunting at night, meals stay in your stomach so you can carry their carbon back down.
+- **05:00–07:00 — Dawn Return (`Return`):** As sunlight returns, pelagic sight hunters see much farther and chase faster. Dive back down to the dark midnight zone where daylight hunters cannot follow.
+- **07:00–19:00 — Daytime in the Deep (`Day`):** Stay safe in the deep while your stomach digests smoothly into sinking fecal pellets, storing carbon in the deep sea. If you missed your night food target, rare deep-sea prey replenish faster during the day to give you a second chance before `18:00`.
 
-### Gameplay & Living Ocean Ecosystem
+### 2. Ocean Depth Zones
+- **Sunlit Zone (`0–200 m`):** Bright surface water inhabited by harmless giants (`whale shark`, `basking shark`, `manta ray`, `sea turtles`) and shallow reef life (`blue tang`, `parrotfish`, `butterflyfish`, `angelfish`, `groupers`, `snappers`, `nurse sharks`). Too bright for lantern sharks — reaching the `200 m` ceiling warns `"TOO BRIGHT ABOVE"`.
+- **Upper Twilight — Feeding Zone (`200–450 m`):** Richest supply of night-migrating edible prey (`krill`, `prawn`, `lanternfish`, `bristlemouth`, `hatchetfish`, `firefly squid`, `glass squid`).
+- **Lower Twilight — Middle Water (`450–1,000 m`):** Secondary prey layer patrolled by sight-hunting predators (`mako`, `great white`, `tiger shark`, `tuna`, `swordfish`, `marlin`, `sailfish`, `barracuda`, `wahoo`, `dorado`, `amberjack`).
+- **Midnight Zone — Home (`1,000–1,800 m`):** Pitch-dark refuge from daylight sight hunters, home to deep-sea residents (`eels`, `vampire squid`), stinging jellyfish, rare deep prey, and deep-sea predators (`anglerfish`, deep sharks).
 
-- **Diel Vertical Migration & Carbon Pump:** Rise from the dark deep at dusk (`19:00`), hunt edible prey (marked with a subtle green Fresnel edge highlight) in the twilight zone at night, and return to the midnight deep before daylight to digest your catch and store carbon.
-- **Companion HUD:** Displays Health, Stamina, daily **`FOOD current/required`** progress (you can keep eating past the daily target for bonus carbon, and it resets cleanly each new day at `18:00`), Carbon Stored, Depth Gauge, Heading-Up Sonar, Clock/Moon phase, and tips.
-- **Circadian Food-Web AI (30+ Species):**
-  - **Prey & Small Reef Fish** detect and actively flee from nearby threats.
-  - **Mid-tier carnivores & predators** hunt lower-tier fish with lock-on chases, occasional target switches, and early give-ups; predators also tire out after chasing and scale in endurance, recovery speed, and attack cadence as days progress.
-  - **Day / Night Alertness:** Diurnal reef fish and sea turtles are most alert by day and rest at night; nocturnal DVM prey, nurse sharks, and lionfish peak at night; crepuscular snappers, groupers, and tarpon peak at dawn/dusk; deep-sea residents and filter-feeding giants stay constant; and twilight sight hunters depend on moonlight and daylight (poor sight on dark nights, long-range pursuit by day).
-  - **Solid Collisions & Pre-Loading:** All non-prey sea creatures (sea turtles, whale sharks, rays, reef fish, deep residents, predators) have smooth sliding collisions, and ocean life pre-loads cleanly during the Main Menu and Intro before moving when gameplay begins.
+### 3. Survival, Digestion & Carbon Pump
+- **Health:** Predator bites and jellyfish stings deal `-10 HP` with knockback and a brief stun. Eating prey heals the shark (scaled so completing a day's food quota heals `~30 HP`).
+- **Two Ways to Lose:** Health reaches `0`, or you fail to eat enough prey by `18:00`.
+- **Stamina:** Boost lasts `~7.1 s` from full stamina and refills smoothly when released. Draining stamina completely makes the shark briefly out of breath until it recovers to `22%`.
+- **Digestion & Carbon Score:** During `Return` and `Day`, your stomach digests evenly until `19:00`, releasing sinking fecal pellets. Only prey digested in the **deep midnight zone** counts toward **Carbon Stored** (`~0.5 g` estimate per prey) — illustrating how vertically migrating animals sequester carbon in the deep ocean.
+
+### 4. Natural Difficulty Progression
+Each day grows harder for real ecological reasons:
+- **Growth:** As the lantern shark grows over days, its daily food target climbs from **`3` → `9` prey** (and stomach capacity from `12` → `18`).
+- **Scarcity:** Warming seas and fishing gradually reduce twilight prey abundance (`-4%/day`, bounded at a `60%` floor).
+- **Moon Phases:** Lunar cycles (`New Moon` → `Full Moon`) brighten the night water, helping sight hunters spot you farther away (`13 m` on a dark new-moon night → `26 m` on a full moon → `55 m` in full daylight).
+- **Predator Stamina & Escalation:** Predator populations grow across days (`5 deep + 7 twilight` up to `8 deep + 13 twilight`), while chase endurance increases (`8 s → 18 s` before tiring out), rest recovery shortens (`9 s → 4 s`), and attack cooldown tightens (`3.6 s → 1.8 s`).
+
+### 5. Living Ocean Ecosystem & Smart AI (30+ Species)
+- **Prey Highlight & Escape:** Edible prey carry a subtle green **Fresnel edge highlight** (keeping their natural colors clear inside) and flee faster than relaxed cruise (`4.7–5.8 u/s` vs `4.5 u/s` cruise), rewarding smart steering and short `2×` boost bursts (`9.0 u/s`). Catching prey triggers a snappy lantern shark bite animation.
+- **Multi-Tier Food Web:** Predators, deep residents, and reef carnivores actively hunt lower-tier creatures across the ocean using lock-on chases, occasional target-switching (`~25%`), early give-ups, and fatigue recovery.
+- **Circadian Day / Night Alertness:**
+  - *Diurnal* (`parrotfish`, `tang`, `butterflyfish`, `angelfish`, `sea turtles`): peak alert by day, calm/resting at night.
+  - *Nocturnal* (`krill`, `prawn`, `lanternfish`, `squid`, `nurse shark`, `lionfish`): peak alert and active at night, energy-conserving by day.
+  - *Crepuscular* (`snapper`, `grouper`, `tarpon`, `striped bass`, `barramundi`): peak hunting alertness at dawn and dusk.
+  - *Constant* (`whale shark`, `basking shark`, `manta ray`, `eels`, `vampire squid`, deep predators): steady alertness day and night.
+  - *Twilight Sight Hunters:* Special light-dependent vision driven by moon phase, depth, and daylight.
+- **Solid Collisions & Pre-Loading:** All non-prey sea creatures have smooth sliding 3D collisions (no passing through sea turtles, whale sharks, rays, or reef fish). All ocean life pre-loads cleanly in place during the Main Menu and Intro, then begins moving together when gameplay starts.
+
+### 6. Companion HUD & Threat Feedback
+- **Lantern Shark Companion HUD:** Compact top-center HUD with an animated lantern shark avatar (calm, eating, panic, hurt expressions), **Health**, **Stamina**, daily **`FOOD current/required`** bar (continues climbing past required for bonus carbon), **Carbon Stored**, **Depth Gauge**, **Heading-Up Sonar** (green = food, orange = jellyfish, red = predator; arrows show above/below), **Clock & Moon Phase**, and rotating strategy/science tips.
+- **Tactile Visual Warnings:** Screen edges pulse red/orange as predators or jellyfish close in, flash on impact, and show an off-screen directional arrow pointing to chasing predators.
+
+### 7. Future Controller & Haptics Concept
+See [Lantern Shark Controller.png](Lantern%20Shark%20Controller.png) for the creature-shaped gyro motion controller concept being explored for the NUS CDE / OceanX exhibit, including planned haptic feedback ideas (subtle-to-racing heartbeat when hunted, boost/breathing feedback, impact jolts, and feeding pulses).
 
 ## Assets and source files
 
