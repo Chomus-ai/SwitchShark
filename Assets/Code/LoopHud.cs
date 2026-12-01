@@ -219,7 +219,8 @@ public partial class LoopHud : MonoBehaviour
         if (navigationGroups != null) foreach (var group in navigationGroups) if (group != null) group.alpha = 1f;
         dangerGroup.alpha = swimming && alarm ? 1f : 0f;
         factGroup.alpha = swimming && !alarm ? 1f : 0f;
-        Fade(endGroup, gameOver ? 1f : 0f);
+        if (state == GameState.Title && endGroup != null) endGroup.alpha = 0f;
+        else Fade(endGroup, gameOver ? 1f : 0f);
 
         if (!swimming)
         {
@@ -935,9 +936,11 @@ public partial class LoopHud : MonoBehaviour
         if (healthFillImage != null) healthFillImage.color = Health;
         if (staminaFillImage != null) staminaFillImage.color = Breath;
         if (stomachFillImage != null) stomachFillImage.color = Nourishment;
-        if (healthBar != null) healthBar.GetComponent<Image>().color = new Color(0.24f, 0.065f, 0.095f, 0.95f);
-        if (staminaBar != null) staminaBar.GetComponent<Image>().color = new Color(0.1f, 0.19f, 0.065f, 0.95f);
-        if (stomachBar != null) stomachBar.GetComponent<Image>().color = new Color(0.24f, 0.17f, 0.045f, 0.95f);
+        // Unified bioluminescent abyssal-navy glass tracks matching the shark's navy interior & glowing sonar dial.
+        Color track = new Color(0.016f, 0.080f, 0.140f, 0.94f);
+        if (healthBar != null) healthBar.GetComponent<Image>().color = track;
+        if (staminaBar != null) staminaBar.GetComponent<Image>().color = track;
+        if (stomachBar != null) stomachBar.GetComponent<Image>().color = track;
     }
 
 #if UNITY_EDITOR

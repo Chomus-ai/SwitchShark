@@ -390,6 +390,8 @@ public class SimpleFishSwim : MonoBehaviour
             {
                 float kickSpeed = Mathf.Clamp(speed * fleeKickoffMultiplier, minFleeSpeed, maxFleeSpeed);
                 currentSpeedMultiplier = kickSpeed / Mathf.Max(0.2f, speed);
+                if (isPrey && OceanEcosystem.IsNearPlayer(pos, 14f))
+                    GameAudioManager.Instance?.PlayPreyStartle();
             }
             fleeUntil = now + 1.35f;
             cautiousUntil = fleeUntil + Random.Range(2.8f, 3.8f);

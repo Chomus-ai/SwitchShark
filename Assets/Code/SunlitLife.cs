@@ -356,6 +356,10 @@ public class SunlitLife : MonoBehaviour
         float sense = a.senseRadius;
         if (a.trophic == 0)
         {
+            // Museum awe moment: gentle ocean swell when swimming close past a massive whale shark, basking shark, or manta ray.
+            if (a.size >= 4.5f && OceanEcosystem.IsNearPlayer(p, 16f))
+                GameAudioManager.Instance?.PlayGiantPass();
+
             if (OceanEcosystem.TryFindNearestThreat(p, a.t, fearPlayer: true, fearAmbientHunters: false,
                                                     playerRange: 7.5f * visionMult, predatorRange: 14f * visionMult, hunterRange: 0f,
                                                     out Vector3 nearPos, out _, fwd, sightCos, sense))

@@ -61,7 +61,7 @@ public partial class LoopHud
         // The body tapers at the tail: keep content in the broad navy interior, clear of fins and belly lights.
         Box((RectTransform)vitals, avatar, Vector2.zero, Vector2.zero, new Vector2(238f,108f), new Vector2(CompanionBarWidth,112f));
         ApplyStatusPalette();
-        if (companionBarSprite == null) companionBarSprite = MakeCompanionBarSprite();
+        companionBarSprite = MakeCompanionBarSprite();
         if (companionStatMaterial == null)
         {
             companionStatMaterial = new Material(healthLabel.fontSharedMaterial) { name = "Companion stat text" };
@@ -71,12 +71,13 @@ public partial class LoopHud
             ownsCompanionMaterial = true;
         }
         companionStatMaterial.SetFloat("_OutlineWidth", 0f);
-        healthFilledLabel = CompanionStat(healthBar, healthLabel, vitals, 72f);
-        staminaFilledLabel = CompanionStat(staminaBar, staminaLabel, vitals, 44f);
-        stomachFilledLabel = CompanionStat(stomachBar, stomachLabel, vitals, 16f);
+        healthFilledLabel = CompanionStat(healthBar, healthLabel, vitals, 74f);
+        staminaFilledLabel = CompanionStat(staminaBar, staminaLabel, vitals, 46f);
+        stomachFilledLabel = CompanionStat(stomachBar, stomachLabel, vitals, 18f);
         UpdateCompanionBarLabels();
-        Box(carbonLabel.rectTransform, vitals, Vector2.zero, Vector2.zero, new Vector2(16f,0f), new Vector2(180f,14f));
-        carbonLabel.fontSize = 10f; carbonLabel.alignment = TextAlignmentOptions.Left;
+        Box(carbonLabel.rectTransform, vitals, Vector2.zero, Vector2.zero, new Vector2(10f,-2f), new Vector2(188f,16f));
+        carbonLabel.fontSize = 11.5f; carbonLabel.alignment = TextAlignmentOptions.Left;
+        carbonLabel.color = new Color(0.55f, 0.98f, 0.76f);
         foreach (var marker in new[] { recoverMarker, surviveMarker })
             if (marker != null)
             {
@@ -117,17 +118,20 @@ public partial class LoopHud
         foreach (string old in new[] { "Seabed", "Time divider", "Tip divider", "Ocean rim" })
         { var child = bubble.Find(old); if (child != null) child.gameObject.SetActive(false); }
 
-        Box((RectTransform)clockGroup.transform, bubble, Vector2.zero, Vector2.zero, new Vector2(250f,203f), new Vector2(562f,34f));
+        Box((RectTransform)clockGroup.transform, bubble, Vector2.zero, Vector2.zero, new Vector2(256f,204f), new Vector2(560f,34f));
         if (clockGroup.TryGetComponent<Image>(out var clockBackground)) clockBackground.color = Color.clear;
-        BubbleText(clockTime, clockGroup.transform, new Vector2(0f,0f), new Vector2(100f,34f), 26f, 24f);
-        BubbleText(clockLabel, clockGroup.transform, new Vector2(116f,5f), new Vector2(360f,24f), 13f, 12f);
-        BubbleText(bannerTitle, bubble, new Vector2(250f,164f), new Vector2(562f,34f), 22f, 18f);
-        BubbleText(bannerObjective, bubble, new Vector2(250f,106f), new Vector2(562f,54f), 18f, 15f);
-        Box((RectTransform)factGroup.transform, bubble, Vector2.zero, Vector2.zero, new Vector2(250f,24f), new Vector2(562f,74f));
-        BubbleText(factText, factGroup.transform, Vector2.zero, new Vector2(562f,74f), 15f, 13f);
-        Box((RectTransform)dangerGroup.transform, bubble, Vector2.zero, Vector2.zero, new Vector2(250f,24f), new Vector2(562f,74f));
+        BubbleText(clockTime, clockGroup.transform, new Vector2(0f,0f), new Vector2(104f,34f), 27f, 24f);
+        clockTime.color = new Color(0.86f, 0.98f, 1f);
+        BubbleText(clockLabel, clockGroup.transform, new Vector2(114f,5f), new Vector2(380f,24f), 14f, 12f);
+        clockLabel.characterSpacing = 1.5f;
+        BubbleText(bannerTitle, bubble, new Vector2(256f,156f), new Vector2(560f,34f), 22f, 18f);
+        bannerTitle.characterSpacing = 1.2f;
+        BubbleText(bannerObjective, bubble, new Vector2(256f,102f), new Vector2(560f,52f), 17.5f, 14.5f);
+        Box((RectTransform)factGroup.transform, bubble, Vector2.zero, Vector2.zero, new Vector2(262f,26f), new Vector2(550f,66f));
+        BubbleText(factText, factGroup.transform, Vector2.zero, new Vector2(550f,66f), 15f, 12.5f);
+        Box((RectTransform)dangerGroup.transform, bubble, Vector2.zero, Vector2.zero, new Vector2(262f,26f), new Vector2(550f,66f));
         dangerGroup.GetComponent<Image>().color = Color.clear;
-        BubbleText(dangerText, dangerGroup.transform, new Vector2(10f,6f), new Vector2(542f,62f), 16f, 13f);
+        BubbleText(dangerText, dangerGroup.transform, new Vector2(6f,2f), new Vector2(538f,62f), 16f, 13f);
         if (navigationHud != null) navigationHud.AttachToThoughtBubble(bubble);
         StyleGameOverPanel();
         UpdateCompanion(false);
@@ -275,8 +279,14 @@ public partial class LoopHud
         for(int y=0;y<40;y++) for(int x=0;x<128;x++)
         {
             Vector2 q = new Vector2(Mathf.Max(Mathf.Abs(x+.5f-64f)-45f,0f),Mathf.Max(Mathf.Abs(y+.5f-20f)-1f,0f));
-            float alpha = Mathf.Clamp01(.5f-(q.magnitude-19f));
-            texture.SetPixel(x,y,new Color(1f,1f,1f,alpha));
+            float dist = q.magnitude - 19f;
+            float alpha = Mathf.Clamp01(.5f - dist);
+            // Subtle bioluminescent glass sheen (brighter along upper edge, slightly deeper below).
+            float v = (y + .5f) / 40f;
+            float shade = Mathf.Lerp(0.84f, 1.0f, Mathf.SmoothStep(0f, 1f, v));
+            float rim = Mathf.Clamp01(1f - Mathf.Abs(dist + 1.4f) / 1.8f) * 0.14f;
+            float c = Mathf.Min(1f, shade + rim);
+            texture.SetPixel(x,y,new Color(c,c,c,alpha));
         }
         texture.Apply();
         return Sprite.Create(texture,new Rect(0,0,128,40),new Vector2(.5f,.5f),100f,0,SpriteMeshType.FullRect,new Vector4(20f,20f,20f,20f));

@@ -244,7 +244,7 @@ public class NameEntry : MonoBehaviour
         string name = typed.ToString().Trim();
         HighScoreTable.Add(string.IsNullOrEmpty(name) ? defaultName : name, carbon, days);
         Close();
-        if (gm.CurrentState == GameState.Surface) gm.SetGameOverTimeLeft(4f);
+        if (gm.CurrentState == GameState.Surface) gm.ResetToTitle();
     }
 
     private void Close()

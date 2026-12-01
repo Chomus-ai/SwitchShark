@@ -53,6 +53,12 @@ public class GameAudioManager : MonoBehaviour
     [SerializeField] private AudioClip keyTapClip;
     [SerializeField] private AudioClip keyDelClip;
     [SerializeField] private AudioClip keyDoneClip;
+    [SerializeField] private AudioClip enterDeepClip;
+    [SerializeField] private AudioClip enterFeedingClip;
+    [SerializeField] private AudioClip lowHealthClip;
+    [SerializeField] private AudioClip stomachFullClip;
+    [SerializeField] private AudioClip preyStartleClip;
+    [SerializeField] private AudioClip giantPassClip;
 
     private GameManager gm;
     private SharkRise shark;
@@ -62,14 +68,18 @@ public class GameAudioManager : MonoBehaviour
     private AudioSource deepSource;
     private AudioSource twilightSource;
     private AudioSource boostSource;
+    private AudioSource sceneBgmSource;
+    private float sceneBgmBaseVolume;
     private AudioSource[] sfxPool;
     private int poolIndex;
 
     private bool wasHunting;
     private bool wasSearching;
     private bool wasOutOfBreath;
+    private bool inLowHealth;
     private bool quotaMetThisDay;
     private int lastDaysSurvived;
+    private int currentDepthZone = -1; // 0 = Midnight, 1 = Lower Twilight, 2 = Upper Feeding
 
     private float nextHeartbeatTime;
     private float nextSearchPingTime;
@@ -77,6 +87,11 @@ public class GameAudioManager : MonoBehaviour
     private float lastSpottedTime = -10f;
     private float lastHoverTime = -10f;
     private float lastPelletTime = -10f;
+    private float lastDepthCueTime = -10f;
+    private float lastStomachFullTime = -10f;
+    private float lastPreyStartleTime = -10f;
+    private float lastGiantPassTime = -20f;
+    private float bgmDuckUntil = -10f;
     private float pendingQuotaChimeAt = -1f;
 
     private void Awake()
@@ -108,7 +123,22 @@ public class GameAudioManager : MonoBehaviour
             eater.FishEaten += HandleFishEaten;
             eater.Digested += HandleDigested;
         }
+        FindSceneBgm();
         StartLoops();
+    }
+
+    private void FindSceneBgm()
+    {
+        foreach (AudioSource src in FindObjectsByType<AudioSource>(FindObjectsInactive.Include))
+        {
+            if (src == null || src.transform.IsChildOf(transform)) continue;
+            if (src.loop && src.playOnAwake)
+            {
+                sceneBgmSource = src;
+                sceneBgmBaseVolume = src.volume;
+                return;
+            }
+        }
     }
 
     private void OnDestroy()
@@ -153,6 +183,12 @@ public class GameAudioManager : MonoBehaviour
         keyTapClip = OrLoad(keyTapClip, "Audio/sfx_key_tap");
         keyDelClip = OrLoad(keyDelClip, "Audio/sfx_key_del");
         keyDoneClip = OrLoad(keyDoneClip, "Audio/sfx_key_done");
+        enterDeepClip = OrLoad(enterDeepClip, "Audio/sfx_enter_deep");
+        enterFeedingClip = OrLoad(enterFeedingClip, "Audio/sfx_enter_feeding");
+        lowHealthClip = OrLoad(lowHealthClip, "Audio/sfx_low_health");
+        stomachFullClip = OrLoad(stomachFullClip, "Audio/sfx_stomach_full");
+        preyStartleClip = OrLoad(preyStartleClip, "Audio/sfx_prey_startle");
+        giantPassClip = OrLoad(giantPassClip, "Audio/sfx_giant_pass");
     }
 
     private static AudioClip OrLoad(AudioClip existing, string resourcePath) =>
@@ -213,6 +249,7 @@ public class GameAudioManager : MonoBehaviour
         if (next == GameState.Surface)
         {
             ResetStealthAudio();
+            bgmDuckUntil = Time.unscaledTime + 2.8f;
             PlaySfx(gameOverClip, 0.72f);
             return;
         }
@@ -232,15 +269,18 @@ public class GameAudioManager : MonoBehaviour
         wasHunting = false;
         wasSearching = false;
         wasOutOfBreath = false;
+        inLowHealth = false;
+        currentDepthZone = -1;
         pendingQuotaChimeAt = -1f;
     }
 
-    private void HandleFishEaten(string species, int totalCount)
+    private void HandleFishEaten(string species, int points)
     {
-        // Play crisp bite chomp (unless SharkEater already plays a custom Inspector clip).
+        // Play crisp bite chomp.
         PlaySfx(biteClip, 0.72f, Random.Range(0.92f, 1.09f));
 
-        if (gm != null && !quotaMetThisDay && gm.PreyNeeded > 0 && totalCount >= gm.PreyNeeded)
+        int eaten = eater != null ? eater.EatenCount : points;
+        if (gm != null && !quotaMetThisDay && gm.PreyNeeded > 0 && eaten >= gm.PreyNeeded)
         {
             quotaMetThisDay = true;
             pendingQuotaChimeAt = Time.unscaledTime + 0.22f;
@@ -314,20 +354,46 @@ public class GameAudioManager : MonoBehaviour
         boostSource.volume = Mathf.MoveTowards(boostSource.volume, boostTargetVol, dt * 2.4f);
         boostSource.pitch = Mathf.Lerp(0.88f, 1.18f, boostFrac);
 
+        // ---- 2b. Dynamic music ducking (lets chases, Game Over, and High Score fanfares shine cleanly) ----
+        bool huntingNow = swimming && dangers != null && dangers.PredatorHunting;
+        bool searchingNow = swimming && !huntingNow && dangers != null && dangers.PredatorSearching;
+        if (sceneBgmSource != null)
+        {
+            float duckMult = now < bgmDuckUntil ? 0.28f
+                           : huntingNow ? 0.38f
+                           : searchingNow ? 0.72f
+                           : 1.0f;
+            float duckSpeed = duckMult < 0.99f ? 1.8f : 0.65f;
+            sceneBgmSource.volume = Mathf.MoveTowards(sceneBgmSource.volume, sceneBgmBaseVolume * duckMult, dt * duckSpeed * sceneBgmBaseVolume);
+        }
+
         if (!swimming) return;
 
-        // ---- 3. Stamina breath cues ----
+        // ---- 3. Stamina breath cues, low-health critical alert & depth-zone transitions ----
         if (shark != null)
         {
             bool outOfBreath = shark.IsOutOfBreath;
             if (outOfBreath && !wasOutOfBreath) PlaySfx(outOfBreathClip, 0.68f);
             else if (!outOfBreath && wasOutOfBreath) PlaySfx(breathReadyClip, 0.52f);
             wasOutOfBreath = outOfBreath;
+
+            float hp01 = shark.Health01;
+            if (!inLowHealth && hp01 > 0f && hp01 <= 0.22f)
+            {
+                inLowHealth = true;
+                PlaySfx(lowHealthClip, 0.66f);
+            }
+            else if (inLowHealth && hp01 >= 0.30f)
+            {
+                inLowHealth = false;
+            }
+
+            UpdateDepthZoneCue(shark.transform.position.y, now);
         }
 
         // ---- 4. Predator stealth state audio (Spotted -> Racing Heartbeat -> Search Ping -> Clear) ----
-        bool hunting = dangers != null && dangers.PredatorHunting;
-        bool searching = !hunting && dangers != null && dangers.PredatorSearching;
+        bool hunting = huntingNow;
+        bool searching = searchingNow;
 
         if (hunting && !wasHunting)
         {
@@ -403,7 +469,68 @@ public class GameAudioManager : MonoBehaviour
     public void PlayUiBack() => PlayUi(uiBackClip, 0.60f);
     public void PlayUiError() => PlayUi(uiErrorClip, 0.72f);
     public void PlayCardWhoosh() => PlayUi(cardWhooshClip, 0.52f);
-    public void PlayHighScoreFanfare() => PlayUi(highScoreClip, 0.82f);
+    private void UpdateDepthZoneCue(float y, float now)
+    {
+        float midnightTop = OceanZones.MidnightTopY;
+        float feedingBottom = gm != null ? gm.MaxHeight - GameManager.FeedingZoneDepth : OceanZones.TwilightTopY - 22f;
+
+        if (currentDepthZone < 0)
+        {
+            currentDepthZone = y <= midnightTop ? 0 : y >= feedingBottom ? 2 : 1;
+            return;
+        }
+
+        // Hysteresis (+/- 2 m) + 5 s cooldown prevents chatter when cruising right along a zone line.
+        int nextZone = currentDepthZone;
+        if (currentDepthZone == 0 && y > midnightTop + 2f) nextZone = y >= feedingBottom ? 2 : 1;
+        else if (currentDepthZone == 2 && y < feedingBottom - 2f) nextZone = y <= midnightTop ? 0 : 1;
+        else if (currentDepthZone == 1)
+        {
+            if (y <= midnightTop - 2f) nextZone = 0;
+            else if (y >= feedingBottom + 2f) nextZone = 2;
+        }
+
+        if (nextZone != currentDepthZone)
+        {
+            currentDepthZone = nextZone;
+            if (now - lastDepthCueTime >= 5f)
+            {
+                if (nextZone == 0) { lastDepthCueTime = now; PlaySfx(enterDeepClip, 0.44f); }
+                else if (nextZone == 2) { lastDepthCueTime = now; PlaySfx(enterFeedingClip, 0.44f); }
+            }
+        }
+    }
+
+    public void PlayHighScoreFanfare()
+    {
+        bgmDuckUntil = Time.unscaledTime + 2.6f;
+        PlayUi(highScoreClip, 0.82f);
+    }
+
+    public void PlayStomachFull()
+    {
+        float now = Time.unscaledTime;
+        if (now - lastStomachFullTime < 2.2f) return;
+        lastStomachFullTime = now;
+        PlaySfx(stomachFullClip, 0.52f);
+    }
+
+    public void PlayPreyStartle()
+    {
+        float now = Time.unscaledTime;
+        if (now - lastPreyStartleTime < 0.38f) return;
+        lastPreyStartleTime = now;
+        PlaySfx(preyStartleClip, 0.34f, Random.Range(0.90f, 1.14f));
+    }
+
+    public void PlayGiantPass()
+    {
+        float now = Time.unscaledTime;
+        if (now - lastGiantPassTime < 12f) return;
+        lastGiantPassTime = now;
+        PlaySfx(giantPassClip, 0.48f, Random.Range(0.96f, 1.04f));
+    }
+
     public void PlayKeyTap() => PlayUi(keyTapClip, 0.55f, Random.Range(0.94f, 1.08f));
     public void PlayKeyDelete() => PlayUi(keyDelClip, 0.58f);
     public void PlayKeyDone() => PlayUi(keyDoneClip, 0.76f);

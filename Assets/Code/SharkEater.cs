@@ -219,11 +219,16 @@ public class SharkEater : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!CanEatNow) return;
-
         // The collider may be on a child of the fish, so look up the hierarchy.
         Edible edible = other.GetComponentInParent<Edible>();
-        if (edible != null) TryEat(edible);
+        if (edible == null || !edible.IsFood) return;
+        if (!HasRoomForPrey && Swimming && (shark == null || shark.Health > 0f))
+        {
+            GameAudioManager.Instance?.PlayStomachFull();
+            return;
+        }
+        if (!CanEatNow) return;
+        TryEat(edible);
     }
 
     private bool TryEat(Edible edible)
