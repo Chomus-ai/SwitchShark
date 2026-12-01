@@ -39,7 +39,7 @@ The lantern shark **swims forward automatically** in both Arduino and Mouse mode
 | Tilt left / right | Move mouse left / right | Turn (auto-swim forward) |
 | Tilt up / down | Move mouse up / down | Climb / dive |
 | Hold squeeze | Hold Left Mouse | Boost (`2×` speed, uses stamina) |
-| Tilt to highlight, then squeeze | Point with mouse (or Arrows / W / S), then Left Click (or Enter / Space) | Select menu options & virtual keyboard keys |
+| Tilt to highlight, then squeeze | Point with mouse (or Arrow keys), then Left Click (or Enter / Space) | Select menu options & virtual keyboard keys |
 | — | Backspace | Go back from High Score / Credits |
 | — | `1` / `2` on Main Menu | Quick-start Arduino / Mouse mode |
 | — | Esc | Quit the game from anywhere |

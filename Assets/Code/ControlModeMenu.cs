@@ -19,7 +19,7 @@ using UnityEngine.UI;
 /// Arduino players have no keyboard or mouse, so the whole menu works with the controller alone:
 /// TILT up / down to move the highlight, SQUEEZE to choose. A squeeze on either Start button starts
 /// the Arduino game (whoever squeezes is holding the controller).
-/// Keyboard: Up / Down (or W / S) and Enter / Space, Esc = back, 1 / 2 = start directly.
+/// Keyboard: Up / Down arrows and Enter / Space, Esc = quit, 1 / 2 = start directly.
 /// Mouse: point to highlight, click to choose.
 /// </summary>
 [DefaultExecutionOrder(-50)] // handle the menu before GameManager reads input
@@ -184,8 +184,8 @@ public class ControlModeMenu : MonoBehaviour
 
         if (keyboard != null)
         {
-            if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) move = -1;
-            if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) move = 1;
+            if (keyboard.upArrowKey.wasPressedThisFrame) move = -1;
+            if (keyboard.downArrowKey.wasPressedThisFrame) move = 1;
             choose = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame ||
                      keyboard.spaceKey.wasPressedThisFrame;
             back = keyboard.backspaceKey.wasPressedThisFrame;
