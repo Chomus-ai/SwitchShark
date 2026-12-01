@@ -32,11 +32,10 @@ public static class HighScoreTable
     /// <summary>The board, best first.</summary>
     public static IReadOnlyList<Entry> Entries => Load();
 
-    /// <summary>The place (1 = top) this run would take on the board, or 0 if it doesn't make it (or scored nothing).</summary>
+    /// <summary>The place (1 = top) this run would take on the board, or 0 if it doesn't make the top 10.</summary>
     public static int RankFor(float carbon, int days)
     {
-        if (carbon <= 0.001f && days <= 0) return 0;
-        var run = new Entry { carbon = carbon, days = days };
+        var run = new Entry { carbon = Mathf.Max(0f, carbon), days = Mathf.Max(0, days) };
         int rank = 1;
         foreach (Entry e in Load()) if (Compare(e, run) <= 0) rank++;   // equal scores: the older run stays ahead
         return rank <= Size ? rank : 0;

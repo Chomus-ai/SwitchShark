@@ -27,10 +27,10 @@ public enum GameState { Intro, Rise, Surface, Title, Eat, Return, Day }
 ///            about).
 ///   Digestion (SharkEater): the stomach empties slowly; each digested prey leaves a fecal pellet.
 ///            Digested in the deep, its carbon is stored there - that is the carbon score.
-///   Day    : 07:00 - 19:00 (and 18:00 - 19:00 at the start): not feeding time. An invisible wall
-///            keeps the shark in the deep (SharkRise); a shark still up at sunrise loses health
-///            until it dives down. At 18:00 - the end of each 24-hour cycle - it must have eaten enough
-///            during that cycle (night meals and any risky daytime snack), or it starves (GAME OVER).
+///   Day    : 07:00 - 19:00 (and 18:00 - 19:00 at the start): twilight hunters are more active.
+///            The shark can search for additional meals in any layer, with deep prey offering a second chance.
+///            At 18:00 - the end of each 24-hour cycle - it must have eaten enough
+///            during that cycle, or it starves (GAME OVER).
 ///   Surface: GAME OVER screen (health reached 0, or starved), then the Title.
 ///
 ///   Score: CARBON carried to the deep (primary), then DAYS survived. Best of each is saved.
@@ -66,8 +66,7 @@ public class GameManager : MonoBehaviour
     [Tooltip("Real seconds per game hour. 6 = the night (19:00-05:00) lasts 1 minute, the 2-hour dawn buffer 12 s, " +
              "a whole day 2.4 minutes.")]
     [SerializeField] private float secondsPerGameHour = 6f;
-    [Tooltip("Hours after dawn (05:00) to get back into the deep. Still above it after that = losing health, " +
-             "and the 'ate enough?' check happens then. 2 = until 07:00.")]
+    [Tooltip("Hours after dawn (05:00) before the daytime phase. Twilight hunters become more active in daylight; the food check remains at Start Hour. 2 = until 07:00.")]
     [SerializeField, Range(0.5f, 6f)] private float returnBufferHours = 2f;
     [Tooltip("The game starts at this hour (in the deep, before nightfall). Every 24 hours from here is one day survived.")]
     [SerializeField, Range(0, 23)] private int startHour = 18;
@@ -77,22 +76,21 @@ public class GameManager : MonoBehaviour
     [Header("Survival (two ways to lose)")]
     [Tooltip("GAME OVER (starved) at 18:00, the end of each 24-hour cycle, if the shark ate fewer prey than this " +
              "during the cycle. Must be at most SharkEater's stomach capacity.")]
-    [SerializeField, Min(0)] private int preyNeededToSurvive = 5;
+    [SerializeField, Min(0)] private int preyNeededToSurvive = 3;
     [Tooltip("Seconds the GAME OVER screen stays up before the Title. (Health reaching 0 is the other GAME OVER.)")]
     [SerializeField] private float gameOverDuration = 10f;
-    [Tooltip("Health restored at midnight for having rested through the day.")]
-    [SerializeField] private float dayRestHeal = 25f;
+    [Tooltip("Health restored at the next feeding time (normally 19:00) after surviving a full day.")]
+    [SerializeField] private float dayRestHeal = 0f;
 
-    [Header("Harder day by day (each change has a real reason)")]
+    [Header("Bounded game progression (compressed growth and resource scarcity)")]
     [Tooltip("The shark is growing, and a bigger body needs more food: one more prey needed per night " +
              "(and one more fits in the stomach) every this many days survived. 0 = never.")]
     [SerializeField, Min(0)] private int growEveryDays = 2;
     [SerializeField, Min(0)] private int maxGrowth = 6;
-    [Tooltip("Ocean warming and fishing are shrinking krill and lanternfish stocks: prey per night drops by " +
-             "this fraction for each day survived...")]
-    [SerializeField, Range(0f, 0.3f)] private float preyDeclinePerDay = 0.08f;
+    [Tooltip("Gameplay scarcity: the upper and lower twilight prey populations lose this fraction of their initial targets per survived day. Not a measured daily ecological rate.")]
+    [SerializeField, Range(0f, 0.3f)] private float preyDeclinePerDay = 0.04f;
     [Tooltip("...but never below this fraction of the first night.")]
-    [SerializeField, Range(0.1f, 1f)] private float minPreyAbundance = 0.5f;
+    [SerializeField, Range(0.1f, 1f)] private float minPreyAbundance = 0.6f;
     [Tooltip("Days from one new moon to the next. Moonlit nights let the sight hunters see better " +
              "(real migrating animals stay deeper on bright moonlit nights). The game starts at new moon.")]
     [SerializeField, Min(2)] private int moonCycleDays = 8;
@@ -162,8 +160,18 @@ public class GameManager : MonoBehaviour
     /// <summary>How much the shark has grown: extra prey needed per night (and extra stomach room).</summary>
     public int Growth => growEveryDays > 0 ? Mathf.Min(maxGrowth, DaysSurvived / growEveryDays) : 0;
 
-    /// <summary>Prey tonight compared with the first night (warming seas and fishing): 1 = all, 0.5 = half.</summary>
-    public float PreyAbundance => Mathf.Max(minPreyAbundance, 1f - preyDeclinePerDay * DaysSurvived);
+    /// <summary>Bounded gameplay scarcity, applied to twilight populations and their refill rates.</summary>
+    public float PreyAbundance => Mathf.Clamp(1f - preyDeclinePerDay * DaysSurvived, Mathf.Clamp(minPreyAbundance, 0.1f, 1f), 1f);
+
+    /// <summary>0 on day 1, climbing smoothly to 1.0 by day 15+ for predator stamina, recovery, and attack pacing.</summary>
+    public float DifficultyProgress => Mathf.Clamp01(Mathf.Max(0, DaysSurvived) / 14f);
+
+    /// <summary>Twilight patrols grow faster than deep patrols as difficulty rises.</summary>
+    public int HunterPopulationBonus => Mathf.Min(6, Mathf.Max(0, DaysSurvived) / 2);
+    public int DeepPredatorPopulationBonus => Mathf.Min(3, Mathf.Max(0, DaysSurvived) / 3);
+
+    /// <summary>More required meals do not multiply the healing budget: a day's target heals the same total.</summary>
+    public float PreyHealingMultiplier => Mathf.Min(1f, Mathf.Max(1, preyNeededToSurvive) / (float)Mathf.Max(1, PreyNeeded));
 
     /// <summary>Moonlight tonight: 0 = new moon (dark), 1 = full moon (hunters see better).</summary>
     public float MoonLight => 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * (DaysSurvived % moonCycleDays) / moonCycleDays);
@@ -214,7 +222,7 @@ public class GameManager : MonoBehaviour
     public void SetGameOverTimeLeft(float seconds) => surfaceTimer = Mathf.Min(surfaceTimer, Mathf.Max(0f, seconds));
 
     /// <summary>Time of day, 0-24 h. Each night starts at 00:00.</summary>
-    public float ClockHours => Mathf.Repeat(clock, 24f);
+    public float ClockHours => (float)((clock % 24d + 24d) % 24d);
 
     /// <summary>1 in daylight, 0 at night, ramping at dusk (18:00-19:30) and dawn (04:30-06:00).</summary>
     public float Daylight
@@ -253,9 +261,21 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver => NightOutcome == Outcome.Starved || NightOutcome == Outcome.Killed;
 
     /// <summary>Prey the shark must eat to survive the day.</summary>
-    public int PreyNeeded => eater != null ? Mathf.Min(preyNeededToSurvive + Growth, eater.StomachCapacity)
-                                           : preyNeededToSurvive + Growth;
+    public int PreyNeeded
+    {
+        get
+        {
+            int required = Mathf.Max(0, preyNeededToSurvive + Growth);
+            return eater != null ? Mathf.Min(required, eater.StomachCapacity) : required;
+        }
+    }
     public bool AteEnough => eater != null && eater.EatenCount >= PreyNeeded;
+    public int PreyShortfall => Mathf.Max(0, PreyNeeded - (eater != null ? eater.EatenCount : 0));
+    public float FoodDeadlineHour => startHour;
+
+    /// <summary>After dawn, quicker deep-world replenishment gives missed night meals a second chance before the daily check.</summary>
+    public bool NeedsDeepRecovery => IsPlaying && (CurrentState == GameState.Return || CurrentState == GameState.Day)
+        && ClockHours >= Dawn && ClockHours < startHour && PreyShortfall > 0;
 
     /// <summary>True when the shark made it back into the deep before sunrise tonight.</summary>
     public bool HomeBeforeSunrise { get; private set; }
@@ -281,8 +301,8 @@ public class GameManager : MonoBehaviour
         feedingStartHour > Dawn ? (h >= feedingStartHour || h < Dawn) : (h >= feedingStartHour && h < Dawn);
 
     /// <summary>True if the clock passed the given hour of the day between 'from' and 'to'.</summary>
-    private static bool Crossed(float from, float to, float hour) =>
-        Mathf.Floor((from - hour) / 24f) != Mathf.Floor((to - hour) / 24f);
+    private static bool Crossed(double from, double to, float hour) =>
+        Math.Floor((from - hour) / 24d) != Math.Floor((to - hour) / 24d);
 
     private float CurrentHeight => shark.position.y;
 
@@ -295,7 +315,8 @@ public class GameManager : MonoBehaviour
     private bool InDeep => sharkRise != null && sharkRise.IsInDeep;
 
     private float surfaceTimer;
-    private float clock = TitleHour;
+    // Double precision avoids accumulating noticeable clock drift during long museum sessions.
+    private double clock = TitleHour;
     private int lastStartRequestFrame = -1;
 
     private void Awake()
@@ -396,8 +417,8 @@ public class GameManager : MonoBehaviour
         }
 
         // ---- Swimming: one clock, constant speed. ----
-        float before = clock;
-        clock += HoursPerSecond * dt;
+        double before = clock;
+        clock += (double)HoursPerSecond * dt;
         float h = ClockHours;
 
         if (sharkRise != null && sharkRise.Health <= 0f) { EndGame(Outcome.Killed); return; }
@@ -503,7 +524,7 @@ public class GameManager : MonoBehaviour
         if (MoonLight >= 0.9f)
             Announce("FULL MOON tonight - the hunters can see you better. Stay alert!", false);
         else if (PreyAbundance < 0.999f)
-            Announce($"Warming seas and fishing: fewer krill and lanternfish tonight ({Mathf.RoundToInt(PreyAbundance * 100f)}%)", false);
+            Announce($"Food is getting scarcer: twilight prey at {Mathf.RoundToInt(PreyAbundance * 100f)}% of the starting population", false);
     }
 
     /// <summary>Day 1 starts at the start hour, with no carbon yet.</summary>

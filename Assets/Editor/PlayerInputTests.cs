@@ -155,19 +155,19 @@ public class PlayerInputTests
         Assert.That(hardware.Calibrations, Is.Zero);
     }
 
-    [TestCase(Key.W, 0f, 1f)]
-    [TestCase(Key.S, 0f, -1f)]
-    [TestCase(Key.A, -1f, 0f)]
-    [TestCase(Key.D, 1f, 0f)]
-    [TestCase(Key.UpArrow, 0f, 1f)]
-    [TestCase(Key.DownArrow, 0f, -1f)]
-    [TestCase(Key.LeftArrow, -1f, 0f)]
-    [TestCase(Key.RightArrow, 1f, 0f)]
-    public void KeyboardMovesWithoutTurningOrPitching(Key key, float strafe, float forward)
+    [TestCase(Key.W)]
+    [TestCase(Key.S)]
+    [TestCase(Key.A)]
+    [TestCase(Key.D)]
+    [TestCase(Key.UpArrow)]
+    [TestCase(Key.DownArrow)]
+    [TestCase(Key.LeftArrow)]
+    [TestCase(Key.RightArrow)]
+    public void WasdKeysAreDisabledInDesktopAutoSwim(Key key)
     {
         input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
         Keys(key);
-        Assert.That(input.DesktopMove, Is.EqualTo(new Vector2(strafe, forward)));
+        Assert.That(input.DesktopMove, Is.EqualTo(Vector2.zero));
         Assert.That(input.Steer, Is.Zero);
         Assert.That(input.Pitch, Is.Zero);
     }
@@ -194,14 +194,19 @@ public class PlayerInputTests
     }
 
     [Test]
-    public void KeyboardBoostIsHoldingLeftShift()
+    public void DesktopBoostIsHoldingLeftMouse()
     {
         Assert.That(input.ActionHeld, Is.False, "Nothing is held before a mode is chosen");
         input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
-        Keys(Key.LeftShift);
+        manager.RequestStart();
+        Pointer(0.5f, 0.5f, MouseButton.Left);
         Assert.That(input.ActionHeld, Is.True);
+        InputSystem.QueueStateEvent(mouse, new MouseState());
+        InputSystem.Update();
+        Keys(Key.LeftShift);
+        Assert.That(input.ActionHeld, Is.False, "Left Shift no longer boosts with keyboard & mouse");
         Keys(Key.Space);
-        Assert.That(input.ActionHeld, Is.False, "Space no longer boosts with keyboard & mouse");
+        Assert.That(input.ActionHeld, Is.False, "Space does not boost with keyboard & mouse");
         Keys();
         Assert.That(input.ActionHeld, Is.False);
     }
@@ -238,7 +243,7 @@ public class PlayerInputTests
         Boost(shark, false, 0.1f);
         Boost(shark, true, 0.5f);
         Assert.That(shark.IsBoosting, Is.True);
-        Assert.That(shark.Stamina, Is.EqualTo(shark.MaxStamina - 15f).Within(0.01f), "30 per second");
+        Assert.That(shark.Stamina, Is.EqualTo(shark.MaxStamina - 7f).Within(0.01f), "14 per second");
 
         Boost(shark, true, 10f);
         Assert.That(shark.Stamina, Is.Zero);
@@ -249,14 +254,14 @@ public class PlayerInputTests
         Boost(shark, true, 5f);
         Assert.That(shark.Stamina, Is.Zero, "Holding on does not let the shark breathe");
 
-        Boost(shark, false, 0.4f);   // the short pause before breathing in (0.5 s)
-        Boost(shark, false, 1f);
-        Assert.That(shark.Stamina, Is.EqualTo(18f).Within(0.01f));
-        Assert.That(shark.IsOutOfBreath, Is.True, "Still out of breath below 30%");
+        Boost(shark, false, 0.35f);  // the short pause before breathing in (0.35 s)
+        Boost(shark, false, 0.5f);
+        Assert.That(shark.Stamina, Is.EqualTo(11f).Within(0.01f));
+        Assert.That(shark.IsOutOfBreath, Is.True, "Still out of breath below 22%");
         Boost(shark, true, 0.1f);
         Assert.That(shark.IsBoosting, Is.False);
 
-        Boost(shark, false, 0.4f);
+        Boost(shark, false, 0.35f);
         Boost(shark, false, 1f);
         Assert.That(shark.IsOutOfBreath, Is.False);
         Boost(shark, true, 0.1f);
@@ -390,38 +395,6 @@ public class PlayerInputTests
         }
     }
 
-    [TestCase(true, false)]
-    [TestCase(false, false)]
-    [TestCase(false, true)]
-    public void MinimapVisibilityKeepsOtherHudPanelsActive(bool outerPanelReference, bool legacyContainer)
-    {
-        RectTransform MakePanel(string name, Transform parent)
-        {
-            var panel = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            panel.SetParent(parent, false);
-            return panel;
-        }
-        RectTransform canvas = MakePanel("Game HUD", root.transform);
-        var navigation = canvas.gameObject.AddComponent<DepthHud>();
-        Transform parent = legacyContainer ? MakePanel("TopRight", canvas) : canvas;
-        RectTransform depth = MakePanel("Depth", parent);
-        RectTransform gauge = MakePanel("Gauge", depth);
-        RectTransform minimap = MakePanel("MiniMap", parent);
-        RectTransform image = MakePanel("Map", minimap);
-        SetField(navigation, "map", outerPanelReference ? minimap : image);
-        SetField(navigation, "gauge", gauge);
-        navigation.SetMinimapVisible(false);
-        Assert.That(canvas.gameObject.activeInHierarchy, Is.True, "Hiding the map must preserve the shared canvas");
-        Assert.That(gauge.gameObject.activeInHierarchy, Is.True, "Depth must remain visible");
-        Assert.That(minimap.gameObject.activeInHierarchy, Is.False);
-        navigation.ConfigurePanels(manager);
-        Assert.That(canvas.gameObject.activeInHierarchy, Is.True, "Startup must preserve the shared canvas");
-        Assert.That(gauge.gameObject.activeInHierarchy, Is.True);
-        Assert.That(minimap.gameObject.activeInHierarchy, Is.False);
-        navigation.SetMinimapVisible(true);
-        Assert.That(image.gameObject.activeInHierarchy, Is.True, "The optional map can be restored independently");
-    }
-
     private void Keys(params Key[] keys)
     {
         InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
@@ -467,11 +440,11 @@ public class PlayerInputPlayTests
         GameObject canvas = GameObject.Find("Controls Canvas");
         Assert.That(canvas, Is.Not.Null);
 
-        // Main menu: Start (Arduino), Start (Keyboard & Mouse), High Score, Credits, Exit.
+        // Main menu: START, START (MOUSE), HIGH SCORE, CREDITS (Esc closes the game).
         Button[] visible = canvas.GetComponentsInChildren<Button>();
         Assert.That(visible.Select(b => b.name), Is.EqualTo(new[]
-            { "START GAME (ARDUINO)", "START GAME (KEYBOARD & MOUSE)", "HIGH SCORE", "CREDITS", "EXIT" }));
-        Button arduino = visible[0], desktop = visible[1], highScore = visible[2], credits = visible[3], exit = visible[4];
+            { "START", "START (MOUSE)", "HIGH SCORE", "CREDITS" }));
+        Button arduino = visible[0], desktop = visible[1], highScore = visible[2], credits = visible[3];
         Func<string, bool> showing = text => canvas.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(text));
         if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             ScreenCapture.CaptureScreenshot("Logs/MainMenu.png");
@@ -497,13 +470,7 @@ public class PlayerInputPlayTests
         Assert.That(showing("Crystal Jellyfish"), Is.True, "Credits come from Resources/GameCredits.txt");
         canvas.GetComponentsInChildren<Button>().Single(b => b.name == "BACK").onClick.Invoke();
         yield return null;
-
-        exit.onClick.Invoke();
-        yield return null;
-        Assert.That(showing("QUIT THE GAME?"), Is.True, "Exit asks first");
-        canvas.GetComponentsInChildren<Button>().Single(b => b.name == "NO, GO BACK").onClick.Invoke();
-        yield return null;
-        Assert.That(canvas.GetComponentsInChildren<Button>().Length, Is.EqualTo(5), "Back on the main menu");
+        Assert.That(canvas.GetComponentsInChildren<Button>().Length, Is.EqualTo(4), "Back on the main menu");
 
         Canvas.ForceUpdateCanvases();
         var pointer = new PointerEventData(EventSystem.current)
@@ -522,8 +489,8 @@ public class PlayerInputPlayTests
         var steering = (TMP_Text)menuFields.FindProperty("steeringGuide").objectReferenceValue;
         var boost = (TMP_Text)menuFields.FindProperty("boostGuide").objectReferenceValue;
         yield return null;
-        Assert.That(steering.text, Does.Contain("W A S D"));
-        Assert.That(boost.text, Does.Contain("HOLD LEFT SHIFT"));
+        Assert.That(steering.text, Does.Contain("MOUSE"));
+        Assert.That(boost.text, Does.Contain("HOLD LEFT MOUSE"));
 
         // With an opening cutscene the guide is shown first; either way the game starts in the deep (Day).
         float deadline = Time.realtimeSinceStartup + 25f;
@@ -548,20 +515,19 @@ public class PlayerInputPlayTests
         Quaternion heading = shark.transform.rotation;
         Vector3 moveStart = shark.transform.position;
         Cursor.lockState = CursorLockMode.Locked;
-        // Editor and player updates use separate input buffers. Feed the held
-        // state into each update instead of letting an editor update consume it.
-        Action moveInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
-        InputSystem.onBeforeUpdate += moveInput;
+        // Desktop mode auto-swims forward without WASD keys.
+        Action idleInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+        InputSystem.onBeforeUpdate += idleInput;
         try
         {
             int movementFrame = Time.frameCount + 12;
             while (Time.frameCount < movementFrame) yield return null;
         }
-        finally { InputSystem.onBeforeUpdate -= moveInput; }
-        Assert.That(Vector3.Dot(shark.transform.position - moveStart, heading * Vector3.right), Is.GreaterThan(0f), "D must strafe right");
-        Assert.That(Quaternion.Angle(heading, shark.transform.rotation), Is.LessThan(0.1f), "D must not turn");
+        finally { InputSystem.onBeforeUpdate -= idleInput; }
+        Assert.That(Vector3.Dot(shark.transform.position - moveStart, heading * Vector3.forward), Is.GreaterThan(0f), "Desktop mode must auto-swim forward");
+        Assert.That(Mathf.Abs(Vector3.Dot(shark.transform.position - moveStart, heading * Vector3.right)), Is.LessThan(0.1f), "D must not strafe");
 
-        Action boostInput = () => InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.LeftShift));
+        Action boostInput = () => InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
         InputSystem.onBeforeUpdate += boostInput;
         try
         {
@@ -569,39 +535,20 @@ public class PlayerInputPlayTests
             while (Time.frameCount < boostFrame) yield return null;
         }
         finally { InputSystem.onBeforeUpdate -= boostInput; }
-        Assert.That(shark.BoostFraction, Is.GreaterThan(0f), "Holding Left Shift must boost");
+        Assert.That(shark.BoostFraction, Is.GreaterThan(0f), "Holding Left Mouse must boost");
         Assert.That(shark.Stamina01, Is.LessThan(1f), "Boosting uses stamina");
+        InputSystem.QueueStateEvent(mouse, new MouseState());
+        InputSystem.Update();
         var cameraBrain = Camera.main.GetComponent<Unity.Cinemachine.CinemachineBrain>();
         Assert.That(cameraBrain.enabled, Is.False, "Desktop follow camera owns the gameplay view");
         float previousYaw = shark.transform.eulerAngles.y;
-        Action aimInput = () => {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
-            InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(3f, 3f) });
-        };
+        Action aimInput = () => InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(3f, 3f) });
         InputSystem.onBeforeUpdate += aimInput;
         try { int until = Time.frameCount + 10; while (Time.frameCount < until) yield return null; }
         finally { InputSystem.onBeforeUpdate -= aimInput; }
         Assert.That(Mathf.DeltaAngle(previousYaw, shark.transform.eulerAngles.y), Is.GreaterThan(0f), "Mouse right aims right");
         Assert.That(shark.DesktopPitch, Is.GreaterThan(0f), "Mouse up aims upward");
         Assert.That(Camera.main.transform.forward.y, Is.GreaterThan(0f), "Camera follows upward aim");
-
-        Action releaseInput = () => {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
-            InputSystem.QueueStateEvent(mouse, new MouseState());
-        };
-        InputSystem.onBeforeUpdate += releaseInput;
-        try { int until = Time.frameCount + 4; while (Time.frameCount < until) yield return null; }
-        finally { InputSystem.onBeforeUpdate -= releaseInput; }
-        Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None), "Escape releases the cursor");
-        Assert.That(shark.CurrentSpeed, Is.Zero, "Releasing input stops desktop swimming");
-        Action captureInput = () => {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
-        };
-        InputSystem.onBeforeUpdate += captureInput;
-        try { int until = Time.frameCount + 4; while (Time.frameCount < until) yield return null; }
-        finally { InputSystem.onBeforeUpdate -= captureInput; }
-        Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked), "Click recaptures the cursor");
 
         InputSystem.RemoveDevice(keyboard);
         InputSystem.RemoveDevice(mouse);
@@ -612,7 +559,7 @@ public class PlayerInputPlayTests
         manager.ResetToTitle();
         yield return null;
         Assert.That(input.Mode, Is.EqualTo(PlayerInputProvider.ControlMode.Unselected));
-        Assert.That(canvas.GetComponentsInChildren<Button>().Length, Is.EqualTo(5), "Back on the main menu");
+        Assert.That(canvas.GetComponentsInChildren<Button>().Length, Is.EqualTo(4), "Back on the main menu");
         yield return new ExitPlayMode();
     }
 }

@@ -7,8 +7,23 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>Saves the gameplay HUD into the current scene so it can be edited before Play.</summary>
+[InitializeOnLoad]
 public static class GameplayHudSceneBuilder
 {
+    private const string AutoSyncRequest = "Temp/sync_hud_scene.request";
+
+    static GameplayHudSceneBuilder()
+    {
+        EditorApplication.delayCall += RunPendingAutoSync;
+    }
+
+    private static void RunPendingAutoSync()
+    {
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return;
+        if (!System.IO.File.Exists(AutoSyncRequest)) return;
+        System.IO.File.Delete(AutoSyncRequest);
+        Build();
+    }
     [MenuItem("SwitchShark/Apply Museum HUD Layout")]
     public static void UseBottomLayout()
     {
@@ -41,7 +56,12 @@ public static class GameplayHudSceneBuilder
         {
             if (menu.gameObject.scene != scene) continue;
             var guide = new SerializedObject(menu).FindProperty("controlGuide").objectReferenceValue as RectTransform;
-            if (guide != null) Undo.RegisterFullObjectHierarchyUndo(guide.gameObject, "Fit opening control guide");
+            if (guide != null)
+            {
+                Undo.RegisterFullObjectHierarchyUndo(guide.gameObject, "Fit opening control guide");
+                Transform titleCard = guide.parent != null ? guide.parent.Find("TitleCard") : null;
+                if (titleCard != null) Undo.RegisterFullObjectHierarchyUndo(titleCard.gameObject, "Style intro title card");
+            }
             menu.ApplyOpeningGuideLayout();
         }
 
@@ -49,9 +69,58 @@ public static class GameplayHudSceneBuilder
         if (!AssetDatabase.IsValidFolder("Assets/UI/HUD/Generated"))
             AssetDatabase.CreateFolder("Assets/UI/HUD", "Generated");
         var serialized = new SerializedObject(hud);
-        foreach (string field in new[] { "circleSprite", "ringSprite", "arrowSprite" })
+        foreach (string field in new[] { "circleSprite", "ringSprite", "arrowSprite", "companionBarSprite" })
             Persist(serialized.FindProperty(field).objectReferenceValue as Sprite, field);
         var root = serialized.FindProperty("root").objectReferenceValue as GameObject;
+        foreach (Transform child in root.transform.Cast<Transform>().ToArray())
+            if (child.name.Equals("MiniMap", System.StringComparison.OrdinalIgnoreCase))
+                Undo.DestroyObjectImmediate(child.gameObject);
+        foreach (var desktop in Object.FindObjectsByType<DesktopSwimCamera>(FindObjectsInactive.Include))
+        {
+            if (desktop.gameObject.scene != scene) continue;
+            var cameraFields = new SerializedObject(desktop);
+            cameraFields.FindProperty("lookHeight").floatValue = 0f;
+            cameraFields.FindProperty("framingY").floatValue = .28f;
+            cameraFields.ApplyModifiedProperties();
+        }
+        foreach (var shark in Object.FindObjectsByType<SharkRise>(FindObjectsInactive.Include))
+        {
+            if (shark.gameObject.scene != scene) continue;
+            var sharkFields = new SerializedObject(shark);
+            sharkFields.FindProperty("forwardSpeed").floatValue = 4.5f;
+            sharkFields.FindProperty("boostMultiplier").floatValue = 2f;
+            sharkFields.FindProperty("staminaDrainPerSecond").floatValue = 14f;
+            sharkFields.FindProperty("staminaRegenPerSecond").floatValue = 22f;
+            sharkFields.FindProperty("staminaRegenDelay").floatValue = 0.35f;
+            sharkFields.FindProperty("outOfBreathRecovery").floatValue = 0.22f;
+            sharkFields.ApplyModifiedProperties();
+        }
+        foreach (var swimFx in Object.FindObjectsByType<SharkSwimEffects>(FindObjectsInactive.Include))
+        {
+            if (swimFx.gameObject.scene != scene) continue;
+            var fxFields = new SerializedObject(swimFx);
+            fxFields.FindProperty("cruiseSpeed").floatValue = 4.5f;
+            fxFields.FindProperty("sedimentHeight").floatValue = 2.2f;
+            fxFields.ApplyModifiedProperties();
+        }
+        foreach (var swimAnim in Object.FindObjectsByType<SharkSwimAnimator>(FindObjectsInactive.Include))
+        {
+            if (swimAnim.gameObject.scene != scene) continue;
+            var animFields = new SerializedObject(swimAnim);
+            animFields.FindProperty("referenceSpeed").floatValue = 4.5f;
+            animFields.ApplyModifiedProperties();
+        }
+        foreach (var composer in Object.FindObjectsByType<Unity.Cinemachine.CinemachineRotationComposer>(FindObjectsInactive.Include))
+        {
+            if (composer.gameObject.scene != scene || composer.name != "3DBack") continue;
+            var cameraFields = new SerializedObject(composer);
+            var position = cameraFields.FindProperty("Composition.ScreenPosition");
+            if (position != null) position.vector2Value = new Vector2(0f,.22f);
+            cameraFields.ApplyModifiedProperties();
+        }
+        var statMaterial = serialized.FindProperty("companionStatMaterial").objectReferenceValue as Material;
+        if (statMaterial != null && !AssetDatabase.Contains(statMaterial))
+            AssetDatabase.CreateAsset(statMaterial, AssetDatabase.GenerateUniqueAssetPath("Assets/UI/HUD/Generated/CompanionStatText.mat"));
         if (source != null) RefreshOceanDepthTexture(source, hud.GetComponent<GameManager>());
         foreach (Image image in root.GetComponentsInChildren<Image>(true)) Persist(image.sprite, image.name);
         foreach (TMP_Text label in root.GetComponentsInChildren<TMP_Text>(true)) label.ForceMeshUpdate();

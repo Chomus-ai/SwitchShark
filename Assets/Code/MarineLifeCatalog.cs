@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// What each bought sea animal (Saltwater Fish URP Complete Pack, Assets/Saltwater fish/Prefabs) does in
-/// the game, and its size compared with the lantern shark. Real sizes are squeezed, because the game's
-/// ocean is small, but they keep their order (a great white is bigger than a tuna, and so on).
-///   Hunter    : sight hunters that dive into the twilight zone (DangerSpawner): alert by day, poor sight at night.
-///   OpenWater : harmless animals cruising the sunlit zone above the lantern shark (SunlitLife).
-///   Reef      : fish of the shallow reefs and rocky seabed (SunlitLife).
-/// None of them is food: lantern sharks eat small prey (krill, shrimp, lanternfish, small squid).
+/// What each sea animal does in the game, its size compared with the lantern shark,
+/// its biologically scaled cruising speed (relative to the lantern shark's 4.5 u/s cruise / 9.0 u/s 2x boost),
+/// and its food-web trophic level:
+///   0 = peaceful filter-feeding giant (whale shark, basking shark, manta ray)
+///   2 = small reef fish (grazers/prey for larger reef & pelagic carnivores)
+///   3 = mid-tier reef/open-water carnivore (hunts small fish; flees from apex predators)
+///   4 = large twilight sight hunter (hunts lantern shark & smaller fish)
+///   5 = apex pelagic shark (hunts lantern shark & smaller fish)
 /// </summary>
 public static class MarineLifeCatalog
 {
@@ -19,34 +20,59 @@ public static class MarineLifeCatalog
     {
         public Role role;
         public float size;    // length in lantern-shark lengths
-        public float speed;   // cruising speed (units/s) for scenery animals
+        public float speed;   // cruising speed (units/s)
+        public int trophic;   // food-web tier (0 = gentle giant, 2 = small reef, 3 = mid carnivore, 4-5 = big hunter/apex)
     }
 
     private static readonly Dictionary<string, Info> Table = new Dictionary<string, Info>(StringComparer.OrdinalIgnoreCase)
     {
-        // Sight hunters of the open ocean that dive into the twilight zone.
-        { "swordfish", H(5f) }, { "tuna", H(4f) }, { "marlin", H(5.5f) }, { "sailfish", H(5f) },
-        { "mako shark", H(5f) }, { "great white shark", H(7f) }, { "tiger shark", H(6f) },
-        { "barracuda", H(3f) }, { "wahoo", H(3.2f) }, { "dorado", H(2.6f) }, { "amberjack", H(3f) },
-        { "king fish", H(2.8f) }, { "leervis", H(2.8f) },
+        // Apex & large twilight sight hunters (DangerSpawner).
+        { "great white shark", H(7f, 3.6f, 5) }, { "tiger shark", H(6f, 3.4f, 5) },
+        { "mako shark", H(5f, 4.0f, 4) }, { "swordfish", H(5f, 4.0f, 4) },
+        { "marlin", H(5.5f, 4.0f, 4) }, { "sailfish", H(5f, 4.0f, 4) },
+        { "tuna", H(4f, 3.9f, 4) }, { "wahoo", H(3.2f, 3.8f, 4) },
+        { "barracuda", H(3f, 3.6f, 4) }, { "dorado", H(2.6f, 3.5f, 4) },
+        { "amberjack", H(3f, 3.3f, 4) }, { "king fish", H(2.8f, 3.4f, 4) },
+        { "leervis", H(2.8f, 3.3f, 4) },
 
-        // Harmless giants, turtles and big fish of the sunlit open water.
-        { "whale shark", O(9f, 1.2f) }, { "basking shark", O(8f, 1.1f) }, { "manta ray", O(5f, 1.4f) },
-        { "eagle ray", O(3f, 1.6f) }, { "green turtle", O(2.6f, 1f) }, { "leatherback", O(4f, 1.1f) },
-        { "loggerhead", O(2.8f, 1f) }, { "olive ridley", O(2.2f, 1f) }, { "tarpon", O(3.5f, 2f) },
-        { "striped bass", O(2f, 1.8f) },
+        // Harmless filter-feeding giants, sea turtles, rays, and active open-water carnivores (SunlitLife).
+        { "whale shark", O(9f, 1.6f, 0) }, { "basking shark", O(8f, 1.5f, 0) },
+        { "manta ray", O(5f, 1.8f, 0) }, { "eagle ray", O(3f, 2.0f, 3) },
+        { "green turtle", O(2.6f, 1.2f, 0) }, { "leatherback", O(4f, 1.5f, 0) },
+        { "loggerhead", O(2.8f, 1.2f, 0) }, { "olive ridley", O(2.2f, 1.2f, 0) },
+        { "tarpon", O(3.5f, 2.9f, 3) }, { "striped bass", O(2f, 2.6f, 3) },
 
-        // Reef and rocky-seabed fish of the shallows.
-        { "blue tang", R(0.7f) }, { "butterfly fish", R(0.5f) }, { "emperor angelfish", R(0.9f) },
-        { "queen angelfish", R(0.9f) }, { "lion fish", R(0.8f) }, { "parrot fish", R(1.2f) },
-        { "trigger fish", R(0.9f) }, { "humphead wrasse", R(3f) }, { "grouper", R(2.4f) },
-        { "coral grouper", R(1.6f) }, { "red snapper", R(1.6f) }, { "steenbras", R(2f) },
-        { "bream", R(0.8f) }, { "tripletail", R(1.2f) }, { "nurse shark", R(4f) },
+        // Reef fish: Tier 2 small reef fish (flee from carnivores) & Tier 3 reef predators (hunt Tier 2).
+        { "blue tang", R(1.1f, 1.5f, 2) }, { "butterfly fish", R(0.95f, 1.3f, 2) },
+        { "emperor angelfish", R(1.3f, 1.4f, 2) }, { "queen angelfish", R(1.3f, 1.4f, 2) },
+        { "parrot fish", R(1.6f, 1.6f, 2) }, { "trigger fish", R(1.3f, 1.5f, 2) },
+        { "bream", R(1.2f, 1.5f, 2) }, { "tripletail", R(1.6f, 1.6f, 2) },
+        { "lion fish", R(1.2f, 1.3f, 3) }, { "coral grouper", R(1.9f, 1.9f, 3) },
+        { "red snapper", R(1.9f, 2.1f, 3) }, { "steenbras", R(2.2f, 2.0f, 3) },
+        { "grouper", R(2.6f, 2.0f, 3) }, { "humphead wrasse", R(3.2f, 2.2f, 3) },
+        { "nurse shark", R(4f, 2.4f, 3) },
     };
 
-    private static Info H(float size) => new Info { role = Role.Hunter, size = size, speed = 3f };
-    private static Info O(float size, float speed) => new Info { role = Role.OpenWater, size = size, speed = speed };
-    private static Info R(float size) => new Info { role = Role.Reef, size = size, speed = 0.6f + 0.25f * size };
+    private static Info H(float size, float speed, int trophic) =>
+        new Info { role = Role.Hunter, size = size, speed = speed, trophic = trophic };
+    private static Info O(float size, float speed, int trophic) =>
+        new Info { role = Role.OpenWater, size = size, speed = speed, trophic = trophic };
+    private static Info R(float size, float speed, int trophic) =>
+        new Info { role = Role.Reef, size = size, speed = speed, trophic = trophic };
+
+    /// <summary>Biologically scaled cruising speed (u/s) for deep & twilight prey and residents.</summary>
+    public static float DeepSpeciesSpeed(string speciesName)
+    {
+        if (string.IsNullOrEmpty(speciesName)) return 2.0f;
+        string s = speciesName.ToLowerInvariant();
+        if (s.Contains("krill") || s.Contains("prawn") || s.Contains("shrimp")) return 1.5f;
+        if (s.Contains("lanternfish") || s.Contains("bristlemouth") || s.Contains("hatchet")) return 2.1f;
+        if (s.Contains("vampire")) return 1.7f;
+        if (s.Contains("squid") || s.StartsWith("squ")) return 2.6f;
+        if (s.Contains("eel")) return 1.9f;
+        if (s.Contains("barramundi")) return 2.4f;
+        return 2.0f;
+    }
 
     /// <summary>Looks an animal up by its prefab (or instance) name.</summary>
     public static bool TryGet(string name, out Info info) => Table.TryGetValue(Clean(name), out info);

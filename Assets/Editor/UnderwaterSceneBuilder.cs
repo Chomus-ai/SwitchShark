@@ -11,9 +11,9 @@ using UnityEngine.UI;
 ///   - Underwater Atmosphere: water colour, fog, light, caustics and marine snow change per zone
 ///   - Sea Surface: rippling surface seen from below
 ///   - Seabed Props: rocks, cold-water corals and sponges chosen per zone; Jellyfish drifting mid-water
-///   - HUD Canvas: minimap and depth gauge (top right), start prompt and controls card (bottom)
+///   - HUD Canvas: depth gauge, start prompt and controls card
 /// Menu: SwitchShark > Build Underwater Scene. Safe to run again: it replaces what it built before.
-/// Run SwitchShark > Build Ocean Floor first if the terrain changes (the minimap is drawn from it).
+/// Run SwitchShark > Build Ocean Floor first if the terrain changes.
 /// </summary>
 public static class UnderwaterSceneBuilder
 {
@@ -488,7 +488,7 @@ public static class UnderwaterSceneBuilder
     }
 
     // ---------------------------------------------------------------------
-    // HUD: minimap + depth gauge, top right
+    // HUD: depth gauge
     // ---------------------------------------------------------------------
 
     static void BuildHud(Terrain terrain, Transform shark)
@@ -508,18 +508,7 @@ public static class UnderwaterSceneBuilder
         var panelColor = new Color(0.02f, 0.06f, 0.1f, 0.55f);
         RectTransform topRight = Rect("TopRight", canvasGo.transform, new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(336f, 310f));
 
-        // Minimap
-        RectTransform frame = Rect("MiniMap", topRight, new Vector2(1f, 1f), Vector2.zero, new Vector2(236f, 236f));
-        Img(frame, panelColor);
-        RectTransform mapRect = Rect("Map", frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220f, 220f));
-        var map = mapRect.gameObject.AddComponent<RawImage>();
-        map.texture = MiniMapTexture(terrain);
-        map.raycastTarget = false;
-        RectTransform marker = Rect("SharkMarker", mapRect, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(22f, 22f));
-        Img(marker, new Color(1f, 0.55f, 0.2f), ArrowSprite());
-        Label("North", frame, "N", 16, new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(30f, 22f), TextAlignmentOptions.Center);
-
-        // Depth gauge, to the left of the map
+        // Depth gauge
         RectTransform depthPanel = Rect("DepthGauge", topRight, new Vector2(1f, 1f), new Vector2(-248f, 0f), new Vector2(88f, 236f));
         Img(depthPanel, panelColor);
         RectTransform gauge = Rect("Bar", depthPanel, new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(16f, 216f));
@@ -551,9 +540,6 @@ public static class UnderwaterSceneBuilder
         var hud = canvasGo.AddComponent<DepthHud>();
         var so = new SerializedObject(hud);
         so.FindProperty("shark").objectReferenceValue = shark;
-        so.FindProperty("mapArea").rectValue = new Rect(0f, 0f, PlaySize, PlaySize);
-        so.FindProperty("map").objectReferenceValue = mapRect;
-        so.FindProperty("sharkMarker").objectReferenceValue = marker;
         so.FindProperty("gauge").objectReferenceValue = gauge;
         so.FindProperty("depthMarker").objectReferenceValue = depthMarker;
         so.FindProperty("depthText").objectReferenceValue = depthText;
@@ -646,28 +632,6 @@ public static class UnderwaterSceneBuilder
     }
 
     /// <summary>Map of the play area's seabed coloured by zone, with hill shading and 2 m contour lines.</summary>
-    static Texture2D MiniMapTexture(Terrain terrain)
-    {
-        const int n = 256;
-        TerrainData data = terrain.terrainData;
-        var tex = new Texture2D(n, n, TextureFormat.RGB24, false);
-        var light = new Vector3(-0.5f, 0.8f, 0.4f).normalized;
-        for (int y = 0; y < n; y++)
-        for (int x = 0; x < n; x++)
-        {
-            float u = (x / (n - 1f) * PlaySize - terrain.transform.position.x) / data.size.x;
-            float v = (y / (n - 1f) * PlaySize - terrain.transform.position.z) / data.size.z;
-            float h = data.GetInterpolatedHeight(u, v) + terrain.transform.position.y;
-            Color c = h >= 12f ? Color.Lerp(new Color(0.42f, 0.72f, 0.70f), new Color(0.78f, 0.86f, 0.70f), Mathf.InverseLerp(12f, 17f, h))
-                    : h >= 6f ? Color.Lerp(new Color(0.08f, 0.24f, 0.45f), new Color(0.2f, 0.5f, 0.62f), Mathf.InverseLerp(6f, 12f, h))
-                    : Color.Lerp(new Color(0.02f, 0.05f, 0.16f), new Color(0.05f, 0.14f, 0.32f), Mathf.InverseLerp(0f, 6f, h));
-            float shade = Mathf.Lerp(0.7f, 1.15f, Mathf.Clamp01(Vector3.Dot(data.GetInterpolatedNormal(u, v), light)));
-            float contour = Mathf.Abs(h / 2f - Mathf.Round(h / 2f)) < 0.04f ? 0.75f : 1f;
-            tex.SetPixel(x, y, c * shade * contour);
-        }
-        return SavePng(tex, $"{UiFolder}/MiniMap.png", sprite: false);
-    }
-
     static Texture2D GaugeTexture()
     {
         var tex = new Texture2D(4, 192, TextureFormat.RGB24, false);

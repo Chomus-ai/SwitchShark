@@ -52,8 +52,7 @@ public class ControlModeMenu : MonoBehaviour
     private sealed class MenuItem
     {
         public string Text;
-        public Image Image;
-        public Outline Outline;
+        public OceanPanelGraphic Graphic;
         public TMP_Text Label;
         public TMP_Text Hint;
         public Func<bool, string> HintText;   // (highlighted) -> small line under the label
@@ -81,15 +80,23 @@ public class ControlModeMenu : MonoBehaviour
     private TMP_Text desktopBoostDiagram;
     private TMP_Text steeringNote, boostNote;
     private PlayerInputProvider.ControlMode displayedGuide = (PlayerInputProvider.ControlMode)(-1);
+    private LoopHud gameplayHud;
     private bool displayedHardwareConnected;
 
-    private static readonly Color PanelColor = new Color(0.02f, 0.06f, 0.1f, 0.92f);
-    private static readonly Color ButtonColor = new Color(0.06f, 0.17f, 0.24f, 1f);
-    private static readonly Color SelectedColor = new Color(0.08f, 0.42f, 0.48f, 1f);
-    private static readonly Color Ink = new Color(0.9f, 0.96f, 1f);
-    private static readonly Color Soft = new Color(0.72f, 0.84f, 0.92f);
+    private static readonly Color PanelTop = new Color(0.028f, 0.155f, 0.245f, 0.94f);
+    private static readonly Color PanelBot = new Color(0.008f, 0.042f, 0.090f, 0.96f);
+    private static readonly Color ButtonTop = new Color(0.045f, 0.195f, 0.295f, 0.95f);
+    private static readonly Color ButtonBot = new Color(0.015f, 0.082f, 0.155f, 0.97f);
+    private static readonly Color WellTop = new Color(0.007f, 0.042f, 0.082f, 0.86f);
+    private static readonly Color WellBot = new Color(0.003f, 0.020f, 0.048f, 0.92f);
+    private static readonly Color CyanAccent = new Color(0.28f, 0.88f, 0.98f, 1f);
+    private static readonly Color AquaAccent = new Color(0.26f, 0.92f, 0.76f, 1f);
+    private static readonly Color GoldAccent = new Color(0.98f, 0.84f, 0.42f, 1f);
+    private static readonly Color CoralAccent = new Color(1f, 0.52f, 0.42f, 1f);
+    private static readonly Color Ink = new Color(0.92f, 0.98f, 1f);
+    private static readonly Color Soft = new Color(0.70f, 0.86f, 0.95f);
     private const string Warn = "#FFB35A";
-    private const string DesktopHelp = "Mouse: look / aim    W / S: forward / back    A / D: strafe";
+    private const string DesktopHelp = "Move mouse: steer (auto-swim)";
 
     private const string FallbackCredits =
         "<b>reSURFACE</b>\nA lantern shark's night\nNUS College of Design and Engineering (CDE)\n" +
@@ -106,14 +113,15 @@ public class ControlModeMenu : MonoBehaviour
         }
 
         BuildMenu();
+        gameplayHud = gameManager.GetComponent<LoopHud>();
         if (arduinoStartPrompt != null) arduinoStartPrompt.SetActive(false);
         if (controlGuide != null)
         {
             // These share the original guide's CanvasGroup, so the existing intro
             // timing and fades apply to the desktop instructions too.
-            desktopSteeringDiagram = Label("Desktop steering", controlGuide, "W\nA    S    D\n+ MOUSE LOOK", 72f,
+            desktopSteeringDiagram = Label("Desktop steering", controlGuide, "MOVE\nMOUSE\nTO STEER", 72f,
                                             new Vector2(-460f, -100f), new Vector2(640f, 340f));
-            desktopBoostDiagram = Label("Desktop boost", controlGuide, "HOLD\nLEFT SHIFT", 64f,
+            desktopBoostDiagram = Label("Desktop boost", controlGuide, "HOLD\nLEFT MOUSE", 64f,
                                         new Vector2(460f, -100f), new Vector2(640f, 340f));
         }
         ApplyOpeningGuideLayout();
@@ -151,6 +159,13 @@ public class ControlModeMenu : MonoBehaviour
     // ------------------------------------------------------------------ input
     private void Update()
     {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        {
+            QuitGame();
+            return;
+        }
+
         if (canvasRoot == null || gameManager.CurrentState != GameState.Title)
         {
             hardwareWasConnected = input != null && input.HardwareConnected;
@@ -164,14 +179,13 @@ public class ControlModeMenu : MonoBehaviour
         int move = 0;
         bool choose = false, back = false, squeezed = false;
 
-        Keyboard keyboard = Keyboard.current;
         if (keyboard != null)
         {
             if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) move = -1;
             if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) move = 1;
             choose = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame ||
                      keyboard.spaceKey.wasPressedThisFrame;
-            back = keyboard.escapeKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame;
+            back = keyboard.backspaceKey.wasPressedThisFrame;
 
             if (page == Page.Main)
             {
@@ -302,10 +316,14 @@ public class ControlModeMenu : MonoBehaviour
                 {
                     MenuItem item = list[i];
                     bool on = i == highlighted;
-                    item.Image.color = on ? SelectedColor : ButtonColor;
-                    item.Outline.enabled = on;
-                    item.Label.text = on ? "> " + item.Text + " <" : item.Text;
-                    if (item.Hint != null) item.Hint.text = item.HintText(on);
+                    item.Graphic.Highlighted = on;
+                    item.Label.color = on ? Color.white : Ink;
+                    item.Label.text = item.Text;
+                    if (item.Hint != null)
+                    {
+                        item.Hint.text = item.HintText(on);
+                        item.Hint.color = on ? new Color(0.86f, 0.97f, 1f) : Soft;
+                    }
                 }
             if (mainFooter != null) mainFooter.text = FooterText();
         }
@@ -313,14 +331,14 @@ public class ControlModeMenu : MonoBehaviour
         GameState state = gameManager.CurrentState;
         bool playing = state == GameState.Intro || state == GameState.Rise ||
                        state == GameState.Eat || state == GameState.Return || state == GameState.Day;
-        playHint.gameObject.SetActive(playing);
+        playHint.gameObject.SetActive(playing && (state == GameState.Intro || gameplayHud == null || !gameplayHud.UsesCompanionHud));
         playHint.text = state == GameState.Intro
             ? "Watch the control guide before your journey begins."
             : input.UsingHardware && !input.HardwareConnected
             ? "Arduino disconnected. Reconnect the controller to continue steering."
             : input.UsingHardware
             ? "Arduino: tilt to steer  |  Hold the squeeze to dash (uses stamina)"
-            : DesktopHelp + "\nHold Left Shift: dash  |  Scroll: zoom  |  Esc: release mouse  |  Click: resume";
+            : DesktopHelp + "\nHold Left Mouse: dash  |  Scroll: zoom  |  Esc: quit";
 
         if (displayedGuide != input.Mode || displayedHardwareConnected != input.HardwareConnected)
             RefreshOpeningGuide();
@@ -333,7 +351,7 @@ public class ControlModeMenu : MonoBehaviour
             ? "<b>Arduino:</b> tilt up / down to choose  ·  squeeze to select"
             : $"<color={(blink ? "#FFFFFF" : Warn)}>Arduino not detected. Please check the USB cable and controller connection.</color>";
         return ShowTestingOptions
-            ? arduino + "\n<b>Keyboard:</b> Up / Down to choose  ·  Enter to select  ·  or click"
+            ? arduino + "\n<b>Keyboard:</b> Up / Down to choose  ·  Enter to select  ·  Esc to quit  ·  or click"
             : arduino;
     }
 
@@ -344,10 +362,10 @@ public class ControlModeMenu : MonoBehaviour
     }
 
     private string KeyboardStartHint(bool on) =>
-        on ? "<b>press Enter or click to start</b>" : "W A S D to swim  ·  hold Left Shift to dash";
+        on ? "<b>press Enter or click to start</b>" : "Move mouse to steer  ·  hold Left Mouse to dash";
 
     private string BackHint(bool on) =>
-        !on ? "" : input.HardwareConnected ? "squeeze to go back" : "Enter, Esc or click to go back";
+        !on ? "" : input.HardwareConnected ? "squeeze to go back" : "Enter, Backspace or click to go back";
 
     /// <summary>The top-10 board (HighScoreTable): rank, name, carbon stored, days survived.</summary>
     private static string HighScoreText()
@@ -356,21 +374,21 @@ public class ControlModeMenu : MonoBehaviour
         var text = new System.Text.StringBuilder();
         if (board.Count == 0)
         {
-            text.Append("\n\n<align=center>No high scores yet.\nBe the first to store carbon in the deep sea!</align>\n\n\n");
+            text.Append("\n\n\n<align=center><color=#B8E6F7>No high scores yet.\nBe the first to store carbon in the deep sea!</color></align>\n\n\n");
         }
         else
         {
-            text.Append("<size=70%><color=#B8D6EB>  #<pos=12%>NAME<pos=50%>CARBON STORED<pos=82%>DAYS</color></size>\n");
+            text.Append("<size=68%><color=#7CCCE8>  #<pos=13%>NAME<pos=50%>CARBON STORED<pos=82%>DAYS</color></size>\n");
             for (int i = 0; i < board.Count; i++)
             {
                 HighScoreTable.Entry e = board[i];
-                string top = i == 0 ? "<color=#FFD66B>" : "";
-                string end = i == 0 ? "</color>" : "";
-                text.Append($"{top}<b>{i + 1,3}</b><pos=12%>{e.name}<pos=50%>{end}<color=#73F299>~{e.carbon:0.0} g</color>" +
-                            $"<pos=82%>{top}{e.days}{end}\n");
+                string accent = i == 0 ? "<color=#FFD86B>" : i == 1 ? "<color=#DDF2FF>" : i == 2 ? "<color=#F5B682>" : "";
+                string end = accent.Length > 0 ? "</color>" : "";
+                text.Append($"{accent}<b>{i + 1,3}</b><pos=13%>{e.name}{end}<pos=50%><color=#73F299>~{e.carbon:0.0} g</color>" +
+                            $"<pos=82%>{accent}{e.days}{end}\n");
             }
         }
-        text.Append("\n<size=65%><color=#B8D6EB><align=center>Ranked by carbon stored in the deep, then days survived.\n" +
+        text.Append("\n<size=64%><color=#8EC4DC><align=center>Ranked by carbon stored in the deep, then days survived.\n" +
                     "Carbon is an estimate: about 0.5 g for each prey digested in the deep.</align></color></size>");
         return text.ToString();
     }
@@ -395,59 +413,170 @@ public class ControlModeMenu : MonoBehaviour
         if (steeringGuide != null)
         {
             steeringGuide.text = desktop
-                ? "LOOK WITH THE MOUSE\nMOVE WITH W A S D"
+                ? "MOVE THE MOUSE\nTO STEER"
                 : "TILT THE CONTROLLER\nTO STEER";
         }
         if (boostGuide != null)
         {
             boostGuide.text = desktop
-                ? "HOLD LEFT SHIFT\nTO BOOST"
+                ? "HOLD LEFT MOUSE\nTO BOOST"
                 : "HOLD THE SQUEEZE\nTO BOOST";
         }
-        if (steeringNote != null) steeringNote.text = desktop
-            ? "W / S: forward / back   \u00B7   A / D: strafe"
-            : "The shark swims forward automatically.";
-        if (boostNote != null) boostNote.text = "Boost uses stamina. Release to recover.";
+        if (steeringNote != null) steeringNote.text = "The shark swims forward automatically.";
+        if (boostNote != null) boostNote.text = "Save stamina to chase prey or escape predators. Release to recover.";
 
     }
 
-    /// <summary>Keep opening instructions inside two cards, independent of the display wall's width.</summary>
+    /// <summary>Keep opening intro and control instructions inside ocean-themed cards, independent of wall width.</summary>
     public void ApplyOpeningGuideLayout()
     {
         if (controlGuide == null) return;
-        RectTransform left = GuideCard("LeftBand", -460f);
-        RectTransform right = GuideCard("RightBand", 460f);
-        FitGuideText(steeringGuide, left, new Vector2(0f, 230f), new Vector2(720f, 112f), 36f, 28f);
-        FitGuideText(boostGuide, right, new Vector2(0f, 230f), new Vector2(720f, 112f), 36f, 28f);
-        FitGuideVisual(FindGuideElement("Steering Demo"), left, new Vector2(640f, 360f));
-        FitGuideVisual(FindGuideElement("Squeeze Demo"), right, new Vector2(640f, 360f));
-        FitGuideText(desktopSteeringDiagram, left, new Vector2(0f, -50f), new Vector2(640f, 340f), 64f, 44f);
-        FitGuideText(desktopBoostDiagram, right, new Vector2(0f, -50f), new Vector2(640f, 340f), 60f, 44f);
+        ApplyTitleCardOceanStyle();
+
+        RectTransform left = GuideCard("LeftBand", -460f, CyanAccent, 0f);
+        RectTransform right = GuideCard("RightBand", 460f, AquaAccent, 1.6f);
+        FitGuideText(steeringGuide, left, new Vector2(0f, 234f), new Vector2(700f, 108f), 36f, 26f);
+        FitGuideText(boostGuide, right, new Vector2(0f, 234f), new Vector2(700f, 108f), 36f, 26f);
+        if (steeringGuide != null) steeringGuide.color = new Color(0.86f, 0.98f, 1f);
+        if (boostGuide != null) boostGuide.color = new Color(0.86f, 1f, 0.95f);
+
+        EnsureWaveDivider(left, "Header divider", new Vector2(0f, 166f), new Vector2(520f, 16f), CyanAccent, 0f);
+        EnsureWaveDivider(right, "Header divider", new Vector2(0f, 166f), new Vector2(520f, 16f), AquaAccent, 1.2f);
+        EnsureGuideWell(left, "Display well", new Vector2(0f, -48f), new Vector2(680f, 386f), CyanAccent);
+        EnsureGuideWell(right, "Display well", new Vector2(0f, -48f), new Vector2(680f, 386f), AquaAccent);
+
+        FitGuideVisual(FindGuideElement("Steering Demo"), left, new Vector2(632f, 356f));
+        FitGuideVisual(FindGuideElement("Squeeze Demo"), right, new Vector2(632f, 356f));
+        FitGuideText(desktopSteeringDiagram, left, new Vector2(0f, -48f), new Vector2(620f, 320f), 62f, 42f);
+        FitGuideText(desktopBoostDiagram, right, new Vector2(0f, -48f), new Vector2(620f, 320f), 58f, 42f);
+        if (desktopSteeringDiagram != null) desktopSteeringDiagram.color = new Color(0.82f, 0.97f, 1f);
+        if (desktopBoostDiagram != null) desktopBoostDiagram.color = new Color(0.78f, 1f, 0.92f);
+
         steeringNote = left.Find("Steering note")?.GetComponent<TMP_Text>();
         if (steeringNote == null)
             steeringNote = Label("Steering note", left, "The shark swims forward automatically.", 22f, Vector2.zero, Vector2.zero);
         boostNote = right.Find("Boost note")?.GetComponent<TMP_Text>();
         if (boostNote == null)
-            boostNote = Label("Boost note", right, "Boost uses stamina. Release to recover.", 22f, Vector2.zero, Vector2.zero);
-        FitGuideText(steeringNote, left, new Vector2(0f, -280f), new Vector2(720f, 40f), 22f, 18f);
-        FitGuideText(boostNote, right, new Vector2(0f, -280f), new Vector2(720f, 40f), 22f, 18f);
+            boostNote = Label("Boost note", right, "Save stamina to chase prey or escape predators. Release to recover.", 22f, Vector2.zero, Vector2.zero);
+        FitGuideText(steeringNote, left, new Vector2(0f, -278f), new Vector2(700f, 42f), 22f, 17f);
+        FitGuideText(boostNote, right, new Vector2(0f, -278f), new Vector2(700f, 42f), 22f, 17f);
         steeringNote.color = boostNote.color = Soft;
         SetOpeningGuideText(input != null && input.Mode == PlayerInputProvider.ControlMode.KeyboardAndMouse);
     }
 
-    private RectTransform GuideCard(string name, float x)
+    private void ApplyTitleCardOceanStyle()
+    {
+        Transform parent = controlGuide.parent;
+        if (parent == null) return;
+        RectTransform titleCard = parent.Find("TitleCard") as RectTransform;
+        if (titleCard == null) return;
+
+        RectTransform band = titleCard.Find("Band") as RectTransform;
+        if (band != null)
+        {
+            PlaceGuideRect(band, new Vector2(0f, 35f), new Vector2(1460f, 550f));
+            if (band.TryGetComponent<Image>(out var oldImage))
+            {
+                oldImage.color = new Color(0f, 0f, 0f, 0f);
+                oldImage.enabled = false;
+                oldImage.raycastTarget = false;
+            }
+            EnsureOceanBackdrop(band, "OceanBanner", OceanPanelGraphic.PanelStyle.Banner, CyanAccent,
+                                new Color(0.026f, 0.16f, 0.255f, 0.92f), new Color(0.007f, 0.042f, 0.095f, 0.95f), 0.5f);
+            EnsureWaveDivider(band, "Title divider", new Vector2(0f, 76f), new Vector2(820f, 18f), CyanAccent, 0.3f);
+            band.SetAsFirstSibling();
+        }
+
+        TMP_Text title = titleCard.Find("Title")?.GetComponent<TMP_Text>();
+        if (title != null)
+        {
+            PlaceGuideRect(title.rectTransform, new Vector2(0f, 184f), new Vector2(1260f, 108f));
+            title.color = new Color(0.88f, 0.98f, 1f);
+            title.fontStyle = FontStyles.Bold;
+            title.characterSpacing = 2.5f;
+            title.alignment = TextAlignmentOptions.Center;
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 40f;
+            title.fontSizeMax = 72f;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.overflowMode = TextOverflowModes.Overflow;
+        }
+        TMP_Text subtitle = titleCard.Find("Subtitle")?.GetComponent<TMP_Text>();
+        if (subtitle != null)
+        {
+            PlaceGuideRect(subtitle.rectTransform, new Vector2(0f, -34f), new Vector2(1180f, 232f));
+            subtitle.color = new Color(0.80f, 0.93f, 0.99f);
+            subtitle.alignment = TextAlignmentOptions.Center;
+            subtitle.enableAutoSizing = true;
+            subtitle.fontSizeMin = 26f;
+            subtitle.fontSizeMax = 44f;
+            subtitle.textWrappingMode = TextWrappingModes.Normal;
+            subtitle.overflowMode = TextOverflowModes.Overflow;
+        }
+    }
+
+    private RectTransform GuideCard(string name, float x, Color accent, float wavePhase)
     {
         RectTransform card = controlGuide.Find(name) as RectTransform;
         if (card == null)
-        {
             card = Rect(name, controlGuide, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            card.gameObject.AddComponent<Image>();
+        PlaceGuideRect(card, new Vector2(x, -16f), new Vector2(812f, 656f));
+        if (card.TryGetComponent<Image>(out var background))
+        {
+            background.color = new Color(0f, 0f, 0f, 0f);
+            background.enabled = false;
+            background.raycastTarget = false;
         }
-        PlaceGuideRect(card, new Vector2(x, -20f), new Vector2(800f, 640f));
-        Image background = card.GetComponent<Image>();
-        background.color = new Color(0.015f, 0.06f, 0.09f, 0.9f);
-        background.raycastTarget = false;
+        EnsureOceanBackdrop(card, "OceanCard", OceanPanelGraphic.PanelStyle.Card, accent, PanelTop, PanelBot, wavePhase);
         return card;
+    }
+
+    private static OceanPanelGraphic EnsureOceanBackdrop(RectTransform parent, string name, OceanPanelGraphic.PanelStyle style,
+                                                         Color accent, Color top, Color bottom, float phase)
+    {
+        RectTransform child = parent.Find(name) as RectTransform;
+        if (child == null)
+        {
+            child = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            child.SetParent(parent, false);
+        }
+        child.anchorMin = Vector2.zero;
+        child.anchorMax = Vector2.one;
+        child.offsetMin = Vector2.zero;
+        child.offsetMax = Vector2.zero;
+        child.localScale = Vector3.one;
+        child.localRotation = Quaternion.identity;
+        child.SetAsFirstSibling();
+        OceanPanelGraphic gfx = child.GetComponent<OceanPanelGraphic>();
+        if (gfx == null) gfx = child.gameObject.AddComponent<OceanPanelGraphic>();
+        gfx.Configure(style, accent, top, bottom, pearls: true, phase: phase);
+        gfx.raycastTarget = false;
+        return gfx;
+    }
+
+    private static void EnsureGuideWell(RectTransform parent, string name, Vector2 position, Vector2 size, Color accent)
+    {
+        RectTransform well = parent.Find(name) as RectTransform;
+        if (well == null)
+            well = Rect(name, parent, new Vector2(0.5f, 0.5f), position, size);
+        PlaceGuideRect(well, position, size);
+        OceanPanelGraphic gfx = well.GetComponent<OceanPanelGraphic>();
+        if (gfx == null) gfx = well.gameObject.AddComponent<OceanPanelGraphic>();
+        gfx.Configure(OceanPanelGraphic.PanelStyle.Well, accent, WellTop, WellBot, pearls: false);
+        gfx.raycastTarget = false;
+        if (parent.childCount > 1) well.SetSiblingIndex(1);
+    }
+
+    private static void EnsureWaveDivider(RectTransform parent, string name, Vector2 position, Vector2 size, Color accent, float phase)
+    {
+        RectTransform div = parent.Find(name) as RectTransform;
+        if (div == null)
+            div = Rect(name, parent, new Vector2(0.5f, 0.5f), position, size);
+        PlaceGuideRect(div, position, size);
+        OceanPanelGraphic gfx = div.GetComponent<OceanPanelGraphic>();
+        if (gfx == null) gfx = div.gameObject.AddComponent<OceanPanelGraphic>();
+        gfx.Configure(OceanPanelGraphic.PanelStyle.WaveDivider, accent, PanelTop, PanelBot, pearls: true, phase: phase);
+        gfx.raycastTarget = false;
     }
 
     private RectTransform FindGuideElement(string name)
@@ -468,7 +597,7 @@ public class ControlModeMenu : MonoBehaviour
             if (size.x / size.y > aspect) size.x = size.y * aspect;
             else size.y = size.x / aspect;
         }
-        PlaceGuideRect(visual, new Vector2(0f, -50f), size);
+        PlaceGuideRect(visual, new Vector2(0f, -48f), size);
     }
 
     private static void FitGuideText(TMP_Text label, Transform card, Vector2 position, Vector2 size, float maximum, float minimum)
@@ -528,27 +657,30 @@ public class ControlModeMenu : MonoBehaviour
 
     private void BuildMainPage()
     {
-        // Museum Mode: START GAME (ARDUINO), HIGH SCORE, CREDITS. Testing: all five.
-        const float width = 600f, startHeight = 62f, itemHeight = 50f, gap = 10f;
+        // Museum Mode: START, HIGH SCORE, CREDITS. Testing adds START (MOUSE). Esc closes the game.
+        const float width = 656f, startHeight = 68f, itemHeight = 54f, gap = 12f;
         bool testing = ShowTestingOptions;
-        int count = testing ? 5 : 3;
-        float buttons = (testing ? 2 : 1) * startHeight + (testing ? 3 : 2) * itemHeight + (count - 1) * gap;
-        float footer = testing ? 62f : 36f;
-        RectTransform panel = PagePanel(Page.Main, "Main menu", new Vector2(width, 18f + 44f + 14f + buttons + 16f + footer + 14f));
+        int count = testing ? 4 : 3;
+        float buttons = (testing ? 2 : 1) * startHeight + 2 * itemHeight + (count - 1) * gap;
+        float footer = testing ? 62f : 38f;
+        RectTransform panel = PagePanel(Page.Main, "Main menu",
+            new Vector2(width, 28f + 46f + 22f + buttons + 16f + footer + 24f), CyanAccent, 0f);
 
-        float y = 18f;
-        TMP_Text heading = TopLabel(panel, "Heading", "MAIN MENU", 30f, ref y, 44f);
+        float y = 26f;
+        TMP_Text heading = TopLabel(panel, "Heading", "MAIN MENU", 32f, ref y, 44f);
         heading.fontStyle = FontStyles.Bold;
-        y += 14f;
+        heading.characterSpacing = 5f;
+        heading.color = new Color(0.86f, 0.98f, 1f);
+        TopWaveDivider(panel, ref y, 360f, CyanAccent, 0f);
 
-        AddItem(Page.Main, panel, "START GAME (ARDUINO)", ref y, startHeight, StartArduinoGame, ArduinoStartHint, true);
+        AddItem(Page.Main, panel, "START", ref y, startHeight, StartArduinoGame, ArduinoStartHint, true, 560f, AquaAccent);
         if (testing)
-            AddItem(Page.Main, panel, "START GAME (KEYBOARD & MOUSE)", ref y, startHeight, StartKeyboardGame, KeyboardStartHint, true);
-        highScoreIndex = AddItem(Page.Main, panel, "HIGH SCORE", ref y, itemHeight, () => ShowPage(Page.HighScore));
-        creditsIndex = AddItem(Page.Main, panel, "CREDITS", ref y, itemHeight, () => ShowPage(Page.Credits));
-        exitIndex = testing ? AddItem(Page.Main, panel, "EXIT", ref y, itemHeight, ChooseExit) : 0;
+            AddItem(Page.Main, panel, "START (MOUSE)", ref y, startHeight, StartKeyboardGame, KeyboardStartHint, true, 560f, AquaAccent);
+        highScoreIndex = AddItem(Page.Main, panel, "HIGH SCORE", ref y, itemHeight, () => ShowPage(Page.HighScore), null, false, 560f, CyanAccent);
+        creditsIndex = AddItem(Page.Main, panel, "CREDITS", ref y, itemHeight, () => ShowPage(Page.Credits), null, false, 560f, CyanAccent);
+        exitIndex = 0;
 
-        y += 16f - gap;
+        y += 14f - gap;
         mainFooter = TopLabel(panel, "Help", "", 18f, ref y, footer);
         mainFooter.color = Soft;
         mainFooter.enableAutoSizing = true;
@@ -558,60 +690,72 @@ public class ControlModeMenu : MonoBehaviour
 
     private void BuildHighScorePage()
     {
-        RectTransform panel = PagePanel(Page.HighScore, "High score", new Vector2(760f, 700f));
-        float y = 18f;
-        TMP_Text heading = TopLabel(panel, "Heading", "HIGH SCORE", 34f, ref y, 48f);
+        RectTransform panel = PagePanel(Page.HighScore, "High score", new Vector2(828f, 738f), GoldAccent, 0.9f);
+        float y = 26f;
+        TMP_Text heading = TopLabel(panel, "Heading", "HIGH SCORE", 36f, ref y, 48f);
         heading.fontStyle = FontStyles.Bold;
-        y += 6f;
-        highScoreBody = TopLabel(panel, "Scores", "", 28f, ref y, 520f);
+        heading.characterSpacing = 5f;
+        heading.color = new Color(1f, 0.93f, 0.72f);
+        TopWaveDivider(panel, ref y, 440f, GoldAccent, 0.6f);
+
+        RectTransform well = TopWell(panel, "Score well", ref y, 744f, 514f, CyanAccent);
+        highScoreBody = Label("Scores", well, "", 27f, Vector2.zero, new Vector2(692f, 476f));
         highScoreBody.alignment = TextAlignmentOptions.TopLeft;
         highScoreBody.enableAutoSizing = true;
         highScoreBody.fontSizeMin = 14f;
-        highScoreBody.fontSizeMax = 28f;
-        y += 10f;
-        AddItem(Page.HighScore, panel, "BACK", ref y, 62f, () => ShowPage(Page.Main), BackHint, false, 360f);
+        highScoreBody.fontSizeMax = 27f;
+
+        y += 16f;
+        AddItem(Page.HighScore, panel, "BACK", ref y, 64f, () => ShowPage(Page.Main), BackHint, false, 380f, CyanAccent);
     }
 
     private void BuildCreditsPage()
     {
-        RectTransform panel = PagePanel(Page.Credits, "Credits", new Vector2(1400f, 900f));
-        float y = 18f;
-        TMP_Text heading = TopLabel(panel, "Heading", "CREDITS", 34f, ref y, 48f);
+        RectTransform panel = PagePanel(Page.Credits, "Credits", new Vector2(1432f, 920f), AquaAccent, 1.8f);
+        float y = 24f;
+        TMP_Text heading = TopLabel(panel, "Heading", "CREDITS", 36f, ref y, 48f);
         heading.fontStyle = FontStyles.Bold;
-        y += 8f;
+        heading.characterSpacing = 6f;
+        heading.color = new Color(0.84f, 1f, 0.96f);
+        TopWaveDivider(panel, ref y, 520f, AquaAccent, 1.1f);
 
         TextAsset source = creditsText != null ? creditsText : Resources.Load<TextAsset>("GameCredits");
         string text = source != null ? source.text : null;
         string[] columns = SplitCredits(string.IsNullOrWhiteSpace(text) ? FallbackCredits : text);
-        const float columnHeight = 720f;
+        const float columnHeight = 708f;
         for (int c = 0; c < 2; c++)
         {
-            TMP_Text column = Label(c == 0 ? "Left column" : "Right column", panel, c < columns.Length ? columns[c] : "",
-                                    19f, Vector2.zero, new Vector2(660f, columnHeight));
-            RectTransform r = column.rectTransform;
-            r.anchorMin = r.anchorMax = new Vector2(0.5f, 1f);
-            r.pivot = new Vector2(0.5f, 1f);
-            r.anchoredPosition = new Vector2(c == 0 ? -345f : 345f, -y);
+            RectTransform well = Rect(c == 0 ? "Left well" : "Right well", panel, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(666f, columnHeight));
+            well.pivot = new Vector2(0.5f, 1f);
+            well.anchoredPosition = new Vector2(c == 0 ? -346f : 346f, -y);
+            OceanPanelGraphic wellGfx = well.gameObject.AddComponent<OceanPanelGraphic>();
+            wellGfx.Configure(OceanPanelGraphic.PanelStyle.Well, c == 0 ? CyanAccent : AquaAccent, WellTop, WellBot, pearls: false);
+            wellGfx.raycastTarget = false;
+
+            TMP_Text column = Label(c == 0 ? "Left column" : "Right column", well, c < columns.Length ? columns[c] : "",
+                                    19f, Vector2.zero, new Vector2(624f, columnHeight - 36f));
             column.alignment = TextAlignmentOptions.TopLeft;
             column.enableAutoSizing = true;
             column.fontSizeMin = 11f;
             column.fontSizeMax = 19f;
         }
-        y += columnHeight + 10f;
-        AddItem(Page.Credits, panel, "BACK", ref y, 62f, () => ShowPage(Page.Main), BackHint, false, 360f);
+        y += columnHeight + 16f;
+        AddItem(Page.Credits, panel, "BACK", ref y, 64f, () => ShowPage(Page.Main), BackHint, false, 380f, AquaAccent);
     }
 
     private void BuildConfirmExitPage()
     {
-        RectTransform panel = PagePanel(Page.ConfirmExit, "Confirm exit", new Vector2(560f, 262f));
-        float y = 18f;
-        TMP_Text heading = TopLabel(panel, "Heading", "QUIT THE GAME?", 32f, ref y, 46f);
+        RectTransform panel = PagePanel(Page.ConfirmExit, "Confirm exit", new Vector2(588f, 296f), CoralAccent, 2.4f);
+        float y = 26f;
+        TMP_Text heading = TopLabel(panel, "Heading", "QUIT THE GAME?", 32f, ref y, 44f);
         heading.fontStyle = FontStyles.Bold;
-        TMP_Text note = TopLabel(panel, "Note", "The game will close.", 18f, ref y, 30f);
+        heading.characterSpacing = 3f;
+        TopWaveDivider(panel, ref y, 320f, CoralAccent, 0.5f);
+        TMP_Text note = TopLabel(panel, "Note", "The game will close.", 18f, ref y, 28f);
         note.color = Soft;
-        y += 14f;
-        AddItem(Page.ConfirmExit, panel, "NO, GO BACK", ref y, 62f, () => ShowPage(Page.Main), BackHint, false, 420f);
-        AddItem(Page.ConfirmExit, panel, "YES, QUIT", ref y, 50f, QuitGame, null, false, 420f);
+        y += 12f;
+        AddItem(Page.ConfirmExit, panel, "NO, GO BACK", ref y, 62f, () => ShowPage(Page.Main), BackHint, false, 440f, CyanAccent);
+        AddItem(Page.ConfirmExit, panel, "YES, QUIT", ref y, 52f, QuitGame, null, false, 440f, CoralAccent);
     }
 
     /// <summary>Splits the credits at a line holding only |||, and drops // note lines.</summary>
@@ -631,54 +775,77 @@ public class ControlModeMenu : MonoBehaviour
     }
 
     // All pages sit in the same place: bottom centre, above the play hint.
-    private RectTransform PagePanel(Page owner, string name, Vector2 size)
+    private RectTransform PagePanel(Page owner, string name, Vector2 size, Color accent, float wavePhase)
     {
         RectTransform panel = Rect(name, canvasRoot.transform, new Vector2(0.5f, 0f), Vector2.zero, size);
         panel.pivot = new Vector2(0.5f, 0f);
-        panel.anchoredPosition = new Vector2(0f, 64f);
-        panel.gameObject.AddComponent<Image>().color = PanelColor;
+        panel.anchoredPosition = new Vector2(0f, 58f);
+        OceanPanelGraphic gfx = panel.gameObject.AddComponent<OceanPanelGraphic>();
+        gfx.Configure(OceanPanelGraphic.PanelStyle.Card, accent, PanelTop, PanelBot, pearls: true, phase: wavePhase);
+        gfx.raycastTarget = true;
         panel.gameObject.SetActive(false);
         pages[owner] = panel.gameObject;
         items[owner] = new List<MenuItem>();
         return panel;
     }
 
+    private static void TopWaveDivider(RectTransform panel, ref float y, float width, Color accent, float phase)
+    {
+        RectTransform div = Rect("Wave divider", panel, new Vector2(0.5f, 1f), new Vector2(0f, -y - 7f), new Vector2(width, 16f));
+        OceanPanelGraphic gfx = div.gameObject.AddComponent<OceanPanelGraphic>();
+        gfx.Configure(OceanPanelGraphic.PanelStyle.WaveDivider, accent, PanelTop, PanelBot, pearls: true, phase: phase);
+        gfx.raycastTarget = false;
+        y += 22f;
+    }
+
+    private static RectTransform TopWell(RectTransform panel, string name, ref float y, float width, float height, Color accent)
+    {
+        RectTransform well = Rect(name, panel, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(width, height));
+        well.pivot = new Vector2(0.5f, 1f);
+        well.anchoredPosition = new Vector2(0f, -y);
+        OceanPanelGraphic gfx = well.gameObject.AddComponent<OceanPanelGraphic>();
+        gfx.Configure(OceanPanelGraphic.PanelStyle.Well, accent, WellTop, WellBot, pearls: false);
+        gfx.raycastTarget = false;
+        y += height;
+        return well;
+    }
+
     /// <summary>A button placed down from the panel's top at 'y' (which then moves past it).</summary>
     private int AddItem(Page owner, RectTransform panel, string text, ref float y, float height, Action choose,
-                        Func<bool, string> hint = null, bool isStart = false, float width = 540f)
+                        Func<bool, string> hint = null, bool isStart = false, float width = 560f, Color? accentColor = null)
     {
         var size = new Vector2(width, height);
         RectTransform rect = Rect(text, panel, new Vector2(0.5f, 1f), Vector2.zero, size);
         rect.pivot = new Vector2(0.5f, 1f);
         rect.anchoredPosition = new Vector2(0f, -y);
-        y += height + 10f;
+        y += height + 12f;
 
-        Image image = rect.gameObject.AddComponent<Image>();
-        image.color = ButtonColor;
+        Color accent = accentColor ?? CyanAccent;
+        OceanPanelGraphic graphic = rect.gameObject.AddComponent<OceanPanelGraphic>();
+        graphic.Configure(OceanPanelGraphic.PanelStyle.Button, accent, ButtonTop, ButtonBot, pearls: true, phase: y * 0.015f);
+        graphic.raycastTarget = true;
+
         Button button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
+        button.targetGraphic = graphic;
+        button.transition = Selectable.Transition.None;
         // The menu moves the highlight itself (keyboard, tilt, pointer), not the UI navigation.
         button.navigation = new Navigation { mode = Navigation.Mode.None };
 
-        Outline outline = rect.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(0.55f, 0.95f, 1f, 1f);
-        outline.effectDistance = new Vector2(4f, -4f);
-        outline.enabled = false;
-
         var item = new MenuItem
         {
-            Text = text, Image = image, Outline = outline, HintText = hint, Choose = choose, IsStart = isStart,
-            Label = Label("Label", rect, text, 24f, Vector2.zero, new Vector2(width - 20f, 32f)),
+            Text = text, Graphic = graphic, HintText = hint, Choose = choose, IsStart = isStart,
+            Label = Label("Label", rect, text, 24f, Vector2.zero, new Vector2(width - 48f, 32f)),
         };
         item.Label.fontStyle = FontStyles.Bold;
+        item.Label.characterSpacing = 2.2f;
         item.Label.textWrappingMode = TextWrappingModes.NoWrap;
         item.Label.enableAutoSizing = true;
         item.Label.fontSizeMin = 16f;
         item.Label.fontSizeMax = 24f;
         if (hint != null)
         {
-            item.Label.rectTransform.anchoredPosition = new Vector2(0f, height * 0.5f - 22f);
-            item.Hint = Label("Hint", rect, "", 16f, new Vector2(0f, -height * 0.5f + 14f), new Vector2(width - 20f, 22f));
+            item.Label.rectTransform.anchoredPosition = new Vector2(0f, height * 0.5f - 23f);
+            item.Hint = Label("Hint", rect, "", 16f, new Vector2(0f, -height * 0.5f + 15f), new Vector2(width - 48f, 22f));
             item.Hint.color = Soft;
             item.Hint.enableAutoSizing = true;
             item.Hint.fontSizeMin = 11f;

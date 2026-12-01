@@ -37,7 +37,8 @@ public class SharkRise : MonoBehaviour
     [SerializeField, Range(10f, 85f)] private float desktopLookLimit = 70f;
 
     [Header("Forward movement")]
-    [SerializeField] private float forwardSpeed = 5f;
+    [Tooltip("Natural lanternshark (Etmopterus) cruising speed (~0.45 m/s in nature, scaled 10x for the game ocean).")]
+    [SerializeField] private float forwardSpeed = 4.5f;
 
     [Header("Steering (tilt left/right, or A / D)")]
     [Tooltip("Degrees per second at full tilt.")]
@@ -54,22 +55,22 @@ public class SharkRise : MonoBehaviour
     [Tooltip("Seconds of smoothing on the pitch angle. Same as Turn Smoothing so up/down reacts as fast as left/right.")]
     [SerializeField] private float pitchSmoothing = 0.15f;  // was 0.25
 
-    [Header("Boost (hold the squeeze / Left Shift) and stamina (the shark's breath)")]
-    [Tooltip("Extra speed while boosting at full strength.")]
-    [SerializeField] private float boostSpeedBonus = 4f;
+    [Header("Boost (hold the squeeze / Left Mouse) and stamina (the shark's breath)")]
+    [Tooltip("Speed multiplier at full boost (2.0 = 2x cruising speed, fast enough to catch prey and escape predators).")]
+    [SerializeField, Min(1f)] private float boostMultiplier = 2f;
     [Tooltip("Seconds for a boost to reach full strength after the squeeze / Shift goes down.")]
     [SerializeField, Min(0.01f)] private float boostRampUp = 0.2f;
     [Tooltip("Seconds for a boost to fade out after letting go (or running out of breath).")]
     [SerializeField, Min(0.01f)] private float boostRampDown = 0.5f;
     [SerializeField, Min(1f)] private float maxStamina = 100f;
-    [Tooltip("Stamina used per second while boosting. 100 / 30 = about 3.3 s of boost from full.")]
-    [SerializeField, Min(0f)] private float staminaDrainPerSecond = 30f;
-    [Tooltip("Stamina recovered per second while the squeeze / Shift is let go (breathing in).")]
-    [SerializeField, Min(0f)] private float staminaRegenPerSecond = 18f;
+    [Tooltip("Stamina used per second while boosting. 100 / 14 = about 7.1 s of boost from full.")]
+    [SerializeField, Min(0f)] private float staminaDrainPerSecond = 14f;
+    [Tooltip("Stamina recovered per second while boost is released (breathing in).")]
+    [SerializeField, Min(0f)] private float staminaRegenPerSecond = 22f;
     [Tooltip("Seconds after letting go before stamina starts to recover.")]
-    [SerializeField, Min(0f)] private float staminaRegenDelay = 0.5f;
+    [SerializeField, Min(0f)] private float staminaRegenDelay = 0.35f;
     [Tooltip("Out of breath at 0: no boost until stamina is back to this fraction of full.")]
-    [SerializeField, Range(0f, 1f)] private float outOfBreathRecovery = 0.3f;
+    [SerializeField, Range(0f, 1f)] private float outOfBreathRecovery = 0.22f;
 
     [Header("Visual flair (only used if 'Visual' is assigned)")]
     [Tooltip("Degrees of roll at full turn. Flip the sign if it leans the wrong way.")]
@@ -78,10 +79,10 @@ public class SharkRise : MonoBehaviour
 
     [Header("Health (hurt by dangers, healed by eating)")]
     [SerializeField] private float maxHealth = 100f;
-    [SerializeField] private float jellyfishDamage = 12f;
-    [SerializeField] private float predatorDamage = 25f;
-    [Tooltip("Health restored by each prey eaten (SharkEater calls Heal).")]
-    [SerializeField] private float healPerPrey = 12f;
+    [SerializeField] private float jellyfishDamage = 10f;
+    [SerializeField] private float predatorDamage = 10f;
+    [Tooltip("Health per prey at starting size. Growth reduces this by base food target / current target, so the required daily meals restore the same total HP.")]
+    [SerializeField] private float healPerPrey = 10f;
     [Tooltip("Old rule, off by default: lose health above the deep sea by day. Instead, sight-hunting " +
              "predators (DangerSpawner) hunt a shark that stays up in the daylight.")]
     [SerializeField] private bool daylightHurts = false;
@@ -94,7 +95,9 @@ public class SharkRise : MonoBehaviour
 
     [Header("Getting hurt (deep-sea dangers)")]
     [Tooltip("Seconds the shark is stunned (no control, slowed) after a sting or bite.")]
-    [SerializeField] private float stunDuration = 1.2f;
+    [SerializeField] private float stunDuration = 0.6f;
+    [Tooltip("Seconds protected from further bites and stings after a hit, including across swimming phases. Independent of the brief control stun.")]
+    [SerializeField, Min(0f)] private float hitProtectionDuration = 2.5f;
     [Tooltip("How hard a hit knocks the shark away and back down (units/s, fades out).")]
     [SerializeField] private float knockbackSpeed = 9f;
     [Tooltip("Where rocks rise above home depth, being this close to the seafloor also counts as 'in the deep'.")]
@@ -172,7 +175,12 @@ public class SharkRise : MonoBehaviour
     public float MaxHealth => maxHealth;
     /// <summary>0 = no health left, 1 = full.</summary>
     public float Health01 => maxHealth > 0f ? Mathf.Clamp01(Health / maxHealth) : 0f;
-    public float HealPerPrey => healPerPrey;
+    public float HealPerPrey => Mathf.Max(0f, healPerPrey) * (gameManager != null ? gameManager.PreyHealingMultiplier : 1f);
+    public float PredatorDamage => Mathf.Max(0f, predatorDamage);
+    public float JellyfishDamage => Mathf.Max(0f, jellyfishDamage);
+    public float HitStunDuration => Mathf.Max(0f, stunDuration);
+    public float HitProtectionDuration => Mathf.Max(HitStunDuration, hitProtectionDuration);
+    public bool IsHitProtected => IsStunned || Time.time < hitProtectionUntil;
 
     /// <summary>Fired when the shark is stung or bitten: (what hit it, health lost).</summary>
     public event System.Action<string, float> Hurt;
@@ -182,31 +190,36 @@ public class SharkRise : MonoBehaviour
     /// <summary>Restores health (called by SharkEater for each prey).</summary>
     public void Heal(float amount)
     {
+        // A meal arriving later in the same frame as a lethal hit must not revive the shark.
+        if (Health <= 0f || amount <= 0f) return;
         float before = Health;
         Health = Mathf.Min(maxHealth, Health + Mathf.Max(0f, amount));
         if (Health > before) Healed?.Invoke(Health - before);
     }
 
     private float stunRemaining;
+    private float hitProtectionUntil;
     private Vector3 knockVelocity;
 
     /// <summary>
     /// Called by a danger (jellyfish sting, predator bite). Knocks the shark away from 'source'
-    /// and back down, and takes control away for a moment. Ignored while already stunned.
+    /// and back down, and takes control away for a moment. One recovery window protects against all dangers.
     /// </summary>
     public void Hit(Vector3 source, string what)
     {
-        if (IsStunned) return;
+        if (Health <= 0f || IsHitProtected) return;
+        float damage = Mathf.Min(Health, what == "predator" ? PredatorDamage : JellyfishDamage);
+        if (damage <= 0f) return;
         Vector3 away = transform.position - source;
         away.y = 0f;
         away = away.sqrMagnitude > 0.001f ? away.normalized : -HorizontalForward();
         knockVelocity = (away + Vector3.down * 0.8f).normalized * knockbackSpeed;
-        stunRemaining = stunDuration;
+        stunRemaining = HitStunDuration;
+        hitProtectionUntil = Time.time + HitProtectionDuration;
         boostLevel = 0f;
         IsBoosting = false;
         HitsTaken++;
 
-        float damage = what == "predator" ? predatorDamage : jellyfishDamage;
         Health = Mathf.Max(0f, Health - damage);
         Hurt?.Invoke(what, damage);   // GameManager sends the shark home when Health reaches 0
     }
@@ -292,11 +305,13 @@ public class SharkRise : MonoBehaviour
 
     private void OnEnable()
     {
+        OceanEcosystem.Player = transform;
         if (gameManager != null) gameManager.StateChanged += HandleStateChanged;
     }
 
     private void OnDisable()
     {
+        if (OceanEcosystem.Player == transform) OceanEcosystem.Player = null;
         if (gameManager != null) gameManager.StateChanged -= HandleStateChanged;
     }
 
@@ -313,6 +328,7 @@ public class SharkRise : MonoBehaviour
         {
             // A new game starts in the deep (Day, 18:00): full health, level controls.
             Health = maxHealth;
+            hitProtectionUntil = 0f;
             HitsTaken = 0;
             smoothedTurn = 0f;
             pitchAngle = 0f;
@@ -451,7 +467,8 @@ public class SharkRise : MonoBehaviour
         }
 
         UpdateBoost(held, dt);
-        CurrentSpeed = forwardSpeed + boostSpeedBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
+        float boostBonus = forwardSpeed * Mathf.Max(0f, boostMultiplier - 1f);
+        CurrentSpeed = forwardSpeed + boostBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
 
         // --- Steering (left/right): tilt or A / D, smoothed. ---
         float turnInput = 0f;
@@ -499,16 +516,18 @@ public class SharkRise : MonoBehaviour
 
     private void UpdateDesktopSwimming(PlayerInputProvider desktop, float dt)
     {
-        Vector2 move = desktop.DesktopControlActive ? desktop.DesktopMove : Vector2.zero;
         Vector2 look = desktop.MouseLookDelta;
         transform.Rotate(0f, look.x, 0f, Space.World);
         pitchAngle = Mathf.Clamp(pitchAngle + look.y, -desktopLookLimit, desktopLookLimit);
-        smoothedTurn = dt > 0f ? Mathf.Clamp(look.x / (90f * dt) + move.x * 0.6f, -1f, 1f) : 0f;
-        UpdateBoost(move.sqrMagnitude > 0f && desktop.ActionHeld, dt);
-        float speed = forwardSpeed + boostSpeedBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
-        Vector3 velocity = DesktopDirection(transform.eulerAngles.y, pitchAngle, move) * speed;
-        CurrentSpeed = velocity.magnitude;
-        transform.position = ConstrainSwimPosition(transform.position + velocity * dt);
+        float rawTurn = dt > 0f ? Mathf.Clamp(look.x / (90f * dt), -1f, 1f) : 0f;
+        float kTurn = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, turnSmoothing));
+        smoothedTurn = Mathf.Lerp(smoothedTurn, rawTurn, kTurn);
+        // Auto-swim forward along the mouse-aimed direction (matching Arduino); hold Left Mouse to boost.
+        UpdateBoost(desktop.DesktopControlActive && desktop.ActionHeld, dt);
+        float boostBonus = forwardSpeed * Mathf.Max(0f, boostMultiplier - 1f);
+        CurrentSpeed = forwardSpeed + boostBonus * Mathf.SmoothStep(0f, 1f, boostLevel);
+        Vector3 direction = DesktopDirection(transform.eulerAngles.y, pitchAngle, Vector2.up);
+        transform.position = ConstrainSwimPosition(transform.position + direction * CurrentSpeed * dt);
         UpdateDaylightExposure(dt);
         UpdateVisual(smoothedTurn);
     }

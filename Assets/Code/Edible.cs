@@ -31,7 +31,11 @@ public class Edible : MonoBehaviour
     {
         if (IsEaten) return false;
         IsEaten = true;
+        OceanEcosystem.UnregisterPrey(this);
         Destroy(gameObject);
         return true;
     }
+
+    private void OnDisable() => OceanEcosystem.UnregisterPrey(this);
+    private void OnDestroy() => OceanEcosystem.UnregisterPrey(this);
 }

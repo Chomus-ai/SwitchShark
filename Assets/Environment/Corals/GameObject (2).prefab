@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 8809491816981197342}
   - component: {fileID: 2443258917262804789}
   - component: {fileID: 8934568306094504687}
+  - component: {fileID: 5614262802260578669}
   m_Layer: 0
   m_Name: GameObject (2)
   m_TagString: Untagged
@@ -112,3 +113,23 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 8.597984, y: 7.7959456, z: 8.670082}
   m_Center: {x: 10.324936, y: 3.8401024, z: 3.7915442}
+--- !u!205 &5614262802260578669
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 348392553901275493}
+  serializedVersion: 3
+  m_LocalReferencePoint: {x: 10.324936, y: 3.8401024, z: 3.791544}
+  m_Size: 8.670082
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.00001
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 2443258917262804789}
+  m_Enabled: 1
+  m_GlobalIlluminationLOD: 0

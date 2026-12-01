@@ -32,15 +32,19 @@ public class SharkSwimEffects : MonoBehaviour
     [Header("Sediment")]
     [Tooltip("Silt is kicked up when the belly is closer than this to the seabed.")]
     [SerializeField] private float sedimentHeight = 2.2f;
-    [SerializeField] private float sedimentRate = 26f;
-    [SerializeField] private Color shallowSilt = new Color(0.78f, 0.74f, 0.62f, 0.32f);
-    [SerializeField] private Color deepSilt = new Color(0.32f, 0.34f, 0.36f, 0.3f);
+    [SerializeField] private float sedimentRate = 22f;
+    [SerializeField] private Color shallowSilt = new Color(0.76f, 0.72f, 0.62f, 0.28f);
+    [SerializeField] private Color deepSilt = new Color(0.28f, 0.34f, 0.42f, 0.28f);
 
-    [Header("Tail wake")]
-    [SerializeField] private float wakeRate = 60f;
-    [SerializeField] private Color shallowWake = new Color(0.75f, 0.85f, 0.85f, 0.35f);
+    [Header("Ocean dust & slipstream")]
+    [SerializeField] private float oceanDustRate = 34f;
+    [SerializeField] private Color shallowOceanDust = new Color(0.76f, 0.86f, 0.94f, 0.28f);
+    [SerializeField] private Color deepOceanDust = new Color(0.45f, 0.62f, 0.78f, 0.32f);
+
+    [Header("Lanternshark belly photophores (deep-blue counter-illumination)")]
+    [SerializeField] private float photophoreRate = 18f;
     [ColorUsage(true, true)]
-    [SerializeField] private Color deepWake = new Color(0.3f, 2.2f, 2f, 1f);
+    [SerializeField] private Color photophoreGlow = new Color(0.18f, 0.58f, 1.45f, 0.78f);
 
     [Header("Water push")]
     [SerializeField] private float pushRadius = 1.4f;
@@ -49,19 +53,25 @@ public class SharkSwimEffects : MonoBehaviour
     [Header("Speed rush")]
     [SerializeField] private float fovKick = 6f;
 
-    private ParticleSystem silt, wake;
+    private ParticleSystem silt, wake, photophores;
     private ParticleSystemForceField push;
     private Transform root;
     private Vector3 lastPosition, velocity;
-    private float siltBudget, wakeBudget, rush, baseFov;
+    private float siltBudget, wakeBudget, photophoreBudget, rush, baseFov;
     private bool wasFast;
     private Camera cam;
     private Behaviour brain;
+    private DesktopSwimCamera desktopCamera;
+
+    /// <summary>Extra camera FOV degrees added during fast swimming / boost.</summary>
+    public float FovKickOffset => fovKick * Mathf.SmoothStep(0f, 1f, rush);
 
     private void Start()
     {
         if (shark == null) shark = GetComponent<SharkRise>();
+        desktopCamera = GetComponent<DesktopSwimCamera>();
         if (tail == null) tail = FindDeep(transform, "spine_11");
+        if (sedimentHeight <= 0.1f) sedimentHeight = 2.2f;
         cam = Camera.main;
         if (cam != null)
         {
@@ -76,8 +86,13 @@ public class SharkSwimEffects : MonoBehaviour
 
         // Effects live outside the shark so its tiny root scale doesn't shrink them.
         root = new GameObject("Shark Swim Effects").transform;
-        silt = MakeSystem("Sediment", dustMaterial, 2000, lifetime: new Vector2(4f, 7f), growTo: 3.2f, noise: 0.15f);
-        wake = MakeSystem("Tail Wake", glowMaterial != null ? glowMaterial : dustMaterial, 1500, lifetime: new Vector2(1.2f, 2.4f), growTo: 0.6f, noise: 0.35f);
+        silt = MakeSystem("Sediment", dustMaterial, 1600, lifetime: new Vector2(3.5f, 6.5f), growTo: 2.8f, noise: 0.16f, gravity: 0.004f);
+        // Realistic misty ocean dust & tiny buoyant slipstream micro-bubbles behind the tail.
+        wake = MakeSystem("Ocean Dust Wake", dustMaterial != null ? dustMaterial : glowMaterial, 1200,
+                          lifetime: new Vector2(1.4f, 2.8f), growTo: 1.35f, noise: 0.28f, gravity: -0.012f);
+        // Subtle ice-blue bioluminescent specks trailing from the lanternshark's ventral photophores.
+        photophores = MakeSystem("Lanternshark Photophores", glowMaterial != null ? glowMaterial : dustMaterial, 600,
+                                 lifetime: new Vector2(0.75f, 1.55f), growTo: 0.45f, noise: 0.22f, gravity: -0.004f);
 
         var pushGo = new GameObject("Water Push");
         pushGo.transform.SetParent(root, false);
@@ -85,7 +100,7 @@ public class SharkSwimEffects : MonoBehaviour
         push.shape = ParticleSystemForceFieldShape.Sphere;
         push.endRange = pushRadius;
 
-        foreach (ParticleSystem ps in new[] { marineSnow, wake })
+        foreach (ParticleSystem ps in new[] { marineSnow, wake, photophores })
         {
             if (ps == null) continue;
             var forces = ps.externalForces;
@@ -120,8 +135,9 @@ public class SharkSwimEffects : MonoBehaviour
 
         UpdateSediment(position, effort, deep, dt);
         UpdateWake(effort, fast, deep, dt);
+        UpdatePhotophores(effort, fast, deep, dt);
         UpdatePush(effort);
-        UpdateRush(fast, dt);
+        UpdateRush(fast, deep, dt);
     }
 
     private void UpdateSediment(Vector3 position, float effort, float deep, float dt)
@@ -154,19 +170,49 @@ public class SharkSwimEffects : MonoBehaviour
 
     private void UpdateWake(float effort, float fast, float deep, float dt)
     {
-        wakeBudget += wakeRate * (effort * effort + fast) * dt;
+        wakeBudget += oceanDustRate * (effort * effort + fast * 1.4f) * dt;
         Vector3 origin = tail != null ? tail.position : transform.position - transform.forward * 0.7f;
-        Color color = Color.Lerp(shallowWake, deepWake, deep);
+        Color color = Color.Lerp(shallowOceanDust, deepOceanDust, deep);
 
         while (wakeBudget >= 1f)
         {
             wakeBudget -= 1f;
+            bool bubble = Random.value < 0.25f;
+            Color tint = bubble
+                ? new Color(Mathf.Min(1f, color.r + 0.18f), Mathf.Min(1f, color.g + 0.14f), Mathf.Min(1f, color.b + 0.12f), color.a * 1.25f)
+                : color;
             wake.Emit(new ParticleSystem.EmitParams
             {
-                position = origin + Random.insideUnitSphere * 0.25f,
-                velocity = -transform.forward * Random.Range(0.05f, 0.3f) + Random.insideUnitSphere * 0.3f,
-                startSize = Random.Range(0.01f, 0.025f) * (1f + deep),
-                startColor = color,
+                position = origin + Random.insideUnitSphere * 0.28f,
+                velocity = -transform.forward * Random.Range(0.06f, 0.28f) + Vector3.up * (bubble ? 0.14f : 0.02f) + Random.insideUnitSphere * 0.22f,
+                startSize = bubble ? Random.Range(0.01f, 0.022f) : Random.Range(0.022f, 0.055f),
+                startColor = tint,
+                applyShapeToPosition = false,
+            }, 1);
+        }
+    }
+
+    private void UpdatePhotophores(float effort, float fast, float deep, float dt)
+    {
+        if (photophores == null) return;
+        float glowFactor = Mathf.Lerp(0.2f, 1f, deep) * (0.35f + 0.65f * effort + fast * 0.9f);
+        photophoreBudget += photophoreRate * glowFactor * dt;
+
+        while (photophoreBudget >= 1f)
+        {
+            photophoreBudget -= 1f;
+            // Ventral underside & flank photophore trail unique to a lanternshark.
+            Vector3 offset = transform.forward * Random.Range(-0.45f, 0.25f)
+                           + transform.right * Random.Range(-0.18f, 0.18f)
+                           - transform.up * Random.Range(0.04f, 0.14f);
+            Color tint = photophoreGlow;
+            tint.a *= Random.Range(0.55f, 1f) * Mathf.Lerp(0.45f, 1f, deep);
+            photophores.Emit(new ParticleSystem.EmitParams
+            {
+                position = transform.position + offset,
+                velocity = -transform.forward * Random.Range(0.05f, 0.2f) + Random.insideUnitSphere * 0.14f,
+                startSize = Random.Range(0.008f, 0.017f),
+                startColor = tint,
                 applyShapeToPosition = false,
             }, 1);
         }
@@ -180,30 +226,45 @@ public class SharkSwimEffects : MonoBehaviour
         push.rotationSpeed = 0.6f * effort;
     }
 
-    private void UpdateRush(float fast, float dt)
+    private void UpdateRush(float fast, float deep, float dt)
     {
         bool isFast = fast > 0.5f;
         if (isFast && !wasFast)
         {
-            // A burst of stirred water as the shark kicks off.
-            for (int i = 0; i < 40; i++)
+            Color dustTint = Color.Lerp(shallowOceanDust, deepOceanDust, deep);
+            dustTint.a = Mathf.Min(0.48f, dustTint.a * 1.4f);
+            // A burst of stirred ocean dust & fine micro-bubbles as the shark kicks off.
+            for (int i = 0; i < 24; i++)
                 wake.Emit(new ParticleSystem.EmitParams
                 {
-                    position = transform.position + Random.insideUnitSphere * 0.4f - transform.forward * 0.3f,
-                    velocity = Random.insideUnitSphere * 0.8f - transform.forward * 0.6f,
-                    startSize = Random.Range(0.02f, 0.06f),
+                    position = transform.position + Random.insideUnitSphere * 0.38f - transform.forward * 0.35f,
+                    velocity = Random.insideUnitSphere * 0.65f - transform.forward * 0.55f + Vector3.up * 0.08f,
+                    startSize = Random.Range(0.018f, 0.048f),
+                    startColor = dustTint,
                     applyShapeToPosition = false,
                 }, 1);
+            if (photophores != null)
+            {
+                for (int i = 0; i < 12; i++)
+                    photophores.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = transform.position + Random.insideUnitSphere * 0.3f - transform.up * 0.08f,
+                        velocity = Random.insideUnitSphere * 0.45f - transform.forward * 0.4f,
+                        startSize = Random.Range(0.01f, 0.02f),
+                        startColor = photophoreGlow,
+                        applyShapeToPosition = false,
+                    }, 1);
+            }
         }
         wasFast = isFast;
 
         rush = Mathf.MoveTowards(rush, fast, dt * 2f);
-        // Only when the camera isn't driven by Cinemachine (which sets its own lens).
-        if (cam != null && (brain == null || !brain.enabled))
-            cam.fieldOfView = baseFov + fovKick * Mathf.SmoothStep(0f, 1f, rush);
+        // Only when the camera isn't driven by Cinemachine or DesktopSwimCamera (which blends its own lens).
+        if (cam != null && (brain == null || !brain.enabled) && (desktopCamera == null || !desktopCamera.IsControlling))
+            cam.fieldOfView = baseFov + FovKickOffset;
     }
 
-    private ParticleSystem MakeSystem(string name, Material material, int max, Vector2 lifetime, float growTo, float noise)
+    private ParticleSystem MakeSystem(string name, Material material, int max, Vector2 lifetime, float growTo, float noise, float gravity)
     {
         var go = new GameObject(name);
         go.transform.SetParent(root, false);
@@ -216,7 +277,7 @@ public class SharkSwimEffects : MonoBehaviour
         main.startSpeed = 0f;
         main.maxParticles = max;
         main.playOnAwake = false;
-        main.gravityModifier = 0.002f; // settles very slowly
+        main.gravityModifier = gravity;
 
         var emission = ps.emission;
         emission.rateOverTime = 0f;

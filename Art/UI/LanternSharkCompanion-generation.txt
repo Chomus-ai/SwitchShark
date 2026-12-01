@@ -1,0 +1,7 @@
+Asset: Assets/Resources/UI/LanternSharkCompanion.png
+Tool: built-in image_gen, transparent_background=true.
+Reference/edit target: Assets/Resources/UI/LanternSharkHud.png.
+The blank face is intentional: Unity draws and animates the eyes and mouth.
+
+Prompt:
+Use case: precise-object-edit. Asset type: transparent Unity UI companion sprite. Input reference: preserve this lantern shark's identity, dark navy ocean-blue illustrated style, two dorsal fins each with a small spine, pointed snout, forked tail, cyan belly photophores. Redesign it into a slightly rounder and broader-bodied approachable museum-game companion, side profile facing RIGHT, full shark horizontal, all fins and tail visible with modest transparent padding. Make the FRONT HALF of the body just behind the gills broad and uncluttered, a smooth dark navy area that can later contain a circular sonar display. There must be NO radar, no UI, no text, no meters painted into the image. The head at the far right should be a clean smooth navy face WITHOUT ANY EYE OR MOUTH: deliberately leave the face blank because eyes, eyebrows, and mouth will be animated by the game engine. Keep gills behind the blank face, cyan photophores along the underside, subtle cyan outline glow. Keep a natural lantern shark shape: NO anglerfish lure, no lantern or lamp on head, no human limbs. Transparent background, no black rectangle, no scene, no bubbles. A single shark, not an expression sheet. Crisp polished flat shaded game illustration. Do not draw the thought bubble.

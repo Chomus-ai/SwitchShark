@@ -19,6 +19,9 @@ public class SharkBoundary : MonoBehaviour
     [SerializeField] private float minZ = -50f;
     [SerializeField] private float maxZ = 50f;
 
+    /// <summary>The same world rectangle used by persistent marine populations.</summary>
+    public Rect PlayArea => Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+
     [Header("Turning away")]
     [Tooltip("Turning starts this far inside the barrier and gets stronger toward it.")]
     [SerializeField] private float softMargin = 10f;

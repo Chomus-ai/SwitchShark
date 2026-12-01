@@ -86,7 +86,7 @@ public class PlayerInputProvider : ControllerInputProvider
 
     /// <summary>
     /// Hold to boost. Arduino: the squeeze is held (Space is the hidden backup).
-    /// Keyboard and mouse: Left Shift is held.
+    /// Keyboard and mouse: Left Mouse button is held (matching the Arduino squeeze).
     /// </summary>
     public override bool ActionHeld
     {
@@ -97,7 +97,9 @@ public class PlayerInputProvider : ControllerInputProvider
             if (UsingHardware)
                 return HardwareConnected &&
                        (hardwareInput.ActionHeld || (keyboard != null && keyboard.spaceKey.isPressed));
-            return keyboard != null && keyboard.leftShiftKey.isPressed;
+            if (gameManager != null && gameManager.CurrentState == GameState.Title) return false;
+            if (suppressBoostUntilRelease) return false;
+            return Mouse.current != null && Mouse.current.leftButton.isPressed;
         }
     }
 
@@ -113,7 +115,7 @@ public class PlayerInputProvider : ControllerInputProvider
 
     public override float Stillness => UsingHardware
         ? (HardwareConnected ? hardwareInput.Stillness : 0f)
-        : (Connected && DesktopMove.sqrMagnitude + MouseLookDelta.sqrMagnitude < 0.001f ? 1f : 0f);
+        : (Connected && MouseLookDelta.sqrMagnitude < 0.001f ? 1f : 0f);
 
     public override void ResetRock()
     {
@@ -132,9 +134,8 @@ public class PlayerInputProvider : ControllerInputProvider
     public bool DesktopControlActive => DesktopSwimming && Application.isFocused &&
         Cursor.lockState == CursorLockMode.Locked;
 
-    /// <summary>X = strafe, Y = forward/back. Diagonal input has the same speed as a single key.</summary>
-    public Vector2 DesktopMove => mode == ControlMode.KeyboardAndMouse
-        ? Vector2.ClampMagnitude(KeyboardMove(), 1f) : Vector2.zero;
+    /// <summary>Desktop mode auto-swims forward like Arduino; WASD keys are disabled.</summary>
+    public Vector2 DesktopMove => Vector2.zero;
 
     /// <summary>Mouse movement in degrees for this frame. No right-button hold or screen-edge steering.</summary>
     public Vector2 MouseLookDelta
@@ -149,30 +150,34 @@ public class PlayerInputProvider : ControllerInputProvider
         }
     }
 
-    private bool desktopWasSwimming, capturedCursor;
+    private bool desktopWasSwimming, capturedCursor, suppressBoostUntilRelease;
     private int suppressLookFrame = -1;
 
     private void Update()
     {
+        if (suppressBoostUntilRelease && (Mouse.current == null || !Mouse.current.leftButton.isPressed))
+            suppressBoostUntilRelease = false;
+
         bool swimming = DesktopSwimming;
         if (!swimming) ReleaseCursor();
-        else if (!desktopWasSwimming && Application.isFocused) CaptureCursor();
-        else if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ReleaseCursor();
+        else if (!desktopWasSwimming && Application.isFocused) CaptureCursor(false);
         else if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused &&
-                 Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) CaptureCursor();
+                 Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) CaptureCursor(true);
         desktopWasSwimming = swimming;
     }
 
-    private void CaptureCursor()
+    private void CaptureCursor(bool fromClick)
     {
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
         capturedCursor = true;
         suppressLookFrame = Time.frameCount; // Discard the click/warp delta on capture.
+        if (fromClick) suppressBoostUntilRelease = true;
     }
 
     private void ReleaseCursor()
     {
+        suppressBoostUntilRelease = false;
         if (!capturedCursor) return;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -181,16 +186,4 @@ public class PlayerInputProvider : ControllerInputProvider
 
     private void OnApplicationFocus(bool focused) { if (!focused) ReleaseCursor(); }
     private void OnDisable() => ReleaseCursor();
-
-    private static Vector2 KeyboardMove()
-    {
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null) return Vector2.zero;
-        float strafe = 0f, forward = 0f;
-        if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) strafe += 1f;
-        if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) strafe -= 1f;
-        if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) forward += 1f;
-        if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) forward -= 1f;
-        return new Vector2(strafe, forward);
-    }
 }

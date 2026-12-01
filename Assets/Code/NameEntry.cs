@@ -18,7 +18,7 @@ using UnityEngine.UI;
 public class NameEntry : MonoBehaviour
 {
     [Tooltip("Seconds of the GAME OVER screen before the name entry opens.")]
-    [SerializeField] private float showAfter = 3f;
+    [SerializeField] private float showAfter = 1.8f;
     [Tooltip("Saves automatically after this many seconds with no input (the player walked away).")]
     [SerializeField] private float idleTimeout = 45f;
     [Tooltip("Name used when nothing was entered.")]
@@ -36,19 +36,25 @@ public class NameEntry : MonoBehaviour
         new[] { DoneKey },
     };
 
-    private static readonly Color PanelColor = new Color(0.02f, 0.06f, 0.1f, 0.96f);
-    private static readonly Color KeyColor = new Color(0.06f, 0.17f, 0.24f, 1f);
-    private static readonly Color HighlightColor = new Color(0.08f, 0.42f, 0.48f, 1f);
-    private static readonly Color Ink = new Color(0.9f, 0.96f, 1f);
-    private static readonly Color Soft = new Color(0.72f, 0.84f, 0.92f);
-    private static readonly Color Good = new Color(0.45f, 0.95f, 0.6f);
+    private static readonly Color PanelTop = new Color(0.025f, 0.145f, 0.235f, 0.96f);
+    private static readonly Color PanelBot = new Color(0.007f, 0.04f, 0.088f, 0.98f);
+    private static readonly Color KeyTop = new Color(0.045f, 0.185f, 0.28f, 0.95f);
+    private static readonly Color KeyBot = new Color(0.016f, 0.082f, 0.155f, 0.97f);
+    private static readonly Color WellTop = new Color(0.005f, 0.032f, 0.068f, 0.96f);
+    private static readonly Color WellBot = new Color(0.002f, 0.016f, 0.04f, 0.98f);
+    private static readonly Color CyanAccent = new Color(0.28f, 0.88f, 0.98f, 1f);
+    private static readonly Color DoneAccent = new Color(0.28f, 0.92f, 0.64f, 1f);
+    private static readonly Color DeleteAccent = new Color(1f, 0.58f, 0.44f, 1f);
+    private static readonly Color Ink = new Color(0.92f, 0.98f, 1f);
+    private static readonly Color Soft = new Color(0.70f, 0.86f, 0.95f);
+    private static readonly Color Good = new Color(0.45f, 0.96f, 0.66f);
 
     private GameManager gm;
     private PlayerInputProvider input;
     private GameObject canvasRoot;
-    private TMP_Text scoreText, nameText, hintText;
-    private Image[][] keyImages;
-    private Outline[][] keyOutlines;
+    private TMP_Text titleText, scoreText, nameText, hintText;
+    private OceanPanelGraphic[][] keyGraphics;
+    private TMP_Text[][] keyLabels;
 
     private readonly StringBuilder typed = new StringBuilder();
     private bool pending, open;
@@ -207,13 +213,16 @@ public class NameEntry : MonoBehaviour
         row = col = rememberedCol = 0;
         pitchArmed = steerArmed = false;
         lastInput = Time.unscaledTime;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
         if (input != null) input.CalibrateHardwareTilt();   // the current hold counts as level
         if (Keyboard.current != null) Keyboard.current.onTextInput += HandleText;
+        if (titleText != null) titleText.text = rank == 1 ? "NEW HIGH SCORE!" : "ENTER YOUR NAME";
         scoreText.text = $"You are <b>#{rank}</b> on the board  ·  carbon stored <b><color=#73F299>~{carbon:0.0} g</color></b>  ·  <b>{days}</b> days survived";
         bool arduino = input != null && input.UsingHardware;
         hintText.text = arduino
             ? "<b>Tilt</b> to move  ·  <b>squeeze</b> to pick a letter  ·  pick <b>DONE</b> when finished"
-            : "Type your name and press <b>Enter</b>  ·  or use the arrow keys + Enter  ·  or click";
+            : "Click keys on the virtual keyboard  ·  or type your name and press <b>Enter</b>";
         canvasRoot.SetActive(true);
         Refresh();
     }
@@ -240,14 +249,17 @@ public class NameEntry : MonoBehaviour
         int left = HighScoreTable.MaxNameLength - typed.Length;
         string cursor = left > 0 ? (blink ? "_" : " ") : "";
         string rest = left > 1 ? new string('_', left - 1) : "";
-        nameText.text = $"<mspace=0.75em>{typed}<color=#73F299>{cursor}</color><color=#3A5566>{rest}</color></mspace>";
+        nameText.text = $"<mspace=0.75em>{typed}<color=#73F299>{cursor}</color><color=#2F5368>{rest}</color></mspace>";
 
         for (int r = 0; r < Layout.Length; r++)
             for (int c = 0; c < Layout[r].Length; c++)
             {
                 bool on = r == row && c == col;
-                keyImages[r][c].color = on ? HighlightColor : KeyColor;
-                keyOutlines[r][c].enabled = on;
+                keyGraphics[r][c].Highlighted = on;
+                string key = Layout[r][c];
+                if (key == DoneKey) keyLabels[r][c].color = on ? Color.white : Good;
+                else if (key == DeleteKey) keyLabels[r][c].color = on ? Color.white : new Color(1f, 0.76f, 0.66f);
+                else keyLabels[r][c].color = on ? Color.white : Ink;
             }
     }
 
@@ -265,34 +277,46 @@ public class NameEntry : MonoBehaviour
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         scaler.matchWidthOrHeight = 1f;
 
-        const float keyW = 104f, keyH = 66f, gap = 12f;
+        const float keyW = 108f, keyH = 66f, gap = 12f;
         float gridW = 7 * keyW + 6 * gap;
-        RectTransform panel = Rect("Name entry", canvasRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 720f));
-        panel.gameObject.AddComponent<Image>().color = PanelColor;
+        RectTransform panel = Rect("Name entry", canvasRoot.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1010f, 756f));
+        OceanPanelGraphic panelBg = panel.gameObject.AddComponent<OceanPanelGraphic>();
+        panelBg.Configure(OceanPanelGraphic.PanelStyle.Card, DoneAccent, PanelTop, PanelBot, pearls: true, phase: 0.4f);
+        panelBg.raycastTarget = true;
 
-        float y = 22f;
-        TMP_Text title = Top(panel, "Title", "NEW HIGH SCORE!", 46f, ref y, 58f);
-        title.fontStyle = FontStyles.Bold;
-        title.color = Good;
-        scoreText = Top(panel, "Score", "", 24f, ref y, 38f);
+        float y = 26f;
+        titleText = Top(panel, "Title", "ENTER YOUR NAME", 44f, ref y, 54f);
+        titleText.fontStyle = FontStyles.Bold;
+        titleText.color = Good;
+        titleText.characterSpacing = 3f;
+
+        RectTransform divider = Rect("Wave divider", panel, new Vector2(0.5f, 1f), new Vector2(0f, -y - 6f), new Vector2(540f, 16f));
+        OceanPanelGraphic dividerGfx = divider.gameObject.AddComponent<OceanPanelGraphic>();
+        dividerGfx.Configure(OceanPanelGraphic.PanelStyle.WaveDivider, DoneAccent, PanelTop, PanelBot, pearls: true, phase: 0.2f);
+        dividerGfx.raycastTarget = false;
+        y += 18f;
+
+        scoreText = Top(panel, "Score", "", 22f, ref y, 36f);
         scoreText.color = Soft;
         y += 10f;
 
-        RectTransform nameBox = Rect("Name box", panel, new Vector2(0.5f, 1f), new Vector2(0f, -y), new Vector2(620f, 92f));
+        RectTransform nameBox = Rect("Name box", panel, new Vector2(0.5f, 1f), new Vector2(0f, -y), new Vector2(640f, 92f));
         nameBox.pivot = new Vector2(0.5f, 1f);
         nameBox.anchoredPosition = new Vector2(0f, -y);
-        nameBox.gameObject.AddComponent<Image>().color = new Color(0f, 0.02f, 0.05f, 1f);
-        nameText = Label("Name", nameBox, "", 62f, Vector2.zero, new Vector2(600f, 90f));
+        OceanPanelGraphic nameBg = nameBox.gameObject.AddComponent<OceanPanelGraphic>();
+        nameBg.Configure(OceanPanelGraphic.PanelStyle.Well, CyanAccent, WellTop, WellBot, pearls: false);
+        nameBg.raycastTarget = false;
+        nameText = Label("Name", nameBox, "", 60f, Vector2.zero, new Vector2(600f, 88f));
         nameText.fontStyle = FontStyles.Bold;
         y += 92f + 22f;
 
-        keyImages = new Image[Layout.Length][];
-        keyOutlines = new Outline[Layout.Length][];
+        keyGraphics = new OceanPanelGraphic[Layout.Length][];
+        keyLabels = new TMP_Text[Layout.Length][];
         for (int r = 0; r < Layout.Length; r++)
         {
             int count = Layout[r].Length;
-            keyImages[r] = new Image[count];
-            keyOutlines[r] = new Outline[count];
+            keyGraphics[r] = new OceanPanelGraphic[count];
+            keyLabels[r] = new TMP_Text[count];
             for (int c = 0; c < count; c++)
             {
                 float w = count == 1 ? gridW : keyW;
@@ -301,18 +325,22 @@ public class NameEntry : MonoBehaviour
                 RectTransform rect = Rect(key, panel, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(w, keyH));
                 rect.pivot = new Vector2(0.5f, 1f);
                 rect.anchoredPosition = new Vector2(x, -y);
-                Image image = rect.gameObject.AddComponent<Image>();
-                image.color = KeyColor;
+
+                Color keyAccent = key == DoneKey ? DoneAccent : key == DeleteKey ? DeleteAccent : CyanAccent;
+                OceanPanelGraphic gfx = rect.gameObject.AddComponent<OceanPanelGraphic>();
+                gfx.Configure(OceanPanelGraphic.PanelStyle.Button, keyAccent, KeyTop, KeyBot,
+                              pearls: key == DoneKey, phase: (r * 0.7f + c * 0.35f));
+                gfx.raycastTarget = true;
+
                 Button button = rect.gameObject.AddComponent<Button>();
-                button.targetGraphic = image;
+                button.targetGraphic = gfx;
+                button.transition = Selectable.Transition.None;
                 button.navigation = new Navigation { mode = Navigation.Mode.None };
-                Outline outline = rect.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color(0.55f, 0.95f, 1f, 1f);
-                outline.effectDistance = new Vector2(4f, -4f);
-                outline.enabled = false;
-                TMP_Text label = Label("Label", rect, key, key.Length > 1 ? 24f : 34f, Vector2.zero, new Vector2(w, keyH));
+
+                TMP_Text label = Label("Label", rect, key, key.Length > 1 ? 24f : 34f, Vector2.zero, new Vector2(w - 10f, keyH));
                 label.fontStyle = FontStyles.Bold;
-                if (key == DoneKey) label.color = Good;
+                if (key == DoneKey) { label.color = Good; label.characterSpacing = 4f; }
+                else if (key == DeleteKey) label.color = new Color(1f, 0.76f, 0.66f);
 
                 int kr = r, kc = c;
                 button.onClick.AddListener(() => { row = kr; col = kc; Touched(); Type(key); });
@@ -321,14 +349,14 @@ public class NameEntry : MonoBehaviour
                 enter.callback.AddListener(_ => { row = kr; col = kc; Touched(); });
                 trigger.triggers.Add(enter);
 
-                keyImages[r][c] = image;
-                keyOutlines[r][c] = outline;
+                keyGraphics[r][c] = gfx;
+                keyLabels[r][c] = label;
             }
             y += keyH + gap;
         }
 
         y += 6f;
-        hintText = Top(panel, "Hint", "", 20f, ref y, 50f);
+        hintText = Top(panel, "Hint", "", 20f, ref y, 46f);
         hintText.color = Soft;
         hintText.enableAutoSizing = true;
         hintText.fontSizeMin = 12f;

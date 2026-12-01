@@ -51,6 +51,16 @@ public class SharkAnimationController : MonoBehaviour
         return true;
     }
 
+    /// Starts (or cleanly restarts) the bite clip immediately, e.g. when eating several prey in quick succession.
+    public void ForceFeed()
+    {
+        if (!isActiveAndEnabled || animator == null || animator.runtimeAnimatorController == null) return;
+        if (Feed()) return;
+        feedingRequested = false;
+        animator.ResetTrigger(Eat);
+        animator.CrossFadeInFixedTime("Eat", 0.04f, 0, 0f);
+    }
+
     void OnDisable()
     {
         feedingRequested = false;

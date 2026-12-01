@@ -2,39 +2,53 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The busy sunlit ocean above the lantern shark's dark home (Saltwater Fish pack, see MarineLifeCatalog):
-///   Open water : whale sharks, basking sharks, rays, turtles, tarpon... cruise the sunlit zone.
-///   Reef       : angelfish, groupers, parrotfish, nurse sharks... stay close to shallow seabed.
-/// Scenery only - harmless and not food. Animals appear around the shark (out of sight), wander slowly
-/// and are removed when far away. GameManager adds this automatically; the models come from its
-/// Marine Life list (filled from the pack in the editor).
+/// The busy sunlit & reef ocean above the lantern shark's dark home (Saltwater Fish pack, MarineLifeCatalog):
+///   Tier 0 (Gentle giants)    : whale sharks, basking sharks, manta rays, sea turtles cruise peacefully.
+///   Tier 2 (Small reef fish)  : tangs, butterflyfish, angelfish, bream... graze & flee from nearby carnivores.
+///   Tier 3 (Mid carnivores)   : groupers, snappers, wrasse, tarpon, bass, nurse sharks... hunt smaller fish
+///                               with lock-on chases, occasional target switches or early give-ups, and flee
+///                               from larger apex predators.
+/// Populations replenish naturally over time so the living food web never empties the ocean.
 /// </summary>
 public class SunlitLife : MonoBehaviour
 {
-    [SerializeField] private int maxOpenWater = 8;
-    [SerializeField] private int maxReef = 14;
-    [SerializeField] private float spawnInterval = 1.2f;
-    [Tooltip("Horizontal distance from the shark where animals appear (beyond what it can see clearly).")]
-    [SerializeField] private Vector2 spawnDistance = new Vector2(28f, 60f);
-    [SerializeField] private float despawnDistance = 90f;
-    [Tooltip("Reef fish appear only over seabed at least this high (world Y): the shallows.")]
-    [SerializeField] private float reefMinSeabedY = 78f;
+    [Tooltip("Whole-level population, not a crowd following the player.")]
+    [SerializeField, Min(0)] private int maxOpenWater = 160;
+    [SerializeField, Min(0)] private int maxReef = 160;
+    [Tooltip("Seconds between replacement attempts for each population after the initial world fill.")]
+    [SerializeField, Min(0.1f)] private float spawnInterval = 0.6f;
+    [Tooltip("Minimum separation between scenery animals when they first appear.")]
+    [SerializeField, Min(0f)] private float spawnSpacing = 8f;
+    [Tooltip("Reef fish appear over seabed/ridges at least this high (world Y): upper slopes and shallows.")]
+    [SerializeField] private float reefMinSeabedY = 45f;
 
     private class Animal
     {
         public Transform t;
-        public bool reef;
-        public float speed, yaw, targetYaw, turnTimer, size;
+        public CreatureAnimator anim;
+        public bool reef, avoiding, alive = true;
+        public int trophic; // 0 = gentle giant, 2 = small reef prey, 3 = mid carnivore
+        public float speed, speedMult = 1f, yaw, targetYaw, turnTimer, size;
+        public float nextSenseTime, fleeUntil, targetLockUntil, nextRollTime, nextHuntAllowed, chaseTime;
+        public float fleeYaw;
+        public Animal huntTarget;
     }
 
     private GameManager gm;
-    private Transform sharkT;
     private Transform parent;
+    private Rect worldBounds;
     private float sharkLength = 1f;
     private readonly List<GameObject> openWater = new List<GameObject>();
     private readonly List<GameObject> reef = new List<GameObject>();
     private readonly List<Animal> animals = new List<Animal>();
-    private float nextSpawn;
+    private float nextOpenSpawn, nextReefSpawn;
+    private int openCell, reefCell, openSeedAttempts, reefSeedAttempts;
+    private bool wasSwimming, seedReefNext;
+
+    public int OpenWaterCount { get; private set; }
+    public int ReefCount { get; private set; }
+    public int OpenWaterTarget => Mathf.Max(0, maxOpenWater);
+    public int ReefTarget => Mathf.Max(0, maxReef);
 
     private static float SunlitTopOfTwilight => OceanZones.TwilightTopY;   // above the lantern shark's ceiling
 
@@ -51,65 +65,109 @@ public class SunlitLife : MonoBehaviour
         }
         if (openWater.Count == 0 && reef.Count == 0) { enabled = false; return; }
 
-        sharkT = gm.Shark.transform;
+        worldBounds = OceanHabitat.BoundsFor(gm.Shark);
         sharkLength = Mathf.Max(0.2f, MeshMeasure.Length(gm.Shark.gameObject));
         parent = new GameObject("Sunlit Life").transform;
     }
+
+    private void OnDestroy() => ClearAll();
 
     private void Update()
     {
         GameState s = gm.CurrentState;
         bool swimming = s == GameState.Rise || s == GameState.Eat || s == GameState.Return || s == GameState.Day;
-        if (!swimming) { if (animals.Count > 0) ClearAll(); return; }
-
-        if (Time.time >= nextSpawn)
+        if (!swimming)
         {
-            nextSpawn = Time.time + spawnInterval;
-            int open = 0;
-            foreach (Animal a in animals) if (!a.reef) open++;
-            if (open < maxOpenWater && openWater.Count > 0) TrySpawn(false);
-            if (animals.Count - open < maxReef && reef.Count > 0) TrySpawn(true);
+            if (wasSwimming || animals.Count > 0) ClearAll();
+            wasSwimming = false;
+            return;
+        }
+        if (!wasSwimming)
+        {
+            openSeedAttempts = OpenWaterTarget * 2;
+            reefSeedAttempts = ReefTarget * 2;
+            openCell = Random.Range(0, Mathf.Max(1, OpenWaterTarget));
+            reefCell = Random.Range(0, Mathf.Max(1, ReefTarget));
+            nextOpenSpawn = nextReefSpawn = Time.time;
+            wasSwimming = true;
         }
 
         float dt = Time.deltaTime;
+        float now = Time.time;
+        OpenWaterCount = ReefCount = 0;
         for (int i = animals.Count - 1; i >= 0; i--)
         {
             Animal a = animals[i];
-            if (a.t == null) { animals.RemoveAt(i); continue; }
-            Vector3 flat = a.t.position - sharkT.position;
-            flat.y = 0f;
-            if (flat.magnitude > despawnDistance) { Destroy(a.t.gameObject); animals.RemoveAt(i); continue; }
-            Swim(a, dt);
+            if (!a.alive || a.t == null)
+            {
+                if (a.t != null)
+                {
+                    if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                    Destroy(a.t.gameObject);
+                }
+                animals.RemoveAt(i);
+                continue;
+            }
+            if (!Swim(a, dt, now))
+            {
+                if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                Destroy(a.t.gameObject);
+                animals.RemoveAt(i);
+                continue;
+            }
+            if (a.reef) ReefCount++; else OpenWaterCount++;
+        }
+
+        if (OpenWaterCount >= OpenWaterTarget || openWater.Count == 0) openSeedAttempts = 0;
+        if (ReefCount >= ReefTarget || reef.Count == 0) reefSeedAttempts = 0;
+        for (int attempt = 0; attempt < 16 && (openSeedAttempts > 0 || reefSeedAttempts > 0); attempt++)
+        {
+            bool isReef = reefSeedAttempts > 0 && (seedReefNext || openSeedAttempts == 0);
+            seedReefNext = !isReef;
+            if (isReef)
+            {
+                reefSeedAttempts--;
+                if (ReefCount < ReefTarget && TrySpawn(true)) ReefCount++;
+                if (ReefCount >= ReefTarget) reefSeedAttempts = 0;
+            }
+            else
+            {
+                openSeedAttempts--;
+                if (OpenWaterCount < OpenWaterTarget && TrySpawn(false)) OpenWaterCount++;
+                if (OpenWaterCount >= OpenWaterTarget) openSeedAttempts = 0;
+            }
+        }
+
+        if (openSeedAttempts == 0 && now >= nextOpenSpawn)
+        {
+            nextOpenSpawn = now + Mathf.Max(0.1f, spawnInterval);
+            if (OpenWaterCount < OpenWaterTarget && openWater.Count > 0 && TrySpawn(false)) OpenWaterCount++;
+        }
+        if (reefSeedAttempts == 0 && now >= nextReefSpawn)
+        {
+            nextReefSpawn = now + Mathf.Max(0.1f, spawnInterval);
+            if (ReefCount < ReefTarget && reef.Count > 0 && TrySpawn(true)) ReefCount++;
         }
     }
 
-    private void TrySpawn(bool isReef)
+    private bool TrySpawn(bool isReef)
     {
         List<GameObject> pool = isReef ? reef : openWater;
         GameObject prefab = pool[Random.Range(0, pool.Count)];
         MarineLifeCatalog.TryGet(prefab, out MarineLifeCatalog.Info info);
 
-        for (int attempt = 0; attempt < 6; attempt++)
+        for (int attempt = 0; attempt < 12; attempt++)
         {
-            Vector3 dir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-            Vector3 pos = sharkT.position + dir * Random.Range(spawnDistance.x, spawnDistance.y);
-            float floor = SeabedY(pos);
-            if (isReef)
-            {
-                // Only over shallow seabed: reefs grow where sunlight reaches.
-                if (floor < reefMinSeabedY || floor > OceanZones.SurfaceY - 3f) continue;
-                pos.y = Mathf.Min(floor + Random.Range(0.8f, 3f) + info.size * 0.3f, OceanZones.SurfaceY - 2f);
-            }
-            else
-            {
-                float low = Mathf.Max(SunlitTopOfTwilight + 3f, floor + 4f);
-                float high = OceanZones.SurfaceY - 6f;
-                if (low >= high) continue;
-                pos.y = Random.Range(low, high);
-            }
+            int cell = isReef ? reefCell++ : openCell++;
+            int cells = Mathf.Max(1, isReef ? ReefTarget : OpenWaterTarget);
+            Vector3 pos = OceanHabitat.SampleCell(worldBounds, cell, cells);
+            if (!HabitatBand(pos, isReef, Mathf.Max(0.3f, info.size), out float low, out float high)) continue;
+            pos.y = Random.Range(low, high);
+            if (!HasSpace(pos)) continue;
             Spawn(prefab, info, pos, isReef);
-            return;
+            return true;
         }
+        return false;
     }
 
     private void Spawn(GameObject prefab, MarineLifeCatalog.Info info, Vector3 pos, bool isReef)
@@ -120,56 +178,226 @@ public class SunlitLife : MonoBehaviour
         MarineLifeCatalog.RemovePackScripts(go);
         foreach (Collider c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
         foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
+        foreach (Edible e in go.GetComponentsInChildren<Edible>()) e.IsFood = false;
+        foreach (Animator anim in go.GetComponentsInChildren<Animator>(true))
+            anim.cullingMode = AnimatorCullingMode.CullCompletely;
+        CreatureAnimator creatureAnim = go.GetComponentInChildren<CreatureAnimator>();
+        if (creatureAnim == null && go.GetComponentInChildren<Animator>() != null)
+            creatureAnim = go.AddComponent<CreatureAnimator>();
+
         float length = MeshMeasure.Length(go);
         float size = Mathf.Max(0.3f, info.size);
         if (length > 0.01f) go.transform.localScale *= sharkLength * size / length;
+        if (info.trophic == 3) OceanEcosystem.RegisterAmbientHunter(go.transform);
 
         animals.Add(new Animal
         {
-            t = go.transform, reef = isReef, size = size,
-            speed = info.speed * Random.Range(0.8f, 1.2f),
+            t = go.transform, anim = creatureAnim, reef = isReef, size = size, trophic = info.trophic,
+            speed = info.speed * Random.Range(0.85f, 1.15f),
             yaw = yaw, targetYaw = yaw, turnTimer = Random.Range(2f, 6f),
+            nextSenseTime = Time.time + Random.Range(0.1f, 0.5f),
+            nextHuntAllowed = Time.time + Random.Range(4f, 10f),
         });
     }
 
-    /// <summary>Slow wandering: gentle turns, staying in its band (reef: near the seabed; open water: sunlit zone).</summary>
-    private void Swim(Animal a, float dt)
+    private bool Swim(Animal a, float dt, float now)
     {
-        a.turnTimer -= dt;
-        if (a.turnTimer <= 0f)
+        Vector3 p = OceanHabitat.ClampToBounds(worldBounds, a.t.position);
+        if (!HabitatBand(p, a.reef, a.size, out float currentLow, out float currentHigh)) return false;
+
+        if (a.trophic > 0 && now >= a.nextSenseTime)
         {
-            a.turnTimer = Random.Range(3f, 8f);
-            a.targetYaw = a.yaw + Random.Range(-70f, 70f);
+            SenseSunlitFoodWeb(a, p, now);
+            a.nextSenseTime = now + (now < a.fleeUntil || a.huntTarget != null ? 0.16f : 0.35f);
         }
-        a.yaw = Mathf.MoveTowardsAngle(a.yaw, a.targetYaw, 18f * dt);
 
-        Vector3 p = a.t.position;
+        float turnRate = 18f;
+        float desiredMult = 1f;
+        float targetY = p.y;
+
+        if (now < a.fleeUntil)
+        {
+            // Fleeing a larger predator or carnivore.
+            a.targetYaw = a.fleeYaw;
+            turnRate = 175f;
+            desiredMult = 1.55f;
+        }
+        else if (a.trophic == 3 && a.huntTarget != null)
+        {
+            if (!a.huntTarget.alive || a.huntTarget.t == null || a.chaseTime > 5.5f)
+            {
+                a.huntTarget = null;
+            }
+            else
+            {
+                Vector3 toPrey = a.huntTarget.t.position - p;
+                float dist = toPrey.magnitude;
+                if (dist > 14f)
+                {
+                    a.huntTarget = null;
+                }
+                else if (dist < Mathf.Max(1.2f, sharkLength * a.size * 0.45f))
+                {
+                    Vector3 bitePos = a.huntTarget.t.position;
+                    a.huntTarget.alive = false;
+                    a.huntTarget = null;
+                    if (a.anim != null) a.anim.Bite();
+                    OceanEcosystem.SpawnMealBurst(bitePos, 0.65f);
+                    a.nextHuntAllowed = now + Random.Range(10f, 18f);
+                }
+                else
+                {
+                    a.chaseTime += dt;
+                    a.targetYaw = Mathf.Atan2(toPrey.x, toPrey.z) * Mathf.Rad2Deg;
+                    targetY = Mathf.MoveTowards(p.y, a.huntTarget.t.position.y, a.speed * 0.8f * dt);
+                    turnRate = 135f;
+                    desiredMult = 1.5f;
+
+                    // After lock-on window: occasional switch to a closer prey, or give up early.
+                    if (now >= a.targetLockUntil && now >= a.nextRollTime)
+                    {
+                        a.nextRollTime = now + 2f;
+                        if (Random.value < 0.25f)
+                        {
+                            Animal closer = FindNearbyReefPrey(a, p, 8f);
+                            if (closer != null && closer != a.huntTarget)
+                            {
+                                a.huntTarget = closer;
+                                a.targetLockUntil = now + 2f;
+                            }
+                        }
+                        else if (dist > 4f && Random.value < 0.20f)
+                        {
+                            a.huntTarget = null;
+                            a.nextHuntAllowed = now + Random.Range(5f, 9f);
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            a.turnTimer -= dt;
+            if (a.turnTimer <= 0f)
+            {
+                a.turnTimer = Random.Range(3f, 8f);
+                a.targetYaw = a.yaw + Random.Range(-70f, 70f);
+            }
+        }
+
+        a.speedMult = Mathf.MoveTowards(a.speedMult, desiredMult, dt * 3f);
+        if (a.anim != null) a.anim.SetUrgency(Mathf.InverseLerp(1.05f, 1.5f, a.speedMult));
+        a.yaw = Mathf.MoveTowardsAngle(a.yaw, a.targetYaw, turnRate * dt);
+
         Vector3 forward = Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward;
-        Vector3 next = p + forward * a.speed * dt;
-
-        float floor = SeabedY(next);
-        float low, high;
-        if (a.reef) { low = floor + 0.6f; high = floor + 2.5f + a.size * 0.6f; }
-        else { low = Mathf.Max(SunlitTopOfTwilight + 2f, floor + 3f); high = OceanZones.SurfaceY - 4f; }
-
-        // Drift back into the band; if the seabed rises into the way (or a reef ends), turn around.
-        if (next.y < low) next.y = Mathf.MoveTowards(next.y, low, 1.5f * dt + (low - next.y) * dt);
-        else if (next.y > high) next.y = Mathf.MoveTowards(next.y, high, 0.6f * dt);
-        if ((a.reef && floor < reefMinSeabedY - 2f) || (!a.reef && floor > low - 3f))
-            a.targetYaw = a.yaw + 180f;
-
+        Vector3 next = p + forward * (a.speed * a.speedMult) * dt;
+        bool inside = next.x >= worldBounds.xMin && next.x <= worldBounds.xMax &&
+                      next.z >= worldBounds.yMin && next.z <= worldBounds.yMax;
+        bool valid = HabitatBand(next, a.reef, a.size, out float low, out float high);
+        if (!inside || !valid || low > p.y + 2f)
+        {
+            if (!a.avoiding) a.targetYaw = a.yaw + 180f + Random.Range(-25f, 25f);
+            a.avoiding = true;
+            a.huntTarget = null;
+            a.turnTimer = 3f;
+            next = p;
+            low = currentLow;
+            high = currentHigh;
+        }
+        else a.avoiding = false;
+        next.y = Mathf.Clamp(targetY, low, high);
         a.t.SetPositionAndRotation(next, Quaternion.Euler(0f, a.yaw, 0f));
+        return true;
     }
 
-    private static float SeabedY(Vector3 p)
+    private void SenseSunlitFoodWeb(Animal a, Vector3 p, float now)
     {
-        Terrain terrain = Terrain.activeTerrain;
-        return terrain != null ? terrain.SampleHeight(p) + terrain.transform.position.y : OceanZones.SeabedY;
+        if (!OceanEcosystem.IsNearPlayer(p, 65f)) return;
+
+        // Tier 2 small reef fish flee from Tier 3 carnivores AND apex predators; Tier 3 flees from apex predators.
+        bool fearAmbient = a.trophic == 2;
+        if (OceanEcosystem.TryFindNearestThreat(p, a.t, fearPlayer: a.trophic == 2, fearAmbientHunters: fearAmbient,
+                                                playerRange: 6.5f, predatorRange: 12f, hunterRange: 8f,
+                                                out Vector3 threatPos, out _))
+        {
+            Vector3 away = p - threatPos;
+            away.y = 0f;
+            if (away.sqrMagnitude > 0.001f)
+            {
+                a.fleeYaw = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
+                a.fleeUntil = now + 1.1f;
+                a.huntTarget = null;
+                return;
+            }
+        }
+
+        // Tier 3 carnivores opportunistically lock onto smaller Tier 2 reef fish nearby.
+        if (a.trophic == 3 && a.huntTarget == null && now >= a.nextHuntAllowed)
+        {
+            Animal prey = FindNearbyReefPrey(a, p, 10.5f);
+            if (prey != null)
+            {
+                a.huntTarget = prey;
+                a.chaseTime = 0f;
+                a.targetLockUntil = now + 2.4f;
+                a.nextRollTime = a.targetLockUntil;
+            }
+        }
+    }
+
+    private Animal FindNearbyReefPrey(Animal hunter, Vector3 pos, float maxRange)
+    {
+        Animal best = null;
+        float bestD2 = maxRange * maxRange;
+        for (int i = 0; i < animals.Count; i++)
+        {
+            Animal other = animals[i];
+            if (other == hunter || !other.alive || other.t == null || other.trophic != 2) continue;
+            if (other.size >= hunter.size * 0.85f) continue;
+            float d2 = (other.t.position - pos).sqrMagnitude;
+            if (d2 < bestD2)
+            {
+                bestD2 = d2;
+                best = other;
+            }
+        }
+        return best;
+    }
+
+    private bool HabitatBand(Vector3 p, bool isReef, float size, out float low, out float high)
+    {
+        float floor = OceanHabitat.SeabedAt(p);
+        if (isReef)
+        {
+            low = floor + 0.8f;
+            high = Mathf.Min(floor + 3f + size * 0.3f, OceanZones.SurfaceY - 2f);
+            return floor >= reefMinSeabedY && low < high;
+        }
+        low = Mathf.Max(SunlitTopOfTwilight + 3f, floor + 4f);
+        high = OceanZones.SurfaceY - 6f;
+        return low < high;
+    }
+
+    private bool HasSpace(Vector3 pos)
+    {
+        float distanceSquared = Mathf.Max(0f, spawnSpacing) * Mathf.Max(0f, spawnSpacing);
+        foreach (Animal a in animals)
+            if (a.t != null && (a.t.position - pos).sqrMagnitude < distanceSquared) return false;
+        return true;
     }
 
     private void ClearAll()
     {
-        foreach (Animal a in animals) if (a.t != null) Destroy(a.t.gameObject);
+        foreach (Animal a in animals)
+        {
+            if (a.t != null)
+            {
+                if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                Destroy(a.t.gameObject);
+            }
+        }
         animals.Clear();
+        OpenWaterCount = ReefCount = 0;
+        openSeedAttempts = reefSeedAttempts = 0;
     }
 }

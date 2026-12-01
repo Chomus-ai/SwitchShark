@@ -4,32 +4,24 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Top-right minimap of the seabed with the shark's position and heading, plus a bottom-right
-/// depth gauge beside the radar showing the current ocean zone and the real ocean depth.
+/// Ocean depth gauge inside the companion shark's thought bubble showing the current ocean zone and the real ocean depth.
 /// The gauge is coloured by the game's layers (where the food is):
 ///   sunlit (dim, no entry - too bright for a lantern shark) | upper twilight = FEEDING ZONE (most food) |
 ///   lower twilight = MIDDLE WATER (some food) | midnight = HOME, with a white line at the 200 m limit.
 /// Labels beside the bar show each zone and its depth range; the current row is highlighted.
-/// The scene supplies the minimap and gauge. LoopHud reuses this canvas and controls visibility.
+/// The scene supplies the depth gauge. LoopHud reuses this canvas and controls visibility.
 /// </summary>
 public class DepthHud : MonoBehaviour
 {
     [SerializeField] private Transform shark;
-    [Tooltip("World X/Z area the minimap shows (the play area).")]
-    [SerializeField] private Rect mapArea = new Rect(0f, 0f, 120f, 120f);
-
-    [Header("Minimap")]
-    [SerializeField, Tooltip("Show the optional navigation map. The current game uses the radar and objective instead.")]
-    private bool showMinimap;
-    [SerializeField] private RectTransform map;
-    [SerializeField] private RectTransform sharkMarker;
-
     [Header("Depth gauge")]
     [SerializeField] private RectTransform gauge;
     [SerializeField] private RectTransform depthMarker;
     [SerializeField] private TMP_Text depthText;
     [SerializeField] private TMP_Text zoneText;
     [SerializeField, HideInInspector] private TMP_Text[] layerLabels = new TMP_Text[4];
+    [SerializeField, HideInInspector] private RectTransform companionDepthPanel;
+    [SerializeField, HideInInspector] private bool inThoughtBubble;
 
     [Header("Zone label colours")]
     [SerializeField] private Color sunlightColor = new Color(0.65f, 0.91f, 0.98f);
@@ -43,13 +35,13 @@ public class DepthHud : MonoBehaviour
     [SerializeField] private Color middleBand = new Color(0.06f, 0.26f, 0.50f, 1f);
     [SerializeField] private Color homeBand = new Color(0.02f, 0.08f, 0.20f, 1f);
 
-    private static readonly string[] PanelNames = { "depth", "minimap", "topright" };
+    private static readonly string[] PanelNames = { "depth", "topright" };
 
     private GameManager gm;
     private bool layersBuilt;
 
     /// <summary>Only the fully wired navigation view can supply the shared gameplay canvas.</summary>
-    public bool IsConfigured => map != null && sharkMarker != null && gauge != null &&
+    public bool IsConfigured => gauge != null &&
         depthMarker != null && depthText != null && zoneText != null && FindNavigationPanels().Count > 0;
 
     /// <summary>Connect the scene navigation view to the same state and fades as the rest of the HUD.</summary>
@@ -59,7 +51,7 @@ public class DepthHud : MonoBehaviour
         return groups.Length > 0 ? groups[0] : null;
     }
 
-    /// <summary>Connect all scene navigation panels (Depth, MiniMap, or legacy TopRight) to the HUD fades.</summary>
+    /// <summary>Connect all scene navigation panels (Depth or legacy TopRight) to the HUD fades.</summary>
     public CanvasGroup[] ConfigurePanels(GameManager manager)
     {
         gm = manager;
@@ -81,32 +73,7 @@ public class DepthHud : MonoBehaviour
             group.interactable = group.blocksRaycasts = false;
             groups[i] = group;
         }
-        ApplyMinimapVisibility();
         return groups;
-    }
-
-    public void SetMinimapVisible(bool visible)
-    {
-        showMinimap = visible;
-        ApplyMinimapVisibility();
-    }
-
-    private void ApplyMinimapVisibility()
-    {
-        // The reference may be the outer MiniMap panel or its inner Map image.
-        // Never toggle their shared HUD canvas, or a container that also holds the depth gauge.
-        if (map != null && map != transform && map.IsChildOf(transform))
-        {
-            Transform mapVisual = map;
-            if (map.parent != transform && map.parent != null &&
-                map.parent.name.Equals("MiniMap", System.StringComparison.OrdinalIgnoreCase))
-                mapVisual = map.parent;
-            if (gauge == null || !gauge.IsChildOf(mapVisual))
-                mapVisual.gameObject.SetActive(showMinimap);
-        }
-        foreach (Transform panel in FindNavigationPanels())
-            if (panel.name.Equals("MiniMap", System.StringComparison.OrdinalIgnoreCase))
-                panel.gameObject.SetActive(showMinimap);
     }
 
     private List<Transform> FindNavigationPanels()
@@ -119,7 +86,18 @@ public class DepthHud : MonoBehaviour
             if (System.Array.IndexOf(PanelNames, lower) >= 0)
                 panels.Add(child);
         }
+        if (companionDepthPanel != null && !panels.Contains(companionDepthPanel)) panels.Add(companionDepthPanel);
         return panels;
+    }
+
+    public void AttachToThoughtBubble(RectTransform bubble)
+    {
+        if (bubble == null || gauge == null) return;
+        if (companionDepthPanel == null) companionDepthPanel = gauge.parent.parent as RectTransform;
+        if (companionDepthPanel == null || companionDepthPanel == transform) return;
+        inThoughtBubble = true;
+        companionDepthPanel.SetParent(bubble, false);
+        ApplyMuseumLayout();
     }
 
     public void ApplyMuseumLayout()
@@ -129,17 +107,24 @@ public class DepthHud : MonoBehaviour
         {
             RectTransform rect = panel as RectTransform;
             if (rect == null) continue;
-            bool separateDepth = panel.name.ToLowerInvariant() == "depth";
+            bool separateDepth = panel == companionDepthPanel || panel.name.ToLowerInvariant() == "depth" || panel.name.ToLowerInvariant() == "topright";
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, separateDepth ? 0f : 1f);
             rect.anchoredPosition = separateDepth ? new Vector2(-48f, 48f) : new Vector2(-48f, -48f);
             if (separateDepth)
             {
                 // Keep the same bottom safe margin as the other museum HUD panels.
                 rect.anchoredPosition = new Vector2(-48f, 48f);
-                rect.sizeDelta = new Vector2(152f, 288f);
+                if (inThoughtBubble)
+                {
+                    rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+                    rect.anchoredPosition = new Vector2(88f, 20f);
+                }
+                Vector2 panelSize = inThoughtBubble ? new Vector2(138f, 220f) : new Vector2(152f,288f);
+                rect.sizeDelta = panelSize;
                 RectTransform gaugePanel = gauge.parent as RectTransform;
-                LayoutRect(gaugePanel, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(152f, 288f));
-                LayoutRect(gauge, new Vector2(0f, 1f), new Vector2(8f, -12f), new Vector2(14f, 264f));
+                LayoutRect(gaugePanel, new Vector2(0.5f, 1f), Vector2.zero, panelSize);
+                if (inThoughtBubble && gaugePanel.TryGetComponent<Image>(out var oldBackground)) oldBackground.color = Color.clear;
+                LayoutRect(gauge, new Vector2(0f, 1f), new Vector2(8f, -12f), new Vector2(12f, inThoughtBubble ? 196f : 264f));
                 string[] ticks = { "Tick 0 m", "Tick 200 m", "Tick 1000 m", "Tick 1800 m" };
                 for (int i = 0; i < ticks.Length; i++)
                 {
@@ -154,8 +139,6 @@ public class DepthHud : MonoBehaviour
                 }
                 if (gm != null) RefreshDepth(shark != null ? shark.position.y : FeedingBottomY + 4f);
             }
-            else if (panel.name.ToLowerInvariant() == "minimap")
-                rect.sizeDelta = new Vector2(236f, 236f);
         }
     }
 
@@ -173,36 +156,10 @@ public class DepthHud : MonoBehaviour
         rect.sizeDelta = size;
     }
 
-    /// <summary>The minimap's rectangle. Nearby food and threats use LoopHud's separate radar.</summary>
-    public RectTransform Map => map;
-    public RectTransform SharkMarker => sharkMarker;
-
-    /// <summary>
-    /// Where a world position falls on the minimap (anchored position, same mapping as the shark marker).
-    /// Returns false if it is outside the mapped area.
-    /// </summary>
-    public bool WorldToMap(Vector3 p, out Vector2 anchored)
-    {
-        anchored = Vector2.zero;
-        if (map == null || mapArea.width <= 0f || mapArea.height <= 0f) return false;
-        float u = (p.x - mapArea.x) / mapArea.width;
-        float v = (p.z - mapArea.y) / mapArea.height;
-        anchored = new Vector2((u - 0.5f) * map.rect.width, (v - 0.5f) * map.rect.height);
-        return u >= 0f && u <= 1f && v >= 0f && v <= 1f;
-    }
-
     private void LateUpdate()
     {
         if (shark == null) return;
         Vector3 p = shark.position;
-
-        if (map != null && sharkMarker != null && mapArea.width > 0f && mapArea.height > 0f)
-        {
-            float u = Mathf.Clamp01((p.x - mapArea.x) / mapArea.width);
-            float v = Mathf.Clamp01((p.z - mapArea.y) / mapArea.height);
-            sharkMarker.anchoredPosition = new Vector2((u - 0.5f) * map.rect.width, (v - 0.5f) * map.rect.height);
-            sharkMarker.localEulerAngles = new Vector3(0f, 0f, -shark.eulerAngles.y);
-        }
 
         RefreshDepth(p.y);
     }
@@ -227,14 +184,14 @@ public class DepthHud : MonoBehaviour
             if (layersBuilt) NameLayer(worldY);
         }
         if (gm == null) return;
-        int activeLayer = worldY >= OceanZones.TwilightTopY ? 0 : worldY >= FeedingBottomY ? 1 : worldY > HomeY ? 2 : 3;
+        int activeLayer = worldY >= OceanZones.TwilightTopY ? 0 : worldY >= FeedingBottomY ? 1 : worldY > OceanZones.MidnightTopY ? 2 : 3;
         for (int i = 0; i < layerLabels.Length; i++)
             if (layerLabels[i] != null)
                 layerLabels[i].color = i == activeLayer ? new Color(0.65f, 0.95f, 1f) : new Color(0.57f, 0.72f, 0.80f);
     }
 
     // ---------- Game layers ----------
-    private float HomeY => gm != null && gm.Shark != null ? gm.Shark.HomeY : OceanZones.MidnightTopY;
+    // Ocean bands use the fixed 1,000 m boundary, independent of the shark's spawn or Start order.
     private float FeedingBottomY => gm.MaxHeight - GameManager.FeedingZoneDepth;
 
     // The level compresses ocean layers into equal world heights. The UI uses actual metres.
@@ -245,7 +202,7 @@ public class DepthHud : MonoBehaviour
     {
         if (gm == null || panel == null) return;
         if (layerLabels == null || layerLabels.Length != 4) layerLabels = new TMP_Text[4];
-        float[] boundaries = { OceanZones.SurfaceY, OceanZones.TwilightTopY, FeedingBottomY, HomeY, OceanZones.SeabedY };
+        float[] boundaries = { OceanZones.SurfaceY, OceanZones.TwilightTopY, FeedingBottomY, OceanZones.MidnightTopY, OceanZones.SeabedY };
         string[] names = { "SUNLIGHT", "UPPER TWILIGHT", "LOWER TWILIGHT", "MIDNIGHT" };
         for (int i = 0; i < names.Length; i++)
         {
@@ -258,16 +215,17 @@ public class DepthHud : MonoBehaviour
                 label = go.GetComponent<TMP_Text>();
             }
             label.font = zoneText.font;
-            label.fontSize = 12f;
+            label.fontSize = inThoughtBubble ? 10.5f : 12f;
             label.enableAutoSizing = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.alignment = TextAlignmentOptions.MidlineLeft;
             label.raycastTarget = false;
             label.richText = true;
             string range = $"{OceanZones.OceanDepth(boundaries[i]):N0}\u2013{OceanZones.OceanDepth(boundaries[i + 1]):N0} m";
-            label.text = $"<b>{names[i]}</b>\n<size=11>{range}</size>";
+            label.text = $"<b>{names[i]}</b>\n<size={(inThoughtBubble ? "9.5" : "11")}>{range}</size>";
             float middle = (MeterFraction(boundaries[i]) + MeterFraction(boundaries[i + 1])) * 0.5f;
-            LayoutRect(label.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -12f - middle * gauge.rect.height + 16f), new Vector2(114f, 32f));
+            float height = inThoughtBubble ? 26f : 32f;
+            LayoutRect(label.rectTransform, new Vector2(0f, 1f), new Vector2(inThoughtBubble ? 26f : 30f, -12f - middle * gauge.rect.height + height * .5f), new Vector2(inThoughtBubble ? 106f : 114f, height));
             layerLabels[i] = label;
         }
     }
@@ -279,7 +237,7 @@ public class DepthHud : MonoBehaviour
         { zoneText.text = "TWILIGHT LIMIT  ·  200 m"; zoneText.color = sunlightColor; }
         else if (y >= FeedingBottomY)
         { zoneText.text = "UPPER TWILIGHT\nFEEDING ZONE"; zoneText.color = twilightColor; }
-        else if (y > HomeY)
+        else if (y > OceanZones.MidnightTopY)
         { zoneText.text = "LOWER TWILIGHT\nMIDDLE WATER"; zoneText.color = midnightColor; }
         else
         { zoneText.text = "MIDNIGHT  ·  HOME"; zoneText.color = midnightColor; }
@@ -294,8 +252,8 @@ public class DepthHud : MonoBehaviour
 
         Band(bar, "Layer: sunlit (no entry)", OceanZones.SurfaceY, OceanZones.TwilightTopY, sunlitBand);
         Band(bar, "Layer: upper twilight (feeding)", OceanZones.TwilightTopY, FeedingBottomY, feedingBand);
-        Band(bar, "Layer: lower twilight (middle water)", FeedingBottomY, HomeY, middleBand);
-        Band(bar, "Layer: home", HomeY, OceanZones.SeabedY, homeBand);
+        Band(bar, "Layer: lower twilight (middle water)", FeedingBottomY, OceanZones.MidnightTopY, middleBand);
+        Band(bar, "Layer: home", OceanZones.MidnightTopY, OceanZones.SeabedY, homeBand);
         RectTransform twilightSplit = Band(bar, "Upper-lower twilight boundary", FeedingBottomY, FeedingBottomY,
                                           new Color(0.4f, 0.82f, 0.96f, 0.8f));
         twilightSplit.sizeDelta = new Vector2(8f, 1.5f);

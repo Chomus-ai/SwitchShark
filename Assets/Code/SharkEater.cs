@@ -26,7 +26,8 @@ public class SharkEater : MonoBehaviour
     [SerializeField] private GameManager gameManager;
 
     [Header("Stomach")]
-    [Tooltip("How many prey fit in the stomach at once. Digestion is spread evenly over the hours left " +
+    [Tooltip("Gameplay capacity in equal prey units, not a biological prey-count limit. Real meal size depends on " +
+             "shark size and prey mass. Digestion is spread evenly over the hours left " +
              "until the next feeding time (19:00), so the stomach is exactly empty when the night starts again.")]
     [SerializeField, Min(1)] private int stomachCapacity = 12;
 
@@ -71,6 +72,8 @@ public class SharkEater : MonoBehaviour
     /// <summary>0 = empty, 1 = full.</summary>
     public float Fullness => Mathf.Clamp01(StomachContents / StomachCapacity);
     public bool IsFull => StomachContents >= StomachCapacity - 0.001f;
+    /// <summary>A prey occupies one complete gameplay unit; a tiny digestion gap cannot hold another whole meal.</summary>
+    public bool HasRoomForPrey => StomachCapacity - StomachContents >= 1f - 0.0001f;
     public bool IsDigesting => StomachContents > 0.001f;
 
     /// <summary>Estimated grams of carbon in the stomach right now.</summary>
@@ -98,6 +101,7 @@ public class SharkEater : MonoBehaviour
     private void Start()
     {
         sharkLength = Mathf.Max(0.2f, MeshMeasure.Length(shark != null ? shark.gameObject : gameObject));
+        if (eatEffectPrefab != null) OceanEcosystem.EatBurstPrefab = eatEffectPrefab;
     }
 
     private void OnEnable()
@@ -136,7 +140,7 @@ public class SharkEater : MonoBehaviour
          gameManager.CurrentState == GameState.Return || gameManager.CurrentState == GameState.Day);
 
     // Prey can be eaten whenever the shark is swimming and has room (TryEat also checks Edible.IsFood).
-    private bool CanEatNow => Swimming && !IsFull;
+    private bool CanEatNow => Swimming && HasRoomForPrey && (shark == null || shark.Health > 0f);
 
     private readonly Collider[] nearby = new Collider[16];
 

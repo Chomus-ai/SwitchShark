@@ -25,6 +25,13 @@ public class SharkSwimAnimator : MonoBehaviour
     private float previousYaw;
     private SharkAnimationController animationDriver;
     private SharkEater eater;
+    private Vector3 baseLocalPosition;
+    private Quaternion baseLocalRotation;
+    private bool capturedBasePose;
+    private float sharkLength = 1f;
+    private float biteVisualTimer;
+    private int biteShakeSign = 1;
+    private const float BiteVisualDuration = 0.38f;
 
     private void Awake()
     {
@@ -43,25 +50,45 @@ public class SharkSwimAnimator : MonoBehaviour
             if (animationDriver == null)
                 animationDriver = animator.gameObject.AddComponent<SharkAnimationController>();
             animator.speed = 1f;
+            if (animator.transform != transform.root)
+            {
+                baseLocalPosition = animator.transform.localPosition;
+                baseLocalRotation = animator.transform.localRotation;
+                capturedBasePose = true;
+            }
         }
-        if (shark != null) eater = shark.GetComponent<SharkEater>();
+        if (shark != null)
+        {
+            sharkLength = Mathf.Max(0.25f, MeshMeasure.Length(shark.gameObject));
+            eater = shark.GetComponent<SharkEater>();
+            if (eater == null) eater = shark.GetComponentInChildren<SharkEater>();
+            if (eater == null) eater = shark.GetComponentInParent<SharkEater>();
+        }
     }
 
     private void OnEnable()
     {
         previousYaw = shark != null ? shark.transform.eulerAngles.y : 0f;
         current = restingAnimSpeed;
+        biteVisualTimer = 0f;
         if (eater != null) eater.FishEaten += OnFishEaten;
     }
 
     private void OnDisable()
     {
         if (eater != null) eater.FishEaten -= OnFishEaten;
+        if (capturedBasePose && animator != null)
+        {
+            animator.transform.localPosition = baseLocalPosition;
+            animator.transform.localRotation = baseLocalRotation;
+        }
     }
 
     private void OnFishEaten(string species, int points)
     {
-        if (animationDriver != null) animationDriver.Feed();
+        if (animationDriver != null) animationDriver.ForceFeed();
+        biteVisualTimer = BiteVisualDuration;
+        biteShakeSign = -biteShakeSign;
     }
 
     private void Update()
@@ -82,5 +109,37 @@ public class SharkSwimAnimator : MonoBehaviour
         animationDriver.SetLocomotion(speed, yawRate, speed <= 0.01f);
         // Scale locomotion only, so a stationary shark can finish its bite.
         animator.SetFloat("SwimRate", current);
+    }
+
+    private void LateUpdate()
+    {
+        if (!capturedBasePose || animator == null || shark == null) return;
+        if (biteVisualTimer <= 0f) return;
+
+        biteVisualTimer = Mathf.Max(0f, biteVisualTimer - Time.deltaTime);
+        float t = 1f - biteVisualTimer / BiteVisualDuration; // 0 -> 1 over the bite
+        if (biteVisualTimer <= 0f)
+        {
+            animator.transform.localPosition = baseLocalPosition;
+            animator.transform.localRotation = baseLocalRotation;
+            return;
+        }
+
+        // Crisp lunge + upward snout-open + chomp shake visible from behind without moving the gameplay root.
+        float envelope = Mathf.Sin(t * Mathf.PI);
+        float worldLunge = Mathf.Sin(Mathf.Min(1f, t * 1.4f) * Mathf.PI) * sharkLength * 0.14f;
+        float pitch = (t < 0.45f ? -Mathf.Sin(t / 0.45f * Mathf.PI) * 8.5f : Mathf.Sin((t - 0.45f) / 0.55f * Mathf.PI) * 4.5f);
+        float shakeYaw = Mathf.Sin(t * Mathf.PI * 3f) * envelope * 6.5f * biteShakeSign;
+
+        Transform parent = animator.transform.parent;
+        Vector3 lungeOffset = parent != null
+            ? parent.InverseTransformVector(shark.transform.forward * worldLunge)
+            : shark.transform.forward * worldLunge;
+        Vector3 rightInParent = parent != null ? parent.InverseTransformDirection(shark.transform.right) : Vector3.right;
+        Vector3 upInParent = parent != null ? parent.InverseTransformDirection(shark.transform.up) : Vector3.up;
+
+        animator.transform.localPosition = baseLocalPosition + lungeOffset;
+        Quaternion accent = Quaternion.AngleAxis(shakeYaw, upInParent) * Quaternion.AngleAxis(pitch, rightInParent);
+        animator.transform.localRotation = accent * baseLocalRotation;
     }
 }
