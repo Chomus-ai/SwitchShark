@@ -341,6 +341,7 @@ public class GameManager : MonoBehaviour
         if (FindAnyObjectByType<DangerSpawner>() == null) gameObject.AddComponent<DangerSpawner>();
         if (FindAnyObjectByType<NameEntry>() == null) gameObject.AddComponent<NameEntry>();
         if (FindAnyObjectByType<SunlitLife>() == null) gameObject.AddComponent<SunlitLife>();
+        if (FindAnyObjectByType<GameAudioManager>() == null) gameObject.AddComponent<GameAudioManager>();
 
         if (eater != null) eater.Digested += HandleDigested;
         OceanEcosystem.WorldFrozen = !IsPlaying;

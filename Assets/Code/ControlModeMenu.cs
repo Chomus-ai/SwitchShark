@@ -233,12 +233,21 @@ public class ControlModeMenu : MonoBehaviour
     {
         List<MenuItem> list = Items;
         if (list == null || list.Count == 0) return;
-        highlighted = (highlighted + step + list.Count) % list.Count;
+        int next = (highlighted + step + list.Count) % list.Count;
+        if (next != highlighted)
+        {
+            highlighted = next;
+            GameAudioManager.Instance?.PlayUiHover();
+        }
     }
 
     private void SetHighlight(Page owner, int index)
     {
-        if (owner == page) highlighted = index;
+        if (owner == page && index != highlighted)
+        {
+            highlighted = index;
+            GameAudioManager.Instance?.PlayUiHover();
+        }
     }
 
     private void Choose(bool viaSqueeze)
@@ -258,14 +267,17 @@ public class ControlModeMenu : MonoBehaviour
             ShowPage(Page.Main);
             highlighted = 0;
             noArduinoUntil = Time.unscaledTime + 2.5f;
+            GameAudioManager.Instance?.PlayUiError();
             return;
         }
+        GameAudioManager.Instance?.PlayUiStart();
         input.Mode = PlayerInputProvider.ControlMode.Arduino;
         gameManager.RequestStart();
     }
 
     private void StartKeyboardGame()
     {
+        GameAudioManager.Instance?.PlayUiStart();
         input.Mode = PlayerInputProvider.ControlMode.KeyboardAndMouse;
         gameManager.RequestStart();
     }
@@ -290,6 +302,12 @@ public class ControlModeMenu : MonoBehaviour
         Page from = page;
         page = next;
         foreach (KeyValuePair<Page, GameObject> p in pages) p.Value.SetActive(p.Key == next);
+
+        if (from != next)
+        {
+            if (next == Page.Main) GameAudioManager.Instance?.PlayUiBack();
+            else GameAudioManager.Instance?.PlayUiConfirm();
+        }
 
         // Coming back to the main menu highlights the option that was just used.
         highlighted = next != Page.Main ? 0

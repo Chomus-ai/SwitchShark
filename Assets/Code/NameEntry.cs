@@ -165,6 +165,7 @@ public class NameEntry : MonoBehaviour
 
     private void Move(int dx, int dy)
     {
+        int prevRow = row, prevCol = col;
         if (dy != 0)
         {
             int last = Layout.Length - 1;
@@ -177,20 +178,30 @@ public class NameEntry : MonoBehaviour
             col = (col + dx + Layout[row].Length) % Layout[row].Length;
             rememberedCol = col;
         }
+        if (row != prevRow || col != prevCol)
+            GameAudioManager.Instance?.PlayUiHover();
     }
 
     private void Type(string key)
     {
         switch (key)
         {
-            case DoneKey: Submit(); return;
-            case DeleteKey: if (typed.Length > 0) typed.Length--; return;
+            case DoneKey:
+                GameAudioManager.Instance?.PlayKeyDone();
+                Submit();
+                return;
+            case DeleteKey:
+                if (typed.Length > 0) typed.Length--;
+                GameAudioManager.Instance?.PlayKeyDelete();
+                return;
             case SpaceKey:
                 if (typed.Length > 0 && typed.Length < HighScoreTable.MaxNameLength && typed[typed.Length - 1] != ' ')
                     typed.Append(' ');
+                GameAudioManager.Instance?.PlayKeyTap();
                 return;
             default:
                 if (typed.Length < HighScoreTable.MaxNameLength) typed.Append(key);
+                GameAudioManager.Instance?.PlayKeyTap();
                 return;
         }
     }
@@ -224,6 +235,7 @@ public class NameEntry : MonoBehaviour
             ? "<b>Tilt</b> to move  ·  <b>squeeze</b> to pick a letter  ·  pick <b>DONE</b> when finished"
             : "Click keys on the virtual keyboard  ·  or type your name and press <b>Enter</b>";
         canvasRoot.SetActive(true);
+        GameAudioManager.Instance?.PlayHighScoreFanfare();
         Refresh();
     }
 
@@ -346,7 +358,11 @@ public class NameEntry : MonoBehaviour
                 button.onClick.AddListener(() => { row = kr; col = kc; Touched(); Type(key); });
                 EventTrigger trigger = rect.gameObject.AddComponent<EventTrigger>();
                 var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-                enter.callback.AddListener(_ => { row = kr; col = kc; Touched(); });
+                enter.callback.AddListener(_ =>
+                {
+                    if (row != kr || col != kc) GameAudioManager.Instance?.PlayUiHover();
+                    row = kr; col = kc; Touched();
+                });
                 trigger.triggers.Add(enter);
 
                 keyGraphics[r][c] = gfx;

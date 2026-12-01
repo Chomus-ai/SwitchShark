@@ -221,6 +221,7 @@ public class SharkRise : MonoBehaviour
         HitsTaken++;
 
         Health = Mathf.Max(0f, Health - damage);
+        GameAudioManager.Instance?.PlayHit(what);
         Hurt?.Invoke(what, damage);   // GameManager sends the shark home when Health reaches 0
     }
 

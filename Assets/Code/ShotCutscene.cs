@@ -200,7 +200,11 @@ public class ShotCutscene : Cutscene
         foreach (Card c in cards)
         {
             if (c.group == null) continue;
-            c.group.alpha = CardAlpha(c, t);
+            float prev = c.group.alpha;
+            float next = CardAlpha(c, t);
+            c.group.alpha = next;
+            if (prev <= 0.01f && next > 0.01f && t > 0.01f)
+                GameAudioManager.Instance?.PlayCardWhoosh();
         }
     }
 
