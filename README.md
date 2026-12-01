@@ -25,22 +25,21 @@ Open [SwitchShark.unity](Assets/Scenes/SwitchShark.unity) and press **Play**.
 
 The ocean-themed main menu includes **START** (Arduino), **START (MOUSE)**, **HIGH SCORE**, and **CREDITS** (press **Esc** at any time to close the game).
 
-- **Arduino:** Tilt up / down to move the highlight and squeeze to choose. A squeeze on either Start button starts Arduino mode (shows a connection warning if no controller is detected).
+- **Arduino:** Tilt up / down to highlight an option, then squeeze to confirm (just like pointing and clicking with a mouse). A squeeze on either Start button starts Arduino mode (shows a connection warning if no controller is detected).
 - **Museum Mode:** Tick **Museum Mode** on the `ControlModeMenu` component to hide **START (MOUSE)** so exhibit visitors only see **START**, **HIGH SCORE**, and **CREDITS**.
 - **Credits:** Editable directly in [GameCredits.txt](Assets/Resources/GameCredits.txt) with no code changes.
-- **High Score & Virtual Keyboard:** Ranked by **carbon stored in the deep** first, then **days survived**. After **GAME OVER**, any run that makes the Top 10 opens an ocean-themed on-screen virtual keyboard (`A–Z`, `SPACE`, `DEL`, `DONE`) usable via Arduino tilt + squeeze, mouse clicks, arrow keys, or typing on a physical keyboard.
+- **High Score & Virtual Keyboard:** Ranked by **carbon stored in the deep** first, then **days survived**. After **GAME OVER**, any run that makes the Top 10 opens an ocean-themed on-screen virtual keyboard (`A–Z`, `SPACE`, `DEL`, `DONE`) usable via Arduino (tilt up / down / left / right to highlight a key, then squeeze to confirm), mouse point + Left Click, arrow keys + Enter, or typing on a physical keyboard.
 
 ### Controls
 
-The lantern shark **swims forward automatically** in both Arduino and Mouse modes so desktop playtesting mirrors the physical exhibit controller. Holding boost doubles swimming speed (**`2×` cruise**) using **stamina** (the shark's breath). Save stamina for chasing fleeing prey or escaping predators, and release to recover.
+The lantern shark **swims forward automatically** in both Arduino and Mouse modes so desktop playtesting mirrors the physical exhibit controller: **moving the mouse** corresponds to **tilting the Arduino**, and **Left Click / Hold** corresponds to **squeezing**. Holding boost doubles swimming speed (**`2×` cruise**) using **stamina** (the shark's breath). Save stamina for chasing fleeing prey or escaping predators, and release to recover.
 
 | Input (Arduino) | Input (Mouse & Keyboard) | Action |
 | --- | --- | --- |
 | Tilt left / right | Move mouse left / right | Turn (auto-swim forward) |
 | Tilt up / down | Move mouse up / down | Climb / dive |
 | Hold squeeze | Hold Left Mouse | Boost (`2×` speed, uses stamina) |
-| — | Mouse scroll wheel | Zoom camera in / out |
-| Tilt up / down + squeeze | Up / Down (or W / S), Enter / Space, or Click | Navigate menus & virtual keyboard |
+| Tilt to highlight, then squeeze | Point with mouse (or Arrows / W / S), then Left Click (or Enter / Space) | Select menu options & virtual keyboard keys |
 | — | Backspace | Go back from High Score / Credits |
 | — | `1` / `2` on Main Menu | Quick-start Arduino / Mouse mode |
 | — | Esc | Quit the game from anywhere |

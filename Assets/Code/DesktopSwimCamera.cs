@@ -1,13 +1,11 @@
 using Unity.Cinemachine;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>Student 2 style third-person view for desktop gameplay. SharkRise still owns swimming.</summary>
 [DefaultExecutionOrder(250)]
 public class DesktopSwimCamera : MonoBehaviour
 {
     [SerializeField] private float distance = 2f;
-    [SerializeField] private Vector2 zoomRange = new Vector2(0.8f, 8f);
     [Tooltip("Offset from the shark's body centre. Zero keeps the shark centred on the museum screen.")]
     [SerializeField] private float lookHeight;
     [SerializeField, Range(0.2f, 0.6f)] private float framingY = 0.28f;
@@ -87,12 +85,6 @@ public class DesktopSwimCamera : MonoBehaviour
     {
         SyncControlState();
         if (!controlling || view == null) return;
-        if (manager.InputProvider is PlayerInputProvider input && input.DesktopControlActive && Mouse.current != null)
-        {
-            float scroll = Mouse.current.scroll.ReadValue().y;
-            if (Mathf.Abs(scroll) > 0.01f) distance *= 1f - Mathf.Sign(scroll) * 0.1f;
-            distance = Mathf.Clamp(distance, zoomRange.x, zoomRange.y);
-        }
         Vector3 target = transform.TransformPoint(bodyCentre) + Vector3.up * lookHeight;
         focus = Vector3.SmoothDamp(focus, target, ref focusVelocity, followSmoothing);
         Vector3 backward = -(Quaternion.Euler(-shark.DesktopPitch, transform.eulerAngles.y, 0f) * Vector3.forward);

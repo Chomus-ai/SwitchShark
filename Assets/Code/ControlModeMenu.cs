@@ -345,7 +345,7 @@ public class ControlModeMenu : MonoBehaviour
             ? "Arduino disconnected. Reconnect the controller to continue steering."
             : input.UsingHardware
             ? "Arduino: tilt to steer  |  Hold the squeeze to dash (uses stamina)"
-            : DesktopHelp + "\nHold Left Mouse: dash  |  Scroll: zoom  |  Esc: quit";
+            : DesktopHelp + "\nHold Left Mouse: dash  |  Esc: quit";
 
         if (displayedGuide != input.Mode || displayedHardwareConnected != input.HardwareConnected)
             RefreshOpeningGuide();
