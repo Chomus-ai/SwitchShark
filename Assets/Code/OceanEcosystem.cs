@@ -48,10 +48,34 @@ public static class OceanEcosystem
         public float halfLength;
     }
 
+    public struct SolidBox
+    {
+        public Transform t;
+        public Vector3 halfExtents;
+    }
+
+    public struct SolidVerticalCapsule
+    {
+        public Transform t;
+        public float bottomY;
+        public float topY;
+        public float bottomRadius;
+        public float topRadius;
+    }
+
+    public struct SolidSphere
+    {
+        public Transform t;
+        public float radius;
+    }
+
     public static readonly List<Transform> Predators = new List<Transform>(24);
     public static readonly List<Transform> AmbientHunters = new List<Transform>(128);
     public static readonly List<Edible> Prey = new List<Edible>(1600);
     public static readonly List<SolidBody> SolidBodies = new List<SolidBody>(640);
+    public static readonly List<SolidBox> SolidBoxes = new List<SolidBox>(128);
+    public static readonly List<SolidVerticalCapsule> SolidCapsules = new List<SolidVerticalCapsule>(256);
+    public static readonly List<SolidSphere> SolidSpheres = new List<SolidSphere>(256);
 
     public static void RegisterSolidBody(Transform t, float bodyLength, bool wideBody = false)
     {
@@ -70,27 +94,80 @@ public static class OceanEcosystem
         SolidBodies.Add(new SolidBody { t = t, radius = radius, halfLength = halfLen });
     }
 
+    /// <summary>Registers an exact oriented 3D box (local space, unit-cube compatible using lossyScale or explicit halfExtents).</summary>
+    public static void RegisterSolidBox(Transform t, Vector3 halfExtents)
+    {
+        if (t == null) return;
+        for (int i = 0; i < SolidBoxes.Count; i++)
+        {
+            if (SolidBoxes[i].t == t)
+            {
+                SolidBoxes[i] = new SolidBox { t = t, halfExtents = halfExtents };
+                return;
+            }
+        }
+        SolidBoxes.Add(new SolidBox { t = t, halfExtents = halfExtents });
+    }
+
+    /// <summary>Registers an exact tapered capsule along t.up (ideal for rock spires, vent chimneys, barrels, masts).</summary>
+    public static void RegisterSolidVerticalCapsule(Transform t, float bottomY, float topY, float bottomRadius, float topRadius)
+    {
+        if (t == null) return;
+        var cap = new SolidVerticalCapsule
+        {
+            t = t,
+            bottomY = bottomY,
+            topY = Mathf.Max(bottomY + 0.05f, topY),
+            bottomRadius = Mathf.Max(0.15f, bottomRadius),
+            topRadius = Mathf.Max(0.15f, topRadius)
+        };
+        for (int i = 0; i < SolidCapsules.Count; i++)
+        {
+            if (SolidCapsules[i].t == t) { SolidCapsules[i] = cap; return; }
+        }
+        SolidCapsules.Add(cap);
+    }
+
+    /// <summary>Registers an unclamped world-space solid sphere (ideal for seabed boulders &amp; crater rim rocks).</summary>
+    public static void RegisterSolidSphere(Transform t, float radius)
+    {
+        if (t == null) return;
+        float r = Mathf.Max(0.2f, radius);
+        for (int i = 0; i < SolidSpheres.Count; i++)
+        {
+            if (SolidSpheres[i].t == t) { SolidSpheres[i] = new SolidSphere { t = t, radius = r }; return; }
+        }
+        SolidSpheres.Add(new SolidSphere { t = t, radius = r });
+    }
+
     public static void UnregisterSolidBody(Transform t)
     {
         if (t == null) return;
         for (int i = SolidBodies.Count - 1; i >= 0; i--)
-        {
-            if (SolidBodies[i].t == t || SolidBodies[i].t == null)
-                SolidBodies.RemoveAt(i);
-        }
+            if (SolidBodies[i].t == t || SolidBodies[i].t == null) SolidBodies.RemoveAt(i);
+        for (int i = SolidBoxes.Count - 1; i >= 0; i--)
+            if (SolidBoxes[i].t == t || SolidBoxes[i].t == null) SolidBoxes.RemoveAt(i);
+        for (int i = SolidCapsules.Count - 1; i >= 0; i--)
+            if (SolidCapsules[i].t == t || SolidCapsules[i].t == null) SolidCapsules.RemoveAt(i);
+        for (int i = SolidSpheres.Count - 1; i >= 0; i--)
+            if (SolidSpheres[i].t == t || SolidSpheres[i].t == null) SolidSpheres.RemoveAt(i);
     }
 
     /// <summary>
-    /// Smoothly pushes a moving swimmer out of solid sea creatures (sea turtles, whale sharks,
-    /// manta rays, reef fish, deep residents, predators) using oriented capsule bounds so you
-    /// slide realistically around them instead of clipping through.
+    /// Smoothly pushes a moving swimmer out of solid sea creatures AND solid 3D ocean structures
+    /// (shipwrecks, waste drums, basalt spires, cold-seep chimneys, crater rim rocks, mine sinkers)
+    /// so swimmers slide realistically around them without ever intersecting inside.
     /// </summary>
     public static Vector3 ResolveSolidCollisions(Vector3 pos, float moverRadius, Transform self)
     {
-        if (SolidBodies.Count == 0) return pos;
-        for (int pass = 0; pass < 2; pass++)
+        if (SolidBodies.Count == 0 && SolidBoxes.Count == 0 && SolidCapsules.Count == 0 && SolidSpheres.Count == 0)
+            return pos;
+
+        for (int pass = 0; pass < 3; pass++)
         {
             bool pushed = false;
+
+            // 1. Living sea creatures (oriented horizontal capsules)
             for (int i = SolidBodies.Count - 1; i >= 0; i--)
             {
                 SolidBody b = SolidBodies[i];
@@ -115,6 +192,102 @@ public static class OceanEcosystem
                     pushed = true;
                 }
             }
+
+            // 2. Oriented 3D boxes (shipwreck hull/bridge/stern, mine sinker blocks)
+            for (int i = SolidBoxes.Count - 1; i >= 0; i--)
+            {
+                SolidBox box = SolidBoxes[i];
+                if (box.t == null) { SolidBoxes.RemoveAt(i); continue; }
+                if (box.t == self || !box.t.gameObject.activeInHierarchy) continue;
+
+                Vector3 c = box.t.position;
+                Vector3 h = box.halfExtents;
+                float broad = h.magnitude + moverRadius + 0.5f;
+                if ((pos - c).sqrMagnitude >= broad * broad) continue;
+
+                Quaternion invRot = Quaternion.Inverse(box.t.rotation);
+                Vector3 local = invRot * (pos - c);
+                Vector3 clamped = new Vector3(
+                    Mathf.Clamp(local.x, -h.x, h.x),
+                    Mathf.Clamp(local.y, -h.y, h.y),
+                    Mathf.Clamp(local.z, -h.z, h.z));
+
+                Vector3 diff = local - clamped;
+                float d2 = diff.sqrMagnitude;
+                if (d2 < moverRadius * moverRadius)
+                {
+                    Vector3 resolvedLocal;
+                    if (d2 > 1e-6f)
+                    {
+                        resolvedLocal = clamped + diff / Mathf.Sqrt(d2) * moverRadius;
+                    }
+                    else
+                    {
+                        // Mover center is strictly inside the box: push cleanly out the nearest face!
+                        float dx = h.x - Mathf.Abs(local.x);
+                        float dy = h.y - Mathf.Abs(local.y);
+                        float dz = h.z - Mathf.Abs(local.z);
+                        resolvedLocal = local;
+                        if (dx <= dy && dx <= dz) resolvedLocal.x = (local.x >= 0f ? 1f : -1f) * (h.x + moverRadius);
+                        else if (dy <= dx && dy <= dz) resolvedLocal.y = (local.y >= 0f ? 1f : -1f) * (h.y + moverRadius);
+                        else resolvedLocal.z = (local.z >= 0f ? 1f : -1f) * (h.z + moverRadius);
+                    }
+                    pos = c + box.t.rotation * resolvedLocal;
+                    pushed = true;
+                }
+            }
+
+            // 3. Tapered vertical capsules (basalt spires, cold-seep chimneys, waste drums, smokestacks, masts)
+            for (int i = SolidCapsules.Count - 1; i >= 0; i--)
+            {
+                SolidVerticalCapsule cap = SolidCapsules[i];
+                if (cap.t == null) { SolidCapsules.RemoveAt(i); continue; }
+                if (cap.t == self || !cap.t.gameObject.activeInHierarchy) continue;
+
+                Vector3 up = cap.t.up;
+                Vector3 a = cap.t.position + up * cap.bottomY;
+                Vector3 bPos = cap.t.position + up * cap.topY;
+                Vector3 mid = (a + bPos) * 0.5f;
+                float halfH = (cap.topY - cap.bottomY) * 0.5f;
+                float maxR = Mathf.Max(cap.bottomRadius, cap.topRadius);
+                float broad = halfH + maxR + moverRadius;
+                if ((pos - mid).sqrMagnitude >= broad * broad) continue;
+
+                Vector3 ab = bPos - a;
+                float abSqr = ab.sqrMagnitude;
+                float tProj = abSqr > 1e-5f ? Mathf.Clamp01(Vector3.Dot(pos - a, ab) / abSqr) : 0f;
+                Vector3 closest = a + ab * tProj;
+                float radAtT = Mathf.Lerp(cap.bottomRadius, cap.topRadius, tProj);
+                float minDist = radAtT + moverRadius;
+                Vector3 delta = pos - closest;
+                float d2 = delta.sqrMagnitude;
+                if (d2 < minDist * minDist)
+                {
+                    Vector3 normal = d2 > 1e-6f ? delta / Mathf.Sqrt(d2) : Vector3.up;
+                    pos = closest + normal * minDist;
+                    pushed = true;
+                }
+            }
+
+            // 4. Unclamped solid spheres (brine crater rim boulders)
+            for (int i = SolidSpheres.Count - 1; i >= 0; i--)
+            {
+                SolidSphere s = SolidSpheres[i];
+                if (s.t == null) { SolidSpheres.RemoveAt(i); continue; }
+                if (s.t == self || !s.t.gameObject.activeInHierarchy) continue;
+
+                Vector3 c = s.t.position;
+                float minDist = s.radius + moverRadius;
+                Vector3 delta = pos - c;
+                float d2 = delta.sqrMagnitude;
+                if (d2 < minDist * minDist)
+                {
+                    Vector3 normal = d2 > 1e-6f ? delta / Mathf.Sqrt(d2) : Vector3.up;
+                    pos = c + normal * minDist;
+                    pushed = true;
+                }
+            }
+
             if (!pushed) break;
         }
         return pos;
@@ -156,6 +329,9 @@ public static class OceanEcosystem
         AmbientHunters.Clear();
         Prey.Clear();
         SolidBodies.Clear();
+        SolidBoxes.Clear();
+        SolidCapsules.Clear();
+        SolidSpheres.Clear();
     }
 
     /// <summary>Half-angle (degrees) of prey &amp; reef fish forward sight cone (~104 deg total, side-set eyes).</summary>

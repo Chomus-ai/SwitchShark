@@ -171,6 +171,13 @@ public class OceanPollutionHazards : MonoBehaviour
         }
     }
 
+    /// <summary>Returns Sunken Shipwreck hull centers for risk-reward deep-sea oasis foraging.</summary>
+    public void GetOasisAnchors(List<Vector3> into)
+    {
+        for (int i = 0; i < shipwrecks.Count; i++)
+            into.Add(shipwrecks[i].hullCenter);
+    }
+
     private void Start()
     {
         gm = GetComponent<GameManager>();
@@ -443,26 +450,29 @@ public class OceanPollutionHazards : MonoBehaviour
             var customWreck = Instantiate(shipwreckPrefab, holder, false);
             customWreck.name = "Custom Shipwreck";
             foreach (var col in customWreck.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            OceanEcosystem.RegisterSolidBox(holder, new Vector3(beam * 0.55f, height * 0.55f, length * 0.52f));
+            solidColliders.Add(holder);
         }
         else
         {
-            // Main steel hull body (weathered rust)
-            CreateBoxPart(holder, "Hull Main", Vector3.zero, new Vector3(beam, height * 0.72f, length * 0.68f), rustMat);
+            // Main steel hull body (weathered rust) — every structural piece gets exact oriented 3D collision!
+            RegisterSolidBoxPart(CreateBoxPart(holder, "Hull Main", Vector3.zero, new Vector3(beam, height * 0.72f, length * 0.68f), rustMat));
             // Dark red lower hull antifouling stripe
-            CreateBoxPart(holder, "Hull Keel", new Vector3(0f, -height * 0.24f, 0f), new Vector3(beam * 0.92f, height * 0.42f, length * 0.64f), hullRedMat);
+            RegisterSolidBoxPart(CreateBoxPart(holder, "Hull Keel", new Vector3(0f, -height * 0.24f, 0f), new Vector3(beam * 0.92f, height * 0.42f, length * 0.64f), hullRedMat));
             // Tapered pointed bow section
             var bow = CreateBoxPart(holder, "Hull Bow", new Vector3(0f, height * 0.04f, length * 0.43f),
                                     new Vector3(beam * 0.68f, height * 0.68f, beam * 0.68f), rustMat);
             bow.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            RegisterSolidBoxPart(bow);
             // Stern block
-            CreateBoxPart(holder, "Hull Stern", new Vector3(0f, height * 0.05f, -length * 0.38f),
-                          new Vector3(beam * 0.86f, height * 0.65f, length * 0.16f), rustMat);
+            RegisterSolidBoxPart(CreateBoxPart(holder, "Hull Stern", new Vector3(0f, height * 0.05f, -length * 0.38f),
+                                               new Vector3(beam * 0.86f, height * 0.65f, length * 0.16f), rustMat));
 
             // Superstructure / wheelhouse bridge
-            CreateBoxPart(holder, "Bridge Deck", new Vector3(0f, height * 0.68f, -length * 0.18f),
-                          new Vector3(beam * 0.72f, height * 0.56f, length * 0.22f), rustMat);
-            CreateBoxPart(holder, "Bridge Cabin", new Vector3(0f, height * 1.05f, -length * 0.16f),
-                          new Vector3(beam * 0.54f, height * 0.34f, length * 0.14f), hullRedMat);
+            RegisterSolidBoxPart(CreateBoxPart(holder, "Bridge Deck", new Vector3(0f, height * 0.68f, -length * 0.18f),
+                                               new Vector3(beam * 0.72f, height * 0.56f, length * 0.22f), rustMat));
+            RegisterSolidBoxPart(CreateBoxPart(holder, "Bridge Cabin", new Vector3(0f, height * 1.05f, -length * 0.16f),
+                                               new Vector3(beam * 0.54f, height * 0.34f, length * 0.14f), hullRedMat));
 
             // Tilted rusted smokestack funnel
             var stack = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -474,6 +484,8 @@ public class OceanPollutionHazards : MonoBehaviour
             stack.transform.localScale = new Vector3(beam * 0.24f, height * 0.42f, beam * 0.28f);
             stack.GetComponent<MeshRenderer>().sharedMaterial = rustMat;
             stack.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            OceanEcosystem.RegisterSolidVerticalCapsule(stack.transform, -height * 0.42f, height * 0.42f, beam * 0.15f, beam * 0.15f);
+            solidColliders.Add(stack.transform);
 
             // Snapped forward crane mast
             var mast = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -485,21 +497,12 @@ public class OceanPollutionHazards : MonoBehaviour
             mast.transform.localScale = new Vector3(0.45f, height * 0.78f, 0.45f);
             mast.GetComponent<MeshRenderer>().sharedMaterial = mineMetalMat;
             mast.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            OceanEcosystem.RegisterSolidVerticalCapsule(mast.transform, -height * 0.78f, height * 0.78f, 0.32f, 0.32f);
+            solidColliders.Add(mast.transform);
 
             // Cargo hatch rims on foredeck
-            CreateBoxPart(holder, "Cargo Hatch", new Vector3(0f, height * 0.42f, length * 0.08f),
-                          new Vector3(beam * 0.52f, height * 0.18f, length * 0.18f), mineMetalMat);
-        }
-
-        // Register 3 solid spheres along the hull so the wreck gives REAL 3D stealth cover against predators!
-        float[] zOffsets = { -length * 0.28f, 0f, length * 0.28f };
-        for (int i = 0; i < zOffsets.Length; i++)
-        {
-            var colNode = new GameObject("Hull Solid Node").transform;
-            colNode.SetParent(holder, false);
-            colNode.localPosition = new Vector3(0f, 0f, zOffsets[i]);
-            OceanEcosystem.RegisterSolidBody(colNode, beam * 1.15f, wideBody: true);
-            solidColliders.Add(colNode);
+            RegisterSolidBoxPart(CreateBoxPart(holder, "Cargo Hatch", new Vector3(0f, height * 0.42f, length * 0.08f),
+                                               new Vector3(beam * 0.52f, height * 0.18f, length * 0.18f), mineMetalMat));
         }
 
         // Subtle eerie warm-amber bridge lantern glow so the giant silhouette is readable in the dark abyss
@@ -532,6 +535,13 @@ public class OceanPollutionHazards : MonoBehaviour
             oilHeight = oilH,
             oilRadius = 3.8f
         });
+    }
+
+    private void RegisterSolidBoxPart(Transform part)
+    {
+        if (part == null) return;
+        OceanEcosystem.RegisterSolidBox(part, part.localScale * 0.5f);
+        solidColliders.Add(part);
     }
 
     private static Transform CreateBoxPart(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
@@ -617,13 +627,14 @@ public class OceanPollutionHazards : MonoBehaviour
             GameObject drum;
             GameObject chosenPrefab = wasteDrumPrefab != null ? wasteDrumPrefab
                                     : (d % 2 == 0 ? cc0Barrel01 : cc0Barrel03) ?? cc0Barrel01 ?? cc0Barrel03;
+            float capBotY = -0.85f, capTopY = 0.85f, capRadius = 0.62f;
             if (chosenPrefab != null)
             {
                 drum = Instantiate(chosenPrefab, holder, false);
                 drum.name = "Waste Drum";
                 foreach (var col in drum.GetComponentsInChildren<Collider>(true)) Destroy(col);
                 Material drumMat = wasteDrumPrefab != null ? null : (chosenPrefab == cc0Barrel01 ? barrel01Mat : barrel03Mat);
-                NormalizeAndShadeModel(drum, targetHeight: 1.75f, overrideMat: drumMat);
+                NormalizeAndShadeModel(drum, targetHeight: 1.75f, overrideMat: drumMat, out capBotY, out capTopY, out capRadius);
             }
             else
             {
@@ -635,16 +646,16 @@ public class OceanPollutionHazards : MonoBehaviour
                 dmr.sharedMaterial = d % 2 == 0 ? drumYellowMat : rustMat;
                 dmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            drum.transform.localPosition = new Vector3(dx, dy + (chosenPrefab != null ? 0.12f : 0.85f), dz);
+            drum.transform.localPosition = new Vector3(dx, dy + (chosenPrefab != null ? Mathf.Max(0.10f, -capBotY) : 0.85f), dz);
             bool fallen = d % 2 == 1;
             drum.transform.localRotation = fallen
                 ? Quaternion.Euler(Mathf.Lerp(72f, 102f, (float)rng.NextDouble()), (float)rng.NextDouble() * 360f, 0f)
                 : Quaternion.Euler(Mathf.Lerp(-16f, 16f, (float)rng.NextDouble()), (float)rng.NextDouble() * 360f, Mathf.Lerp(-16f, 16f, (float)rng.NextDouble()));
-        }
 
-        // Solid body so shark doesn't swim straight through the rusted barrel stack
-        OceanEcosystem.RegisterSolidBody(holder, 3.8f, wideBody: true);
-        solidColliders.Add(holder);
+            // Exact solid vertical capsule on EVERY individual drum (upright or fallen sideways) so the shark never clips inside!
+            OceanEcosystem.RegisterSolidVerticalCapsule(drum.transform, capBotY, capTopY, capRadius, capRadius);
+            solidColliders.Add(drum.transform);
+        }
 
         // Eerie neon-green radiation point light
         var lightGo = new GameObject("Radiation Glow");
@@ -765,8 +776,8 @@ public class OceanPollutionHazards : MonoBehaviour
             site.SetParent(root, false);
             site.position = new Vector3(x, seabed, z);
 
-            // Concrete seabed anchor block
-            CreateBoxPart(site, "Mine Sinker", new Vector3(0f, 0.55f, 0f), new Vector3(2.2f, 1.2f, 2.2f), rustMat);
+            // Concrete seabed anchor block (solid OBB collision so the shark slides around it)
+            RegisterSolidBoxPart(CreateBoxPart(site, "Mine Sinker", new Vector3(0f, 0.55f, 0f), new Vector3(2.2f, 1.2f, 2.2f), rustMat));
 
             // Taut vertical mooring chain/cable from sinker up to floating mine sphere
             float cableLen = y - seabed;
@@ -1082,7 +1093,20 @@ public class OceanPollutionHazards : MonoBehaviour
             }
 
             Vector3 op = o.tr.position;
-            if ((sp - op).sqrMagnitude <= o.triggerRadius * o.triggerRadius)
+            bool hit;
+            if (o.isFloatingMine)
+            {
+                hit = (sp - op).sqrMagnitude <= o.triggerRadius * o.triggerRadius;
+            }
+            else
+            {
+                // Full-length shaft check along the 4.8 m sunken missile so touching nose, body, or fins detonates before clipping!
+                Vector3 fwd = o.tr.forward;
+                float proj = Mathf.Clamp(Vector3.Dot(sp - op, fwd), -2.4f, 2.4f);
+                Vector3 closest = op + fwd * proj;
+                hit = (sp - closest).sqrMagnitude <= 1.75f * 1.75f;
+            }
+            if (hit)
             {
                 DetonateOrdnance(o, op, now);
             }
@@ -1262,19 +1286,27 @@ public class OceanPollutionHazards : MonoBehaviour
         return m;
     }
 
-    private static void NormalizeAndShadeModel(GameObject model, float targetHeight, Material overrideMat)
+    private static void NormalizeAndShadeModel(GameObject model, float targetHeight, Material overrideMat,
+                                               out float localMinY, out float localMaxY, out float radius)
     {
+        localMinY = 0f;
+        localMaxY = targetHeight;
+        radius = targetHeight * 0.35f;
+
         var renderers = model.GetComponentsInChildren<Renderer>(true);
         if (renderers.Length == 0) return;
 
         Bounds b = renderers[0].bounds;
         for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
         float maxDim = Mathf.Max(b.size.y, Mathf.Max(b.size.x, b.size.z));
-        if (maxDim > 0.001f)
-        {
-            float scale = targetHeight / maxDim;
-            model.transform.localScale *= scale;
-        }
+        float scale = maxDim > 0.001f ? targetHeight / maxDim : 1f;
+        model.transform.localScale *= scale;
+
+        Vector3 pivot = model.transform.position;
+        localMinY = (b.min.y - pivot.y) * scale;
+        localMaxY = (b.max.y - pivot.y) * scale;
+        radius = Mathf.Max(b.extents.x, b.extents.z) * scale;
+        if (radius < 0.25f) radius = targetHeight * 0.34f;
 
         for (int i = 0; i < renderers.Length; i++)
         {

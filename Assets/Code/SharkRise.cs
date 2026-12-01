@@ -530,6 +530,7 @@ public class SharkRise : MonoBehaviour
             smoothedTurn = Mathf.MoveTowards(smoothedTurn, 0f, 3f * dt);
 
             Vector3 s = transform.position + (HorizontalForward() * CurrentSpeed + knockVelocity) * dt;
+            s = OceanEcosystem.ResolveSolidCollisions(s, sharkBodyRadius, transform);
             s.y = Mathf.Max(seabedY, s.y);
             transform.position = s;
             knockVelocity = Vector3.MoveTowards(knockVelocity, Vector3.zero, knockbackSpeed * 1.5f * dt);

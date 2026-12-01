@@ -27,6 +27,7 @@ public class GameAudioManager : MonoBehaviour
     [SerializeField] private AudioClip deepAmbienceLoop;
     [SerializeField] private AudioClip twilightAmbienceLoop;
     [SerializeField] private AudioClip boostLoop;
+    [SerializeField] private AudioClip shipRumbleLoop;
     [SerializeField] private AudioClip uiHoverClip;
     [SerializeField] private AudioClip uiConfirmClip;
     [SerializeField] private AudioClip uiStartClip;
@@ -69,10 +70,12 @@ public class GameAudioManager : MonoBehaviour
     private SharkRise shark;
     private SharkEater eater;
     private DangerSpawner dangers;
+    private OceanAtmosphereEvents atmosphere;
 
     private AudioSource deepSource;
     private AudioSource twilightSource;
     private AudioSource boostSource;
+    private AudioSource shipRumbleSource;
     private AudioSource sceneBgmSource;
     private float sceneBgmBaseVolume;
     private AudioSource[] sfxPool;
@@ -124,6 +127,7 @@ public class GameAudioManager : MonoBehaviour
             lastDaysSurvived = gm.DaysSurvived;
         }
         dangers = FindAnyObjectByType<DangerSpawner>();
+        atmosphere = FindAnyObjectByType<OceanAtmosphereEvents>();
         if (eater != null)
         {
             eater.FishEaten += HandleFishEaten;
@@ -163,6 +167,7 @@ public class GameAudioManager : MonoBehaviour
         // Normal swimming stays quiet so the scene's ocean soundtrack stays clean;
         // deepAmbienceLoop / twilightAmbienceLoop remain available as optional Inspector overrides.
         boostLoop = OrLoad(boostLoop, "Audio/swim_boost_loop");
+        shipRumbleLoop = OrLoad(shipRumbleLoop, "Audio/sfx_ship_rumble");
         uiHoverClip = OrLoad(uiHoverClip, "Audio/ui_hover");
         uiConfirmClip = OrLoad(uiConfirmClip, "Audio/ui_confirm");
         uiStartClip = OrLoad(uiStartClip, "Audio/ui_start");
@@ -210,6 +215,7 @@ public class GameAudioManager : MonoBehaviour
         deepSource = CreateChannel("Ambience Deep", loop: true);
         twilightSource = CreateChannel("Ambience Twilight", loop: true);
         boostSource = CreateChannel("Swim Boost", loop: true);
+        shipRumbleSource = CreateChannel("Cargo Ship Rumble", loop: true);
 
         const int poolSize = 8;
         sfxPool = new AudioSource[poolSize];
@@ -234,6 +240,7 @@ public class GameAudioManager : MonoBehaviour
         if (deepAmbienceLoop != null) { deepSource.clip = deepAmbienceLoop; deepSource.Play(); }
         if (twilightAmbienceLoop != null) { twilightSource.clip = twilightAmbienceLoop; twilightSource.Play(); }
         if (boostLoop != null) { boostSource.clip = boostLoop; boostSource.Play(); }
+        if (shipRumbleLoop != null) { shipRumbleSource.clip = shipRumbleLoop; shipRumbleSource.Play(); }
     }
 
     private static bool IsSwimming(GameState s) =>
@@ -359,11 +366,17 @@ public class GameAudioManager : MonoBehaviour
         deepSource.volume = Mathf.MoveTowards(deepSource.volume, deepTarget * ambScale, dt * 0.65f);
         twilightSource.volume = Mathf.MoveTowards(twilightSource.volume, twilightTarget * ambScale, dt * 0.65f);
 
-        // ---- 2. Dynamic boost hydro-rush ----
+        // ---- 2. Dynamic boost hydro-rush & overhead shipping noise rumble ----
         float boostFrac = swimming && shark != null ? shark.BoostFraction : 0f;
         float boostTargetVol = boostFrac > 0.02f ? Mathf.Lerp(0.06f, 0.48f, boostFrac) * masterVolume * sfxVolume : 0f;
         boostSource.volume = Mathf.MoveTowards(boostSource.volume, boostTargetVol, dt * 2.4f);
         boostSource.pitch = Mathf.Lerp(0.88f, 1.18f, boostFrac);
+
+        if (atmosphere == null) atmosphere = FindAnyObjectByType<OceanAtmosphereEvents>();
+        float shipFrac = swimming && atmosphere != null ? atmosphere.ShipRumble01 : 0f;
+        float shipTargetVol = shipFrac > 0.02f ? Mathf.Lerp(0.03f, 0.44f, shipFrac) * masterVolume * sfxVolume : 0f;
+        shipRumbleSource.volume = Mathf.MoveTowards(shipRumbleSource.volume, shipTargetVol, dt * 1.4f);
+        shipRumbleSource.pitch = Mathf.Lerp(0.86f, 1.04f, shipFrac);
 
         // ---- 2b. Dynamic music ducking (lets chases, Game Over, and High Score fanfares shine cleanly) ----
         bool huntingNow = swimming && dangers != null && dangers.PredatorHunting;

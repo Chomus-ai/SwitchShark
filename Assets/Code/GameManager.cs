@@ -343,6 +343,7 @@ public class GameManager : MonoBehaviour
         if (FindAnyObjectByType<SunlitLife>() == null) gameObject.AddComponent<SunlitLife>();
         if (FindAnyObjectByType<DeepSeaHazards>() == null) gameObject.AddComponent<DeepSeaHazards>();
         if (FindAnyObjectByType<OceanPollutionHazards>() == null) gameObject.AddComponent<OceanPollutionHazards>();
+        if (FindAnyObjectByType<OceanAtmosphereEvents>() == null) gameObject.AddComponent<OceanAtmosphereEvents>();
         if (FindAnyObjectByType<GameAudioManager>() == null) gameObject.AddComponent<GameAudioManager>();
 
         if (eater != null) eater.Digested += HandleDigested;

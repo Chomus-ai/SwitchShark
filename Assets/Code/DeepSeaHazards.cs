@@ -97,6 +97,13 @@ public class DeepSeaHazards : MonoBehaviour
         }
     }
 
+    /// <summary>Returns Cold-Seep Chimney positions for risk-reward deep-sea oasis foraging.</summary>
+    public void GetOasisAnchors(List<Vector3> into)
+    {
+        for (int i = 0; i < seeps.Count; i++)
+            into.Add(seeps[i].basePos);
+    }
+
     private void Start()
     {
         gm = GetComponent<GameManager>();
@@ -253,6 +260,8 @@ public class DeepSeaHazards : MonoBehaviour
             var rmr = rock.AddComponent<MeshRenderer>();
             rmr.sharedMaterial = i % 2 == 0 ? crustMat : rockMat;
             rmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            OceanEcosystem.RegisterSolidSphere(rock.transform, s * 0.92f);
+            solidRocks.Add(rock.transform);
         }
 
         // Eerie teal-sulfide glow illuminating the brine lake in the dark midnight zone
@@ -479,7 +488,7 @@ public class DeepSeaHazards : MonoBehaviour
             var cmr = chimney.AddComponent<MeshRenderer>();
             cmr.sharedMaterial = rockMat;
             cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            OceanEcosystem.RegisterSolidBody(chimney.transform, chimneyH * 0.9f, wideBody: true);
+            OceanEcosystem.RegisterSolidVerticalCapsule(chimney.transform, 0f, chimneyH, chimneyH * 0.48f, chimneyH * 0.14f);
             solidRocks.Add(chimney.transform);
 
             var lightGo = new GameObject("Seep Glow");
@@ -537,7 +546,7 @@ public class DeepSeaHazards : MonoBehaviour
             smr.sharedMaterial = rockMat;
             smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            OceanEcosystem.RegisterSolidBody(spire.transform, w * 2.2f, wideBody: true);
+            OceanEcosystem.RegisterSolidVerticalCapsule(spire.transform, 0f, h, w * 1.05f, w * 0.28f);
             solidRocks.Add(spire.transform);
             placed++;
         }

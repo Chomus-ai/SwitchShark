@@ -105,10 +105,10 @@ Contents:
 - OceanPollutionHazards.cs & OceanDebris.shader: Drifting Ghost Fishing Nets, Drifting Plastic Bags, Corroded Radioactive Waste Drums, Sunken Shipwrecks with leaking bunker-oil plumes, Sunken Unexploded Missiles, and Tethered Naval Sea Mines (all support optional Inspector prefab overrides if replaced with external models later).
 - DeepTerrainSculptor.cs: Sculpted abyssal canyon basins and waterfall cliffs on Assets/New Terrain.asset.
 
-Original Synthesized Underwater SFX Pack (37 .wav clips in Assets/Resources/Audio/)
+Original Synthesized Underwater SFX Pack (38 .wav clips in Assets/Resources/Audio/)
 By NUS CDE / SwitchShark project team (synthesized programmatically via Python stdlib; 100% original)
 Licence: Original project work (no third-party copyright restrictions)
-Contents: UI cues, boost hydro-rush, stealth spotted/heartbeat/search-ping/clear audio, depth-zone chimes, feeding/digestion/stamina cues, predator/jellyfish/brine impacts, ghost net tangle, plastic ingestion, Geiger-counter ticks, and muffled underwater mine detonation.
+Contents: UI cues, boost hydro-rush, overhead cargo-ship noise rumble, stealth spotted/heartbeat/search-ping/clear audio, depth-zone chimes, feeding/digestion/stamina cues, predator/jellyfish/brine impacts, ghost net tangle, plastic ingestion, Geiger-counter ticks, and muffled underwater mine detonation.
 
 Special Mention — AI-Assisted Development Tools
 Google Antigravity, Gemini, Claude Code, and Codex were used to assist with coding, gameplay iteration, shader/audio synthesis, UI polish, and documentation.

@@ -19,6 +19,7 @@ public partial class LoopHud : MonoBehaviour
     private DangerSpawner dangers;
     private DeepSeaHazards deepHazards;
     private OceanPollutionHazards pollutionHazards;
+    private OceanAtmosphereEvents atmosphere;
 
     [SerializeField, HideInInspector] private GameObject root;
     [SerializeField, HideInInspector] private CanvasGroup clockGroup, bannerGroup, dangerGroup, statusGroup, factGroup, endGroup;
@@ -107,6 +108,7 @@ public partial class LoopHud : MonoBehaviour
     {
         "Don't bite pale drifting plastic bags! Real prey have a faint green shimmer - plastic wastes stomach space.",
         "Abandoned ghost nets keep trapping marine life for decades - weave around purple hazard diamonds on sonar.",
+        "Overhead cargo ships flood the twilight zone with propeller noise, scattering prey and rippling sonar.",
         "Sneak up behind green prey arrows on sonar - fish spot you much faster from the front.",
         "Keep some stamina in reserve to burst after fleeing prey or escape a sudden predator chase.",
         "Upper twilight: most food. Lower twilight: fewer prey and patrolling hunters.",
@@ -126,6 +128,8 @@ public partial class LoopHud : MonoBehaviour
     };
     private static readonly string[] DayFacts =
     {
+        "Rare deep-sea prey cluster around Cold-Seep Chimneys and Sunken Shipwrecks - high-risk daytime oases!",
+        "Daring to hunt up in Daylight Twilight awards 1.5x carbon & bonus heal - but sharp-eyed hunters await!",
         "Hear a Geiger counter clicking? Corroding radioactive waste drums lie nearby - swim clear of the green glow!",
         "Watch for red-glinting tethered sea mines and sunken unexploded missiles on sonar - their shockwaves hit hard!",
         "Beware glowing seabed Brine Pools - 5x saltier than seawater and oxygen-free!",
@@ -148,6 +152,7 @@ public partial class LoopHud : MonoBehaviour
         dangers = FindAnyObjectByType<DangerSpawner>();
         deepHazards = FindAnyObjectByType<DeepSeaHazards>();
         pollutionHazards = FindAnyObjectByType<OceanPollutionHazards>();
+        atmosphere = FindAnyObjectByType<OceanAtmosphereEvents>();
         fishSpawner = FindAnyObjectByType<FishSpawner>();
         if (eater != null) eater.FishEaten += HandleFishEaten;
         if (shark != null)
@@ -180,8 +185,10 @@ public partial class LoopHud : MonoBehaviour
     {
         companionEatUntil = Time.unscaledTime + 1.4f;
         stomachPulse = 1f;
-        // Deep meals count toward the same daily target and provide a second chance after dawn.
-        if (shark != null && shark.IsInDeep) Flash($"DEEP-SEA MEAL: {species} - this counts toward today's food", Good, 3f);
+        if (eater != null && eater.LastCatchWasDaylightBonus)
+            Flash($"RISKY DAYLIGHT CATCH: {species}!  1.5x carbon & bonus heal - dive deep!", Warm, 3.2f);
+        else if (shark != null && shark.IsInDeep)
+            Flash($"DEEP-SEA OASIS MEAL: {species} - counts toward today's food!", Good, 3f);
     }
 
     private void HandleHurt(string what, float damage)
@@ -234,12 +241,14 @@ public partial class LoopHud : MonoBehaviour
         bool sunlit = shark != null && shark.AtLightLimit;
 
         if (pollutionHazards == null) pollutionHazards = FindAnyObjectByType<OceanPollutionHazards>();
+        if (atmosphere == null) atmosphere = FindAnyObjectByType<OceanAtmosphereEvents>();
         bool netTangled = swimming && pollutionHazards != null && pollutionHazards.IsEntangledInNet;
         bool inRadiation = swimming && pollutionHazards != null && pollutionHazards.RadiationIntensity > 0.38f;
         bool inOil = swimming && pollutionHazards != null && pollutionHazards.InOilPlume;
+        bool shipNoise = swimming && atmosphere != null && atmosphere.NoiseInterference01 > 0.30f;
 
         bool controllerLost = gm.InputProvider is PlayerInputProvider player && player.UsingHardware && !player.HardwareConnected;
-        bool alarm = hunting || searching || netTangled || inRadiation || inOil || exposed || sunlit || controllerLost;
+        bool alarm = hunting || searching || netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost;
         Fade(companionGroup, swimming ? 1f : 0f);
         clockGroup.alpha = bannerGroup.alpha = statusGroup.alpha = radarGroup.alpha = companionStats.alpha = 1f;
         if (navigationGroups != null) foreach (var group in navigationGroups) if (group != null) group.alpha = 1f;
@@ -271,10 +280,11 @@ public partial class LoopHud : MonoBehaviour
             else if (netTangled) dangerText.text = $"TANGLED IN GHOST NET!  {DashHint()} to rip free!";
             else if (inRadiation) dangerText.text = "RADIATION ZONE!  Leaking waste drums nearby - swim clear!";
             else if (inOil) dangerText.text = "LEAKING SHIPWRECK OIL!  Draining stamina - swim clear!";
-            else if (exposed) dangerText.text = "DAYLIGHT - HUNTERS CAN SEE YOU UP HERE!  Dive back into the deep";
+            else if (exposed) dangerText.text = "DAYLIGHT RISK-REWARD - 1.5x carbon & bonus heal, but hunters see far! Dive deep";
+            else if (shipNoise) dangerText.text = "SHIPPING NOISE ABOVE!  Cargo ship rumble scattering prey & sonar";
             else if (sunlit) dangerText.text = "TOO BRIGHT ABOVE - lantern sharks stay out of the sunlit zone";
             else if (controllerLost) dangerText.text = "CONTROLLER DISCONNECTED\nReconnect the Arduino to steer again.";
-            UpdateCompanion(netTangled || inRadiation || inOil || exposed || sunlit || controllerLost, hunting, searching);
+            UpdateCompanion(netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost, hunting, searching);
         }
         if (!swimming) HideThreatFeedback();
         if (gameOver) UpdateGameOver();
@@ -311,13 +321,16 @@ public partial class LoopHud : MonoBehaviour
     {
         int eaten = eater != null ? eater.EatenCount : 0;
         int needed = gm.PreyNeeded;
+        bool firstDay = gm.DaysSurvived == 0;
         string objective;
         switch (state)
         {
             case GameState.Rise:
                 bannerTitle.text = "THE DEEP SEA - SURVIVE THE CLIMB";
                 bannerTitle.color = Glow;
-                objective = $"Reach the feeding zone (Food {eaten}/{needed})  ·  {Mathf.RoundToInt(gm.RiseProgress * 100f)}%";
+                objective = firstDay
+                    ? $"STEP 1: Swim UP to Twilight ({Mathf.RoundToInt(gm.RiseProgress * 100f)}%) to hunt green prey  ·  dodge purple hazards"
+                    : $"Reach the feeding zone (Food {eaten}/{needed})  ·  {Mathf.RoundToInt(gm.RiseProgress * 100f)}%";
                 break;
 
             case GameState.Eat:
@@ -328,18 +341,24 @@ public partial class LoopHud : MonoBehaviour
                     ? $"FEEDING ZONE - FOOD {eaten}/{needed} (SAFE)"
                     : $"FEEDING ZONE - FOOD {eaten}/{needed}";
                 bannerTitle.color = full ? Full : Good;
-                objective = full ? $"Wait for room, or head down early  ·  dawn at {Hour(gm.DawnHour)}"
-                          : gm.AteEnough ? $"Enough food for today - keep eating for more carbon  ·  dawn at {Hour(gm.DawnHour)}"
-                          : $"Eat {Mathf.Max(0, needed - eaten)} more prey by 18:00 to survive  ·  dawn at {Hour(gm.DawnHour)}";
+                objective = full ? $"Stomach full! Dive DEEP to store carbon  ·  dawn at {Hour(gm.DawnHour)}"
+                          : gm.AteEnough ? (firstDay
+                                ? $"STEP 3: Quota met! Eat more for bonus carbon, then dive DEEP by {Hour(gm.DawnHour)}"
+                                : $"Enough food for today - keep eating for more carbon  ·  dawn at {Hour(gm.DawnHour)}")
+                          : (firstDay
+                                ? $"STEP 2: Eat {Mathf.Max(0, needed - eaten)} glowing green prey (avoid pale plastic bags!) before {Hour(gm.DawnHour)}"
+                                : $"Eat {Mathf.Max(0, needed - eaten)} more prey by 18:00 to survive  ·  dawn at {Hour(gm.DawnHour)}");
                 break;
 
             case GameState.Return:
                 bannerTitle.text = "DAWN - SWIM BACK TO THE DEEP";
                 bannerTitle.color = Warm;
                 objective = gm.NeedsDeepRecovery
-                    ? $"Food {eaten}/{needed} - need {gm.PreyShortfall} more by {Hour(gm.FoodDeadlineHour)}. Search the deep!"
+                    ? $"Food {eaten}/{needed} - need {gm.PreyShortfall} more by {Hour(gm.FoodDeadlineHour)}. Check deep vent/wreck oases!"
                     : shark != null && shark.IsInDeep
-                    ? $"Safe in the deep (Food {eaten}/{needed})  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
+                    ? $"Safe in the deep (Food {eaten}/{needed})  ·  digesting carbon  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
+                    : firstDay
+                    ? "STEP 3: Dawn is breaking! Dive DEEP into the Midnight Zone so your carbon locks away!"
                     : "Day is coming - hunters see well in daylight. Get back to the dark deep!";
                 break;
 
@@ -347,18 +366,20 @@ public partial class LoopHud : MonoBehaviour
                 float h = gm.ClockHours, open = gm.FeedingStartHour;
                 bool soon = h < open && h >= open - 1f;   // the hour before feeding time
                 bool snack = gm.InFeedingZone && !soon;
-                bannerTitle.text = snack ? $"DAYLIGHT SNACK - FOOD {eaten}/{needed}" : gm.NeedsDeepRecovery ? $"STILL HUNGRY - FOOD {eaten}/{needed}" : soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
+                bannerTitle.text = snack ? $"DAYLIGHT DARE (1.5x CARBON) - FOOD {eaten}/{needed}" : gm.NeedsDeepRecovery ? $"STILL HUNGRY - FOOD {eaten}/{needed}" : soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
                 bannerTitle.color = snack ? Danger : soon ? Glow : Warm;
                 objective = snack
-                    ? (gm.AteEnough ? "The hunters can see you in daylight - eat fast and dive home!"
-                                    : $"Risky daylight meal - Food {eaten}/{needed} needed by 18:00")
+                    ? (gm.AteEnough ? "High-risk daylight catch = 1.5x carbon & bonus heal! Eat fast & dive deep!"
+                                    : $"Risky daylight hunt (1.5x carbon & bonus heal) - Food {eaten}/{needed} by 18:00")
                     : shark != null && shark.IsExposed
-                    ? "Hunters can see you in the daylight - dive back into the deep!"
+                    ? "Exposed in daylight! 1.5x carbon prey up here, or dive deep to hide from hunters!"
                     : gm.NeedsDeepRecovery
-                    ? $"Food {eaten}/{needed} - find {gm.PreyShortfall} more by {Hour(gm.FoodDeadlineHour)}. Deep meals count!"
+                    ? $"Food {eaten}/{needed} - forage deep vent/wreck oases, or dare a 1.5x daylight Twilight raid!"
                     : shark != null && shark.AtDayWall
                     ? $"The twilight zone opens at feeding time ({Hour(open)}) - wait in the deep"
-                    : $"Survive in the deep, avoid danger  ·  feeding time at {Hour(open)}";
+                    : firstDay && soon
+                    ? $"STEP 1: Night falls at {Hour(open)} — climb UP to Twilight to hunt glowing green prey!"
+                    : $"Digest carbon safely in deep oases, or dare Twilight for 1.5x bonus  ·  night at {Hour(open)}";
                 break;
         }
 
@@ -618,7 +639,15 @@ public partial class LoopHud : MonoBehaviour
         if (flat.magnitude > RadarRange) return;
 
         Image img = GetBlip(used++);
-        img.rectTransform.anchoredPosition = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.432f);
+        Vector2 blipPos = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.432f);
+        float noise = atmosphere != null ? atmosphere.NoiseInterference01 : 0f;
+        if (noise > 0.15f)
+        {
+            float jitter = noise * 5.2f;
+            blipPos += new Vector2(Mathf.Sin(Time.time * 27f + used * 3.1f) * jitter,
+                                   Mathf.Cos(Time.time * 23f + used * 4.7f) * jitter);
+        }
+        img.rectTransform.anchoredPosition = blipPos;
 
         bool sameDepth = absDy <= SameDepthBand;
         float t = Mathf.Clamp01((absDy - SameDepthBand) / Mathf.Max(1f, maxVertical - SameDepthBand));
@@ -647,7 +676,15 @@ public partial class LoopHud : MonoBehaviour
         if (flat.magnitude > RadarRange) return;
 
         Image img = GetBlip(used++);
-        img.rectTransform.anchoredPosition = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.432f);
+        Vector2 blipPos = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.432f);
+        float noise = atmosphere != null ? atmosphere.NoiseInterference01 : 0f;
+        if (noise > 0.15f)
+        {
+            float jitter = noise * 5.2f;
+            blipPos += new Vector2(Mathf.Sin(Time.time * 27f + used * 3.1f) * jitter,
+                                   Mathf.Cos(Time.time * 23f + used * 4.7f) * jitter);
+        }
+        img.rectTransform.anchoredPosition = blipPos;
 
         bool sameDepth = absDy <= SameDepthBand;
         float t = Mathf.Clamp01((absDy - SameDepthBand) / Mathf.Max(1f, maxVertical - SameDepthBand));
@@ -704,6 +741,22 @@ public partial class LoopHud : MonoBehaviour
         body.AppendLine($"<size=80%>best {Grams(gm.BestCarbonGrams)}</size>");
         body.AppendLine($"DAYS SURVIVED:  <b>{gm.DaysSurvived}</b>{newDays}");
         body.AppendLine($"<size=80%>best {gm.BestDays}</size>");
+
+        // Ocean Impact Card: relatable museum takeaway stats
+        if (eater != null)
+        {
+            string plasticNote = eater.TotalPlasticSwallowed == 0
+                ? "<color=#73F299>0 plastic (sharp eyes!)</color>"
+                : $"<color=#FF8877>{eater.TotalPlasticSwallowed} plastic swallowed</color>";
+            string dareNote = eater.DaylightCatches > 0 ? $"  ·  Daylight dares: <b>{eater.DaylightCatches}</b>" : "";
+            body.AppendLine($"<size=78%><color=#9BD9EE>Prey caught: <b>{eater.TotalPreyEaten}</b>{dareNote}  ·  {plasticNote}</color></size>");
+        }
+        if (gm.TotalCarbonGrams >= 0.1f)
+        {
+            // ~0.65 g carbon/hour = ~21 kg CO2/year absorbed by a mature tree
+            float treeHours = gm.TotalCarbonGrams / 0.65f;
+            body.AppendLine($"<size=76%><color=#73F299>Locked away for centuries ≈ {treeHours:0.0} hrs of a mature tree's CO2 uptake!</color></size>");
+        }
         endBody.text = body.ToString();
     }
 

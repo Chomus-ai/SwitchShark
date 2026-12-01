@@ -52,7 +52,7 @@ Converted, rescaled, and re-shaded for this exhibit.</color></size>
 <b>Swimming 2</b>  <size=85%><color=#88B9D1>·  eaglaxle (Pixabay)</color></size>
 <b>Under ocean sounds</b>  <size=85%><color=#88B9D1>·  freesound_community (Pixabay)</color></size>
 <b>Underwater whoosh</b>  <size=85%><color=#88B9D1>·  Slava Pogorelsky (Pixabay)</color></size>
-<b>Custom Underwater SFX Pack (37 clips)</b>  <size=85%><color=#88B9D1>·  Original synthesized project audio</color></size>
+<b>Custom Underwater SFX Pack (38 clips)</b>  <size=85%><color=#88B9D1>·  Original synthesized project audio</color></size>
 
 <size=105%><color=#59F0C4><b>SCIENCE</b></color></size>
 <color=#C4E8F7>Lantern sharks rise to feed in the twilight zone at night and return to the dark deep by day, carrying carbon into the deep ocean.</color>

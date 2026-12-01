@@ -533,6 +533,41 @@ public class FishSpawner : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// Spawns a single real edible deep-sea prey near a Midnight Zone oasis landmark (Cold-Seep Chimney
+    /// or Sunken Shipwreck) using the standard pools, green Fresnel highlight, and sonar tracking.
+    /// </summary>
+    public GameObject SpawnDeepOasisPrey(Vector3 worldPos)
+    {
+        FishSpecies chosen = PickSpecies(worldPos.y, Kind.Deep);
+        if (chosen == null || chosen.prefab == null) return null;
+        if (!poolDictionary.TryGetValue(chosen.prefab.GetEntityId(), out ObjectPool<GameObject> pool)) return null;
+
+        GameObject fish = GetFromPool(pool);
+        if (fish == null) return null;
+
+        fish.transform.SetPositionAndRotation(worldPos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+        float scale = Random.Range(chosen.scaleRange.x, chosen.scaleRange.y) * Mathf.Max(0.1f, preyScaleMultiplier);
+        fish.transform.localScale = chosen.prefab.transform.localScale * scale;
+
+        Edible edible = fish.GetComponent<Edible>();
+        if (edible == null) edible = fish.AddComponent<Edible>();
+        edible.SpeciesName = chosen.name;
+        edible.IsFood = true;
+        foreach (Collider col in fish.GetComponentsInChildren<Collider>(true))
+            col.isTrigger = true;
+        OceanEcosystem.UnregisterSolidBody(fish.transform);
+        OceanEcosystem.RegisterPrey(edible);
+        foreach (Animator anim in fish.GetComponentsInChildren<Animator>(true))
+            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+        ApplyPreyHighlight(fish, true);
+
+        fishToPoolMap[fish] = pool;
+        alive.Add(fish);
+        deepPrey.Add(fish);
+        return fish;
+    }
+
     /// <summary>Gets a live fish from the pool, skipping any that were destroyed externally.</summary>
     private GameObject GetFromPool(ObjectPool<GameObject> pool)
     {

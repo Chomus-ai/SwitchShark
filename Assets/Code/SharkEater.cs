@@ -63,6 +63,14 @@ public class SharkEater : MonoBehaviour
     public int Score { get; private set; }
     /// <summary>Prey eaten tonight (since midnight).</summary>
     public int EatenCount { get; private set; }
+    /// <summary>Total real prey eaten across the entire run (for the Game Over Ocean Impact Card).</summary>
+    public int TotalPreyEaten { get; private set; }
+    /// <summary>Total drifting plastic bags accidentally swallowed across the entire run.</summary>
+    public int TotalPlasticSwallowed { get; private set; }
+    /// <summary>Risky prey caught while exposed in bright Daylight Twilight (1.5x carbon &amp; bonus heal).</summary>
+    public int DaylightCatches { get; private set; }
+    /// <summary>True immediately after a risky Daylight Twilight catch (read by LoopHud).</summary>
+    public bool LastCatchWasDaylightBonus { get; private set; }
 
     /// <summary>Extra stomach room as the shark grows (GameManager.Growth).</summary>
     public int ExtraCapacity { get; set; }
@@ -71,6 +79,8 @@ public class SharkEater : MonoBehaviour
     public float StomachContents { get; private set; }
     /// <summary>Indigestible plastic currently taking up stomach room (yields zero carbon &amp; zero healing).</summary>
     public float PlasticUnits { get; private set; }
+    /// <summary>Extra bonus carbon (grams) carried in stomach from risky Daylight Twilight catches.</summary>
+    private float bonusCarbonInStomach;
     /// <summary>0 = empty, 1 = full.</summary>
     public float Fullness => Mathf.Clamp01(StomachContents / StomachCapacity);
     public bool IsFull => StomachContents >= StomachCapacity - 0.001f;
@@ -79,7 +89,7 @@ public class SharkEater : MonoBehaviour
     public bool IsDigesting => StomachContents > 0.001f;
 
     /// <summary>Estimated grams of carbon in the stomach right now (plastic carries zero organic carbon).</summary>
-    public float CarbonGrams => Mathf.Max(0f, StomachContents - PlasticUnits) * carbonPerPreyGrams;
+    public float CarbonGrams => Mathf.Max(0f, StomachContents - PlasticUnits) * carbonPerPreyGrams + bonusCarbonInStomach;
 
     /// <summary>How many of each species were eaten tonight (species name -> count).</summary>
     public IReadOnlyDictionary<string, int> SpeciesCounts => speciesCounts;
@@ -123,7 +133,12 @@ public class SharkEater : MonoBehaviour
         {
             StomachContents = 0f;   // a brand-new game starts with an empty stomach
             PlasticUnits = 0f;
+            bonusCarbonInStomach = 0f;
             digestProgress = 0f;
+            TotalPreyEaten = 0;
+            TotalPlasticSwallowed = 0;
+            DaylightCatches = 0;
+            LastCatchWasDaylightBonus = false;
         }
 
         if (newGame) StartNewCycle();
@@ -159,15 +174,18 @@ public class SharkEater : MonoBehaviour
         float hoursLeft = Mathf.Max(0.05f, gameManager.HoursUntilFeedingStart);
         float perGameHour = StomachContents / hoursLeft;
         float amount = Mathf.Min(StomachContents, perGameHour * gameManager.GameHoursPerSecond * Time.deltaTime);
-        float organicRatio = StomachContents > 0.0001f ? Mathf.Clamp01((StomachContents - PlasticUnits) / StomachContents) : 1f;
+        float organicBefore = Mathf.Max(0f, StomachContents - PlasticUnits);
+        float organicRatio = StomachContents > 0.0001f ? Mathf.Clamp01(organicBefore / StomachContents) : 1f;
+        float organicDigested = amount * organicRatio;
         StomachContents -= amount;
         PlasticUnits = Mathf.Max(0f, PlasticUnits - amount * (1f - organicRatio));
-        digestProgress += amount * organicRatio;
+        digestProgress += organicDigested;
 
         while (digestProgress >= 1f)
         {
             digestProgress -= 1f;
-            ReleasePellet(carbonPerPreyGrams);
+            float bonusShare = TakeBonusCarbonShare(1f, organicBefore);
+            ReleasePellet(carbonPerPreyGrams + bonusShare);
         }
     }
 
@@ -175,16 +193,28 @@ public class SharkEater : MonoBehaviour
     public void DigestRemaining()
     {
         float organicLeft = Mathf.Max(0f, StomachContents - PlasticUnits);
+        float totalBonus = bonusCarbonInStomach;
         digestProgress += organicLeft;
         StomachContents = 0f;
         PlasticUnits = 0f;
+        bonusCarbonInStomach = 0f;
         while (digestProgress >= 1f)
         {
             digestProgress -= 1f;
             ReleasePellet(carbonPerPreyGrams);
         }
-        if (digestProgress > 0.01f) ReleasePellet(carbonPerPreyGrams * digestProgress);
+        float leftoverGrams = (digestProgress > 0.01f ? carbonPerPreyGrams * digestProgress : 0f) + totalBonus;
+        if (leftoverGrams > 0.01f) ReleasePellet(leftoverGrams);
         digestProgress = 0f;
+    }
+
+    private float TakeBonusCarbonShare(float unitsDigested, float organicPool)
+    {
+        if (bonusCarbonInStomach <= 0.0001f) return 0f;
+        float frac = organicPool > 0.01f ? Mathf.Clamp01(unitsDigested / organicPool) : 1f;
+        float share = Mathf.Min(bonusCarbonInStomach, bonusCarbonInStomach * frac);
+        bonusCarbonInStomach -= share;
+        return share;
     }
 
     /// <summary>
@@ -194,6 +224,7 @@ public class SharkEater : MonoBehaviour
     public bool SwallowPlastic()
     {
         if (!Swimming || (shark != null && shark.Health <= 0f)) return false;
+        TotalPlasticSwallowed++;
         float room = Mathf.Max(0f, StomachCapacity - StomachContents);
         float added = Mathf.Min(1f, room);
         if (added > 0.01f)
@@ -268,11 +299,22 @@ public class SharkEater : MonoBehaviour
 
         Score += points;
         EatenCount++;
+        TotalPreyEaten++;
         StomachContents = Mathf.Min(StomachCapacity, StomachContents + 1f);
         speciesCounts[species] = (speciesCounts.TryGetValue(species, out int n) ? n : 0) + 1;
 
-        // Food heals the wounds from the deep.
-        if (shark != null) shark.Heal(shark.HealPerPrey);
+        // High-risk / high-reward: daring to hunt up in bright Daylight Twilight yields 1.5x carbon & +40% heal!
+        bool daylightRiskReward = gameManager != null && gameManager.CurrentState == GameState.Day &&
+                                  shark != null && shark.IsExposed;
+        LastCatchWasDaylightBonus = daylightRiskReward;
+        if (daylightRiskReward)
+        {
+            DaylightCatches++;
+            bonusCarbonInStomach += carbonPerPreyGrams * 0.5f;
+        }
+
+        // Food heals the wounds from the deep (extra recovery on risky daylight catches).
+        if (shark != null) shark.Heal(shark.HealPerPrey * (daylightRiskReward ? 1.4f : 1f));
 
         if (eatEffectPrefab != null)
             Destroy(Instantiate(eatEffectPrefab, position, Quaternion.identity), 3f);
