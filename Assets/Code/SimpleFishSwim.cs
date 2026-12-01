@@ -34,8 +34,11 @@ public class SimpleFishSwim : MonoBehaviour
     [SerializeField] private float terrainClearance = 0.5f;
 
     [Header("Smart AI (evasion & opportunistic hunting)")]
-    [SerializeField] private float fleeBurstMultiplier = 1.85f;
-    [SerializeField] private float chaseBurstMultiplier = 1.55f;
+    [SerializeField] private float fleeBurstMultiplier = 2.4f;
+    [SerializeField] private float fleeKickoffMultiplier = 3.0f;
+    [SerializeField] private float minFleeSpeed = 4.7f;
+    [SerializeField] private float maxFleeSpeed = 5.8f;
+    [SerializeField] private float chaseBurstMultiplier = 1.85f;
 
     private bool initialised;
     private float baseYaw;
@@ -49,9 +52,12 @@ public class SimpleFishSwim : MonoBehaviour
     private bool hasBounds;
 
     private EcosystemRole role = EcosystemRole.Prey;
+    private MarineLifeCatalog.ActivityCycle activityCycle = MarineLifeCatalog.ActivityCycle.Nocturnal;
     private float nextSenseTime;
     private float fleeUntil;
+    private float fleeStartTime;
     private float fleeCommitUntil;
+    private float dodgeSign = 1f;
     private Vector3 fleeDir;
     private Edible huntTarget;
     private float nextHuntAllowed;
@@ -76,7 +82,9 @@ public class SimpleFishSwim : MonoBehaviour
         hasBounds = false;
         role = EcosystemRole.Prey;
         fleeUntil = 0f;
+        fleeStartTime = -10f;
         fleeCommitUntil = 0f;
+        dodgeSign = Random.value < 0.5f ? -1f : 1f;
         huntTarget = null;
         nextHuntAllowed = Time.time + Random.Range(3f, 8f);
         nextSenseTime = Time.time + Random.Range(0.05f, 0.25f);
@@ -88,12 +96,14 @@ public class SimpleFishSwim : MonoBehaviour
     {
         if (role == EcosystemRole.AmbientHunter)
             OceanEcosystem.UnregisterAmbientHunter(transform);
+        OceanEcosystem.UnregisterSolidBody(transform);
     }
 
     private void OnDestroy()
     {
         if (role == EcosystemRole.AmbientHunter)
             OceanEcosystem.UnregisterAmbientHunter(transform);
+        OceanEcosystem.UnregisterSolidBody(transform);
     }
 
     public void SetSpeed(float unitsPerSecond)
@@ -109,6 +119,8 @@ public class SimpleFishSwim : MonoBehaviour
         if (role == EcosystemRole.AmbientHunter)
             OceanEcosystem.RegisterAmbientHunter(transform);
     }
+
+    public void SetActivityCycle(MarineLifeCatalog.ActivityCycle cycle) => activityCycle = cycle;
 
     /// <summary>Keeps persistent world fish cruising near their spawned depth inside their layer and world bounds.</summary>
     public void SetHabitatBand(float lowY, float highY, Rect bounds)
@@ -138,6 +150,7 @@ public class SimpleFishSwim : MonoBehaviour
     private void Update()
     {
         if (!initialised) Init();
+        if (OceanEcosystem.WorldFrozen) return;
 
         float dt = Time.deltaTime;
         float now = Time.time;
@@ -147,13 +160,13 @@ public class SimpleFishSwim : MonoBehaviour
         if (now >= nextSenseTime)
         {
             SenseEcosystem(pos, now);
-            nextSenseTime = now + (now < fleeUntil || huntTarget != null ? 0.12f : 0.22f);
+            bool closeToPlayer = OceanEcosystem.IsNearPlayer(pos, 32f);
+            nextSenseTime = now + (now < fleeUntil || huntTarget != null ? 0.09f : closeToPlayer ? 0.11f : 0.25f);
         }
 
-        // Priority 1: Flee from nearby predators (or lantern shark for prey).
+        // Priority 1: Flee smoothly along an angled escape path with natural turn-banking (faster than relaxed cruise!).
         if (now < fleeUntil)
         {
-            // Keep fleeing fish curving inward if they approach the edge of the ocean.
             if (hasBounds)
             {
                 const float edgeMargin = 12f;
@@ -165,10 +178,19 @@ public class SimpleFishSwim : MonoBehaviour
                 }
             }
 
-            currentSpeedMultiplier = Mathf.MoveTowards(currentSpeedMultiplier, fleeBurstMultiplier, dt * 10f);
+            float sinceStartle = now - fleeStartTime;
+            float desiredSpeed = speed * (sinceStartle < 0.55f ? fleeKickoffMultiplier : fleeBurstMultiplier);
+            float clampedSpeed = Mathf.Clamp(desiredSpeed, minFleeSpeed, maxFleeSpeed);
+            float targetMult = clampedSpeed / Mathf.Max(0.2f, speed);
+            currentSpeedMultiplier = Mathf.MoveTowards(currentSpeedMultiplier, targetMult, dt * 16f);
+
+            float prevYaw = baseYaw;
             float fleeYaw = Mathf.Atan2(fleeDir.x, fleeDir.z) * Mathf.Rad2Deg;
-            baseYaw = Mathf.MoveTowardsAngle(baseYaw, fleeYaw, 420f * dt);
-            float fleePitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(fleeDir.y, -0.45f, 0.45f)) * Mathf.Rad2Deg, -22f, 22f);
+            baseYaw = Mathf.MoveTowardsAngle(baseYaw, fleeYaw, 380f * dt);
+            float yawRate = dt > 0.0001f ? Mathf.DeltaAngle(prevYaw, baseYaw) / dt : 0f;
+            float bankRoll = Mathf.Clamp(-yawRate * 0.14f, -24f, 24f);
+
+            float fleePitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(fleeDir.y, -0.45f, 0.45f)) * Mathf.Rad2Deg, -24f, 24f);
             if (hasHabitatBand)
             {
                 if (pos.y <= bandLowY + 1.0f && fleePitch < 0f) fleePitch = 10f;
@@ -176,7 +198,8 @@ public class SimpleFishSwim : MonoBehaviour
                 preferredY = Mathf.Clamp(pos.y, bandLowY, bandHighY);
             }
             currentPitch = Mathf.MoveTowards(currentPitch, fleePitch, 200f * dt);
-            MoveForward(baseYaw, currentPitch, dt);
+
+            MoveForward(baseYaw, currentPitch, bankRoll, 1f, dt);
             return;
         }
 
@@ -236,20 +259,24 @@ public class SimpleFishSwim : MonoBehaviour
                     {
                         Vector3 dir = toPrey / Mathf.Max(0.001f, dist);
                         currentSpeedMultiplier = Mathf.MoveTowards(currentSpeedMultiplier, chaseBurstMultiplier, dt * 3.5f);
+                        float prevYaw = baseYaw;
                         float targetYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
                         baseYaw = Mathf.MoveTowardsAngle(baseYaw, targetYaw, 185f * dt);
+                        float yawRate = dt > 0.0001f ? Mathf.DeltaAngle(prevYaw, baseYaw) / dt : 0f;
+                        float bankRoll = Mathf.Clamp(-yawRate * 0.14f, -18f, 18f);
                         float targetPitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(dir.y, -0.5f, 0.5f)) * Mathf.Rad2Deg, -24f, 24f);
                         currentPitch = Mathf.MoveTowards(currentPitch, targetPitch, 120f * dt);
                         if (hasHabitatBand) preferredY = Mathf.Clamp(pos.y, bandLowY, bandHighY);
-                        MoveForward(baseYaw, currentPitch, dt);
+                        MoveForward(baseYaw, currentPitch, bankRoll, 0.85f, dt);
                         return;
                     }
                 }
             }
         }
 
-        // Priority 3: Calm natural swimming within habitat band and world bounds.
-        currentSpeedMultiplier = Mathf.MoveTowards(currentSpeedMultiplier, 1f, dt * 1.8f);
+        // Priority 3: Calm natural swimming within habitat band and world bounds (scaled by circadian activity).
+        float calmMult = Mathf.Lerp(0.68f, 1.0f, OceanEcosystem.AlertnessFor(activityCycle));
+        currentSpeedMultiplier = Mathf.MoveTowards(currentSpeedMultiplier, calmMult, dt * 1.8f);
 
         if (hasBounds)
         {
@@ -285,7 +312,7 @@ public class SimpleFishSwim : MonoBehaviour
         }
 
         currentPitch = Mathf.MoveTowards(currentPitch, pitchUp, 90f * dt);
-        MoveForward(yaw, currentPitch, dt);
+        MoveForward(yaw, currentPitch, 0f, 0f, dt);
     }
 
     private void SenseEcosystem(Vector3 pos, float now)
@@ -294,22 +321,32 @@ public class SimpleFishSwim : MonoBehaviour
 
         bool isPrey = role == EcosystemRole.Prey;
         bool fearAmbient = isPrey && OceanEcosystem.IsNearPlayer(pos, 55f);
+        float alert = OceanEcosystem.AlertnessFor(activityCycle);
         if (OceanEcosystem.TryComputeRepulsion(pos, transform, fearPlayer: isPrey, fearAmbientHunters: fearAmbient,
-                                               playerRange: 8.5f, predatorRange: 11.5f, hunterRange: 6.5f,
+                                               playerRange: 16f * alert, predatorRange: 18f * alert, hunterRange: 11f * alert,
                                                out Vector3 away))
         {
-            // Commit to the escape heading briefly so fish dart cleanly away instead of twitching between two threats.
+            // Commit to an angled dodge escape heading so prey visibly dart sideways/away instead of riding the shark's nose.
             bool newlyStartled = now >= fleeUntil;
             if (newlyStartled || now >= fleeCommitUntil)
             {
-                away.y = Mathf.Clamp(away.y, -0.35f, 0.35f) + Mathf.Sin(phase * 3.7f) * 0.12f;
-                Vector3 desired = away.sqrMagnitude > 0.001f ? away.normalized : transform.forward;
-                fleeDir = newlyStartled ? desired : Vector3.Slerp(fleeDir, desired, 0.45f).normalized;
-                fleeCommitUntil = now + 0.55f;
+                if (newlyStartled)
+                {
+                    fleeStartTime = now;
+                    dodgeSign = Random.value < 0.5f ? -1f : 1f;
+                }
+                Vector3 angled = Quaternion.Euler(0f, dodgeSign * Random.Range(24f, 48f), 0f) * away;
+                angled.y = Mathf.Clamp(away.y, -0.35f, 0.35f) + Mathf.Sin(phase * 3.7f) * 0.22f;
+                Vector3 desired = angled.sqrMagnitude > 0.001f ? angled.normalized : transform.forward;
+                fleeDir = newlyStartled ? desired : Vector3.Slerp(fleeDir, desired, 0.5f).normalized;
+                fleeCommitUntil = now + 0.65f;
             }
             if (newlyStartled)
-                currentSpeedMultiplier = Mathf.Max(currentSpeedMultiplier, fleeBurstMultiplier * 0.92f);
-            fleeUntil = now + 1.05f;
+            {
+                float kickSpeed = Mathf.Clamp(speed * fleeKickoffMultiplier, minFleeSpeed, maxFleeSpeed);
+                currentSpeedMultiplier = kickSpeed / Mathf.Max(0.2f, speed);
+            }
+            fleeUntil = now + 1.35f;
             huntTarget = null;
             return;
         }
@@ -319,7 +356,7 @@ public class SimpleFishSwim : MonoBehaviour
         {
             float low = hasHabitatBand ? bandLowY : pos.y - 6f;
             float high = hasHabitatBand ? bandHighY : pos.y + 6f;
-            huntTarget = OceanEcosystem.FindNearestPrey(pos, 9.5f, low, high, transform);
+            huntTarget = OceanEcosystem.FindNearestPrey(pos, 10.5f * alert, low, high, transform);
             if (huntTarget != null)
             {
                 huntChaseTime = 0f;
@@ -329,16 +366,14 @@ public class SimpleFishSwim : MonoBehaviour
         }
     }
 
-    private void MoveForward(float yaw, float pitchUp, float dt)
+    private void MoveForward(float yaw, float pitchUp, float roll, float animUrgency, float dt)
     {
-        if (creatureAnim != null)
-        {
-            float urgency = Mathf.InverseLerp(1.05f, Mathf.Max(1.2f, fleeBurstMultiplier), currentSpeedMultiplier);
-            creatureAnim.SetUrgency(urgency);
-        }
-        // In Unity a NEGATIVE X rotation tilts the nose up.
-        transform.rotation = Quaternion.Euler(-pitchUp, yaw, 0f);
-        transform.position += transform.forward * (speed * currentSpeedMultiplier) * dt;
+        if (creatureAnim != null) creatureAnim.SetUrgency(animUrgency);
+        // Move along smooth base heading while the visual rotation shows frantic tail-thrash wiggle & roll.
+        Quaternion travel = Quaternion.Euler(-currentPitch, baseYaw, 0f);
+        transform.rotation = Quaternion.Euler(-pitchUp, yaw, roll);
+        Vector3 moveDir = animUrgency > 0.5f ? (travel * Vector3.forward) : transform.forward;
+        transform.position += moveDir * (speed * currentSpeedMultiplier) * dt;
 
         if (avoidTerrain && terrain != null)
         {

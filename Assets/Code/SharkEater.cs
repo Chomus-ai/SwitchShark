@@ -149,8 +149,10 @@ public class SharkEater : MonoBehaviour
         if (CanEatNow && biteAssistVsShark > 0f) BiteAssist();
         if (!Swimming || !IsDigesting) return;
 
-        // Digest slowly, following the game clock: whatever is in the stomach is spread evenly over the
-        // hours left until the next feeding time, so it is empty exactly when the night starts again.
+        // Hold the night's catch in the stomach while hunting so every prey clearly fills the bar (toward FULL);
+        // once heading home / resting by day (Return / Day), digest evenly until next feeding (19:00).
+        bool huntingAtNight = gameManager.CurrentState == GameState.Rise || gameManager.CurrentState == GameState.Eat;
+        if (huntingAtNight) return;
         float hoursLeft = Mathf.Max(0.05f, gameManager.HoursUntilFeedingStart);
         float perGameHour = StomachContents / hoursLeft;
         float amount = Mathf.Min(StomachContents, perGameHour * gameManager.GameHoursPerSecond * Time.deltaTime);
@@ -196,6 +198,22 @@ public class SharkEater : MonoBehaviour
         {
             Edible e = nearby[i] != null ? nearby[i].GetComponentInParent<Edible>() : null;
             if (e != null && !e.IsEaten && TryEat(e)) return;   // one bite per frame
+        }
+
+        // Direct proximity fallback for prey with tiny or offset colliders (e.g. Firefly/Glass Squid).
+        float directRadius = Mathf.Max(radius, sharkLength * 0.65f);
+        float directR2 = directRadius * directRadius;
+        float bodyR2 = (sharkLength * 0.55f) * (sharkLength * 0.55f);
+        var preyList = OceanEcosystem.Prey;
+        for (int i = preyList.Count - 1; i >= 0; i--)
+        {
+            Edible e = preyList[i];
+            if (e == null || e.IsEaten || !e.IsFood || !e.gameObject.activeInHierarchy) continue;
+            Vector3 p = e.transform.position;
+            if ((p - mouth).sqrMagnitude <= directR2 || (p - t.position).sqrMagnitude <= bodyR2)
+            {
+                if (TryEat(e)) return;
+            }
         }
     }
 

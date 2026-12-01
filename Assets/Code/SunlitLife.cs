@@ -28,6 +28,7 @@ public class SunlitLife : MonoBehaviour
         public CreatureAnimator anim;
         public bool reef, avoiding, alive = true;
         public int trophic; // 0 = gentle giant, 2 = small reef prey, 3 = mid carnivore
+        public MarineLifeCatalog.ActivityCycle cycle;
         public float speed, speedMult = 1f, yaw, targetYaw, turnTimer, size;
         public float nextSenseTime, fleeUntil, targetLockUntil, nextRollTime, nextHuntAllowed, chaseTime;
         public float fleeYaw;
@@ -68,6 +69,16 @@ public class SunlitLife : MonoBehaviour
         worldBounds = OceanHabitat.BoundsFor(gm.Shark);
         sharkLength = Mathf.Max(0.2f, MeshMeasure.Length(gm.Shark.gameObject));
         parent = new GameObject("Sunlit Life").transform;
+        BeginSeed();
+    }
+
+    private void BeginSeed()
+    {
+        openSeedAttempts = Mathf.Max(0, OpenWaterTarget - OpenWaterCount) * 2;
+        reefSeedAttempts = Mathf.Max(0, ReefTarget - ReefCount) * 2;
+        openCell = Random.Range(0, Mathf.Max(1, OpenWaterTarget));
+        reefCell = Random.Range(0, Mathf.Max(1, ReefTarget));
+        nextOpenSpawn = nextReefSpawn = Time.time;
     }
 
     private void OnDestroy() => ClearAll();
@@ -76,24 +87,13 @@ public class SunlitLife : MonoBehaviour
     {
         GameState s = gm.CurrentState;
         bool swimming = s == GameState.Rise || s == GameState.Eat || s == GameState.Return || s == GameState.Day;
-        if (!swimming)
-        {
-            if (wasSwimming || animals.Count > 0) ClearAll();
-            wasSwimming = false;
-            return;
-        }
-        if (!wasSwimming)
-        {
-            openSeedAttempts = OpenWaterTarget * 2;
-            reefSeedAttempts = ReefTarget * 2;
-            openCell = Random.Range(0, Mathf.Max(1, OpenWaterTarget));
-            reefCell = Random.Range(0, Mathf.Max(1, ReefTarget));
-            nextOpenSpawn = nextReefSpawn = Time.time;
-            wasSwimming = true;
-        }
+        if (swimming && !wasSwimming)
+            BeginSeed();
+        wasSwimming = swimming;
 
         float dt = Time.deltaTime;
         float now = Time.time;
+        bool frozen = OceanEcosystem.WorldFrozen;
         OpenWaterCount = ReefCount = 0;
         for (int i = animals.Count - 1; i >= 0; i--)
         {
@@ -103,14 +103,16 @@ public class SunlitLife : MonoBehaviour
                 if (a.t != null)
                 {
                     if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                    OceanEcosystem.UnregisterSolidBody(a.t);
                     Destroy(a.t.gameObject);
                 }
                 animals.RemoveAt(i);
                 continue;
             }
-            if (!Swim(a, dt, now))
+            if (!frozen && !Swim(a, dt, now))
             {
                 if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                OceanEcosystem.UnregisterSolidBody(a.t);
                 Destroy(a.t.gameObject);
                 animals.RemoveAt(i);
                 continue;
@@ -120,7 +122,8 @@ public class SunlitLife : MonoBehaviour
 
         if (OpenWaterCount >= OpenWaterTarget || openWater.Count == 0) openSeedAttempts = 0;
         if (ReefCount >= ReefTarget || reef.Count == 0) reefSeedAttempts = 0;
-        for (int attempt = 0; attempt < 16 && (openSeedAttempts > 0 || reefSeedAttempts > 0); attempt++)
+        int seedBatch = frozen ? 6 : 12;
+        for (int attempt = 0; attempt < seedBatch && (openSeedAttempts > 0 || reefSeedAttempts > 0); attempt++)
         {
             bool isReef = reefSeedAttempts > 0 && (seedReefNext || openSeedAttempts == 0);
             seedReefNext = !isReef;
@@ -137,6 +140,8 @@ public class SunlitLife : MonoBehaviour
                 if (OpenWaterCount >= OpenWaterTarget) openSeedAttempts = 0;
             }
         }
+
+        if (frozen) return;
 
         if (openSeedAttempts == 0 && now >= nextOpenSpawn)
         {
@@ -180,7 +185,7 @@ public class SunlitLife : MonoBehaviour
         foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
         foreach (Edible e in go.GetComponentsInChildren<Edible>()) e.IsFood = false;
         foreach (Animator anim in go.GetComponentsInChildren<Animator>(true))
-            anim.cullingMode = AnimatorCullingMode.CullCompletely;
+            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
         CreatureAnimator creatureAnim = go.GetComponentInChildren<CreatureAnimator>();
         if (creatureAnim == null && go.GetComponentInChildren<Animator>() != null)
             creatureAnim = go.AddComponent<CreatureAnimator>();
@@ -188,11 +193,16 @@ public class SunlitLife : MonoBehaviour
         float length = MeshMeasure.Length(go);
         float size = Mathf.Max(0.3f, info.size);
         if (length > 0.01f) go.transform.localScale *= sharkLength * size / length;
+        float finalLen = sharkLength * size;
+        string lowerName = prefab.name.ToLowerInvariant();
+        bool wide = lowerName.Contains("turtle") || lowerName.Contains("leatherback") || lowerName.Contains("loggerhead")
+                 || lowerName.Contains("ridley") || lowerName.Contains("ray");
+        OceanEcosystem.RegisterSolidBody(go.transform, finalLen, wideBody: wide);
         if (info.trophic == 3) OceanEcosystem.RegisterAmbientHunter(go.transform);
 
         animals.Add(new Animal
         {
-            t = go.transform, anim = creatureAnim, reef = isReef, size = size, trophic = info.trophic,
+            t = go.transform, anim = creatureAnim, reef = isReef, size = size, trophic = info.trophic, cycle = info.cycle,
             speed = info.speed * Random.Range(0.85f, 1.15f),
             yaw = yaw, targetYaw = yaw, turnTimer = Random.Range(2f, 6f),
             nextSenseTime = Time.time + Random.Range(0.1f, 0.5f),
@@ -205,22 +215,23 @@ public class SunlitLife : MonoBehaviour
         Vector3 p = OceanHabitat.ClampToBounds(worldBounds, a.t.position);
         if (!HabitatBand(p, a.reef, a.size, out float currentLow, out float currentHigh)) return false;
 
-        if (a.trophic > 0 && now >= a.nextSenseTime)
+        if (now >= a.nextSenseTime)
         {
             SenseSunlitFoodWeb(a, p, now);
-            a.nextSenseTime = now + (now < a.fleeUntil || a.huntTarget != null ? 0.16f : 0.35f);
+            a.nextSenseTime = now + (now < a.fleeUntil || a.huntTarget != null ? 0.12f : 0.2f);
         }
 
-        float turnRate = 18f;
-        float desiredMult = 1f;
+        float alert = OceanEcosystem.AlertnessFor(a.cycle);
+        float turnRate = 22f * Mathf.Clamp(alert, 0.55f, 1.15f);
+        float desiredMult = Mathf.Lerp(0.55f, 1.05f, alert);
         float targetY = p.y;
 
         if (now < a.fleeUntil)
         {
-            // Fleeing a larger predator or carnivore.
+            // Alert escape: small fish dart briskly; gentle giants (turtles/rays) steer calmly aside.
             a.targetYaw = a.fleeYaw;
-            turnRate = 175f;
-            desiredMult = 1.55f;
+            turnRate = a.trophic == 0 ? 55f : 220f;
+            desiredMult = a.trophic == 0 ? 1.25f : 1.85f;
         }
         else if (a.trophic == 3 && a.huntTarget != null)
         {
@@ -285,9 +296,14 @@ public class SunlitLife : MonoBehaviour
             }
         }
 
-        a.speedMult = Mathf.MoveTowards(a.speedMult, desiredMult, dt * 3f);
-        if (a.anim != null) a.anim.SetUrgency(Mathf.InverseLerp(1.05f, 1.5f, a.speedMult));
+        if (a.avoiding) turnRate = Mathf.Max(turnRate, 150f);
+        a.speedMult = Mathf.MoveTowards(a.speedMult, desiredMult, dt * 6f);
+        float urgency = now < a.fleeUntil ? 1f : a.huntTarget != null ? 0.85f : 0f;
+        if (a.anim != null) a.anim.SetUrgency(urgency);
+        float prevYaw = a.yaw;
         a.yaw = Mathf.MoveTowardsAngle(a.yaw, a.targetYaw, turnRate * dt);
+        float yawRate = dt > 0.0001f ? Mathf.DeltaAngle(prevYaw, a.yaw) / dt : 0f;
+        float bankRoll = Mathf.Clamp(-yawRate * 0.14f, -20f, 20f);
 
         Vector3 forward = Quaternion.Euler(0f, a.yaw, 0f) * Vector3.forward;
         Vector3 next = p + forward * (a.speed * a.speedMult) * dt;
@@ -299,14 +315,14 @@ public class SunlitLife : MonoBehaviour
             if (!a.avoiding) a.targetYaw = a.yaw + 180f + Random.Range(-25f, 25f);
             a.avoiding = true;
             a.huntTarget = null;
-            a.turnTimer = 3f;
+            a.turnTimer = 2f;
             next = p;
             low = currentLow;
             high = currentHigh;
         }
         else a.avoiding = false;
         next.y = Mathf.Clamp(targetY, low, high);
-        a.t.SetPositionAndRotation(next, Quaternion.Euler(0f, a.yaw, 0f));
+        a.t.SetPositionAndRotation(next, Quaternion.Euler(0f, a.yaw, bankRoll));
         return true;
     }
 
@@ -314,10 +330,28 @@ public class SunlitLife : MonoBehaviour
     {
         if (!OceanEcosystem.IsNearPlayer(p, 65f)) return;
 
-        // Tier 2 small reef fish flee from Tier 3 carnivores AND apex predators; Tier 3 flees from apex predators.
+        // Circadian day/night alertness: diurnal fish peak by day & rest at night, nocturnal peak at night, crepuscular peak at dawn/dusk.
+        float alert = OceanEcosystem.AlertnessFor(a.cycle);
+        if (a.trophic == 0)
+        {
+            if (OceanEcosystem.TryFindNearestThreat(p, a.t, fearPlayer: true, fearAmbientHunters: false,
+                                                    playerRange: 7.5f * alert, predatorRange: 14f * alert, hunterRange: 0f,
+                                                    out Vector3 nearPos, out _))
+            {
+                Vector3 away = p - nearPos;
+                away.y = 0f;
+                if (away.sqrMagnitude > 0.001f)
+                {
+                    a.fleeYaw = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg + Random.Range(-15f, 15f);
+                    a.fleeUntil = now + 0.9f;
+                }
+            }
+            return;
+        }
+
         bool fearAmbient = a.trophic == 2;
         if (OceanEcosystem.TryFindNearestThreat(p, a.t, fearPlayer: a.trophic == 2, fearAmbientHunters: fearAmbient,
-                                                playerRange: 6.5f, predatorRange: 12f, hunterRange: 8f,
+                                                playerRange: 13f * alert, predatorRange: 20f * alert, hunterRange: 12f * alert,
                                                 out Vector3 threatPos, out _))
         {
             Vector3 away = p - threatPos;
@@ -325,16 +359,16 @@ public class SunlitLife : MonoBehaviour
             if (away.sqrMagnitude > 0.001f)
             {
                 a.fleeYaw = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
-                a.fleeUntil = now + 1.1f;
+                a.fleeUntil = now + 1.25f;
                 a.huntTarget = null;
                 return;
             }
         }
 
-        // Tier 3 carnivores opportunistically lock onto smaller Tier 2 reef fish nearby.
-        if (a.trophic == 3 && a.huntTarget == null && now >= a.nextHuntAllowed)
+        // Tier 3 carnivores opportunistically lock onto smaller Tier 2 reef fish nearby (stronger during their peak active window).
+        if (a.trophic == 3 && a.huntTarget == null && now >= a.nextHuntAllowed && alert >= 0.65f)
         {
-            Animal prey = FindNearbyReefPrey(a, p, 10.5f);
+            Animal prey = FindNearbyReefPrey(a, p, 12.5f * alert);
             if (prey != null)
             {
                 a.huntTarget = prey;
@@ -393,6 +427,7 @@ public class SunlitLife : MonoBehaviour
             if (a.t != null)
             {
                 if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                OceanEcosystem.UnregisterSolidBody(a.t);
                 Destroy(a.t.gameObject);
             }
         }

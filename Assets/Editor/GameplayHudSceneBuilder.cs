@@ -141,9 +141,49 @@ public static class GameplayHudSceneBuilder
         Transform branding = root.transform.parent != null ? root.transform.parent.Find("Title Branding") : null;
         if (branding != null)
         {
-            Undo.RecordObject(branding.gameObject, "Preview gameplay UI");
+            Undo.RegisterFullObjectHierarchyUndo(branding.gameObject, "Update title logo branding");
+            Texture2D logoTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/UI/ResurfaceTitleLogo.png");
+            if (logoTex != null)
+            {
+                var importer = AssetImporter.GetAtPath("Assets/Resources/UI/ResurfaceTitleLogo.png") as TextureImporter;
+                if (importer != null && (importer.textureType != TextureImporterType.Default || !importer.alphaIsTransparency || importer.mipmapEnabled))
+                {
+                    importer.textureType = TextureImporterType.Default;
+                    importer.alphaIsTransparency = true;
+                    importer.mipmapEnabled = false;
+                    importer.SaveAndReimport();
+                    logoTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/UI/ResurfaceTitleLogo.png");
+                }
+                Transform logo = branding.Find("Title Logo");
+                if (logo != null && logo.TryGetComponent<RawImage>(out var raw))
+                {
+                    raw.texture = logoTex;
+                    raw.color = Color.white;
+                    raw.raycastTarget = false;
+                    float aspect = logoTex.height > 0 ? logoTex.width / (float)logoTex.height : 2.85f;
+                    raw.rectTransform.anchoredPosition = new Vector2(0f, 342f);
+                    raw.rectTransform.sizeDelta = new Vector2(780f, 780f / aspect);
+                    EditorUtility.SetDirty(raw);
+                    EditorUtility.SetDirty(raw.rectTransform);
+                }
+            }
             branding.gameObject.SetActive(false);
         }
+        // Ensure PreyEdgeHighlight material exists in Resources so standalone builds never strip the custom rim shader.
+        const string rimMatPath = "Assets/Resources/PreyEdgeHighlight.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(rimMatPath) == null)
+        {
+            Shader rimShader = Shader.Find("SwitchShark/Prey Edge Highlight");
+            if (rimShader != null)
+            {
+                var rimMat = new Material(rimShader) { name = "PreyEdgeHighlight" };
+                rimMat.SetColor("_RimColor", new Color(0.28f, 1f, 0.56f, 0.42f));
+                rimMat.SetFloat("_RimPower", 2.6f);
+                rimMat.SetFloat("_RimThreshold", 0.22f);
+                AssetDatabase.CreateAsset(rimMat, rimMatPath);
+            }
+        }
+
         EditorUtility.SetDirty(hud);
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(scene);

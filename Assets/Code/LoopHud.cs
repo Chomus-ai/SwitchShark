@@ -263,31 +263,37 @@ public partial class LoopHud : MonoBehaviour
 
     private void UpdateBanner(GameState state)
     {
+        int eaten = eater != null ? eater.EatenCount : 0;
+        int needed = gm.PreyNeeded;
         string objective;
         switch (state)
         {
             case GameState.Rise:
                 bannerTitle.text = "THE DEEP SEA - SURVIVE THE CLIMB";
                 bannerTitle.color = Glow;
-                objective = $"Reach the feeding zone, avoid jellyfish and predators  ·  {Mathf.RoundToInt(gm.RiseProgress * 100f)}%";
+                objective = $"Reach the feeding zone (Food {eaten}/{needed})  ·  {Mathf.RoundToInt(gm.RiseProgress * 100f)}%";
                 break;
 
             case GameState.Eat:
                 bool full = eater != null && !eater.HasRoomForPrey;
-                bannerTitle.text = full ? "DIGESTING - MAKING ROOM" : "FEEDING ZONE - EAT!";
+                bannerTitle.text = full
+                    ? $"STOMACH FULL - FOOD {eaten}/{needed} (DIVE DEEP)"
+                    : gm.AteEnough
+                    ? $"FEEDING ZONE - FOOD {eaten}/{needed} (SAFE)"
+                    : $"FEEDING ZONE - FOOD {eaten}/{needed}";
                 bannerTitle.color = full ? Full : Good;
-                objective = full ? $"Wait for room, or head down early  ·  feeding ends at dawn ({Hour(gm.DawnHour)})"
+                objective = full ? $"Wait for room, or head down early  ·  dawn at {Hour(gm.DawnHour)}"
                           : gm.AteEnough ? $"Enough food for today - keep eating for more carbon  ·  dawn at {Hour(gm.DawnHour)}"
-                          : $"Eat {gm.PreyNeeded - (eater != null ? eater.EatenCount : 0)} more prey by 18:00 to survive  ·  dawn at {Hour(gm.DawnHour)}";
+                          : $"Eat {Mathf.Max(0, needed - eaten)} more prey by 18:00 to survive  ·  dawn at {Hour(gm.DawnHour)}";
                 break;
 
             case GameState.Return:
                 bannerTitle.text = "DAWN - SWIM BACK TO THE DEEP";
                 bannerTitle.color = Warm;
                 objective = gm.NeedsDeepRecovery
-                    ? $"Need {gm.PreyShortfall} more prey by {Hour(gm.FoodDeadlineHour)} - search the deep for another meal."
+                    ? $"Food {eaten}/{needed} - need {gm.PreyShortfall} more by {Hour(gm.FoodDeadlineHour)}. Search the deep!"
                     : shark != null && shark.IsInDeep
-                    ? $"Safe in the deep - stay here  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
+                    ? $"Safe in the deep (Food {eaten}/{needed})  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
                     : "Day is coming - hunters see well in daylight. Get back to the dark deep!";
                 break;
 
@@ -295,15 +301,15 @@ public partial class LoopHud : MonoBehaviour
                 float h = gm.ClockHours, open = gm.FeedingStartHour;
                 bool soon = h < open && h >= open - 1f;   // the hour before feeding time
                 bool snack = gm.InFeedingZone && !soon;
-                bannerTitle.text = snack ? "FEEDING IN DAYLIGHT - RISKY!" : gm.NeedsDeepRecovery ? "STILL HUNGRY - SEARCH THE DEEP" : soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
+                bannerTitle.text = snack ? $"DAYLIGHT SNACK - FOOD {eaten}/{needed}" : gm.NeedsDeepRecovery ? $"STILL HUNGRY - FOOD {eaten}/{needed}" : soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
                 bannerTitle.color = snack ? Danger : soon ? Glow : Warm;
                 objective = snack
                     ? (gm.AteEnough ? "The hunters can see you in daylight - eat fast and dive home!"
-                                    : $"A risky meal: the hunters can see you in daylight  ·  need {gm.PreyNeeded} by 18:00")
+                                    : $"Risky daylight meal - Food {eaten}/{needed} needed by 18:00")
                     : shark != null && shark.IsExposed
                     ? "Hunters can see you in the daylight - dive back into the deep!"
                     : gm.NeedsDeepRecovery
-                    ? $"Find {gm.PreyShortfall} more prey by {Hour(gm.FoodDeadlineHour)}. Deep-sea meals still count."
+                    ? $"Food {eaten}/{needed} - find {gm.PreyShortfall} more by {Hour(gm.FoodDeadlineHour)}. Deep meals count!"
                     : shark != null && shark.AtDayWall
                     ? $"The twilight zone opens at feeding time ({Hour(open)}) - wait in the deep"
                     : $"Survive in the deep, avoid danger  ·  feeding time at {Hour(open)}";
@@ -347,20 +353,17 @@ public partial class LoopHud : MonoBehaviour
 
         if (eater != null)
         {
-            // Stomach: fills when eating, empties slowly as it digests.
-            stomachLabel.text = $"STOMACH<pos=68%><b>{eater.StomachContents:0.#}/{eater.StomachCapacity}</b>";
-            SetFill(stomachFill, eater.Fullness);
-            stomachFillImage.color = eater.IsFull ? Full : Nourishment;
+            // Stomach bar shows today's meals as current/required (current can exceed required for bonus carbon).
+            int eaten = eater.EatenCount;
+            int needed = Mathf.Max(1, gm.PreyNeeded);
+            stomachLabel.text = eater.IsFull
+                ? $"FOOD<pos=62%><b>{eaten}/{needed}</b>"
+                : $"FOOD<pos=66%><b>{eaten}/{needed}</b>";
+            SetFill(stomachFill, Mathf.Clamp01(eaten / (float)needed));
+            stomachFillImage.color = eater.IsFull ? Full : gm.AteEnough ? Good : Nourishment;
 
-            // Marker: how much the shark must eat tonight to survive the day.
             if (surviveMarker != null)
-            {
-                float x = Mathf.Clamp01(gm.PreyNeeded / (float)Mathf.Max(1, eater.StomachCapacity));
-                surviveMarker.anchorMin = new Vector2(x, 0f);
-                surviveMarker.anchorMax = new Vector2(x, 0f);
-                surviveMarker.gameObject.SetActive(!gm.AteEnough);
-            }
-
+                surviveMarker.gameObject.SetActive(false);
         }
         carbonLabel.text = $"CARBON STORED  <b>{Grams(gm.TotalCarbonGrams)}</b>";
 
@@ -827,7 +830,7 @@ public partial class LoopHud : MonoBehaviour
         vignette.enabled = threatArrowImage.enabled = false;
         healthLabel.text = "HEALTH<pos=68%><b>100%</b>";
         staminaLabel.text = "STAMINA<pos=68%><b>100%</b>";
-        stomachLabel.text = "STOMACH<pos=68%><b>0/" + (eater != null ? eater.StomachCapacity : 12) + "</b>";
+        stomachLabel.text = $"FOOD<pos=66%><b>0/{(gm != null ? gm.PreyNeeded : 3)}</b>";
         carbonLabel.text = "CARBON STORED  <b>~0.0 g</b>";
         SetFill(healthFill, 1f);
         SetFill(staminaFill, 1f);

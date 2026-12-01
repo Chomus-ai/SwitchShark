@@ -79,6 +79,9 @@ public class ControlModeMenu : MonoBehaviour
     private TMP_Text desktopSteeringDiagram;
     private TMP_Text desktopBoostDiagram;
     private TMP_Text steeringNote, boostNote;
+    private GameObject titleBrandingRoot;
+    private RectTransform titleLogoRect;
+    private Vector2 titleLogoBasePos;
     private PlayerInputProvider.ControlMode displayedGuide = (PlayerInputProvider.ControlMode)(-1);
     private LoopHud gameplayHud;
     private bool displayedHardwareConnected;
@@ -307,6 +310,8 @@ public class ControlModeMenu : MonoBehaviour
     {
         bool title = gameManager.CurrentState == GameState.Title;
         foreach (KeyValuePair<Page, GameObject> p in pages) p.Value.SetActive(title && p.Key == page);
+        if (titleBrandingRoot != null)
+            titleBrandingRoot.SetActive(title && page == Page.Main);
 
         if (title)
         {
@@ -326,6 +331,8 @@ public class ControlModeMenu : MonoBehaviour
                     }
                 }
             if (mainFooter != null) mainFooter.text = FooterText();
+            if (titleLogoRect != null)
+                titleLogoRect.anchoredPosition = titleLogoBasePos + new Vector2(0f, Mathf.Sin(Time.unscaledTime * 1.4f) * 6f);
         }
 
         GameState state = gameManager.CurrentState;
@@ -430,6 +437,7 @@ public class ControlModeMenu : MonoBehaviour
     /// <summary>Keep opening intro and control instructions inside ocean-themed cards, independent of wall width.</summary>
     public void ApplyOpeningGuideLayout()
     {
+        ApplyTitleLogoBranding();
         if (controlGuide == null) return;
         ApplyTitleCardOceanStyle();
 
@@ -462,6 +470,35 @@ public class ControlModeMenu : MonoBehaviour
         FitGuideText(boostNote, right, new Vector2(0f, -278f), new Vector2(700f, 42f), 22f, 17f);
         steeringNote.color = boostNote.color = Soft;
         SetOpeningGuideText(input != null && input.Mode == PlayerInputProvider.ControlMode.KeyboardAndMouse);
+    }
+
+    private void ApplyTitleLogoBranding()
+    {
+        Texture2D logoTex = Resources.Load<Texture2D>("UI/ResurfaceTitleLogo");
+        if (logoTex == null) return;
+
+        Transform branding = null;
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+        {
+            if (c.name == "Title Branding") { branding = c.transform; break; }
+        }
+        if (branding == null) return;
+        titleBrandingRoot = branding.gameObject;
+
+        Transform logo = branding.Find("Title Logo");
+        if (logo == null) return;
+        RawImage raw = logo.GetComponent<RawImage>();
+        if (raw == null) return;
+
+        raw.texture = logoTex;
+        raw.color = Color.white;
+        raw.raycastTarget = false;
+        RectTransform rt = raw.rectTransform;
+        float aspect = logoTex.height > 0 ? logoTex.width / (float)logoTex.height : 2.85f;
+        const float targetWidth = 780f;
+        PlaceGuideRect(rt, new Vector2(0f, 342f), new Vector2(targetWidth, targetWidth / aspect));
+        titleLogoRect = rt;
+        titleLogoBasePos = rt.anchoredPosition;
     }
 
     private void ApplyTitleCardOceanStyle()
@@ -733,11 +770,15 @@ public class ControlModeMenu : MonoBehaviour
             wellGfx.raycastTarget = false;
 
             TMP_Text column = Label(c == 0 ? "Left column" : "Right column", well, c < columns.Length ? columns[c] : "",
-                                    19f, Vector2.zero, new Vector2(624f, columnHeight - 36f));
+                                    20f, Vector2.zero, new Vector2(612f, columnHeight - 48f));
             column.alignment = TextAlignmentOptions.TopLeft;
+            column.textWrappingMode = TextWrappingModes.Normal;
+            column.overflowMode = TextOverflowModes.Truncate;
+            column.lineSpacing = 10f;
+            column.paragraphSpacing = 8f;
             column.enableAutoSizing = true;
-            column.fontSizeMin = 11f;
-            column.fontSizeMax = 19f;
+            column.fontSizeMin = 13f;
+            column.fontSizeMax = 20f;
         }
         y += columnHeight + 16f;
         AddItem(Page.Credits, panel, "BACK", ref y, 64f, () => ShowPage(Page.Main), BackHint, false, 380f, AquaAccent);
@@ -896,6 +937,7 @@ public class ControlModeMenu : MonoBehaviour
         label.text = text;
         label.fontSize = size;
         label.alignment = TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.Normal;
         label.color = Ink;
         label.raycastTarget = false;
         return label;

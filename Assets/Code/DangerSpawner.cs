@@ -18,26 +18,26 @@ public class DangerSpawner : MonoBehaviour
 {
     [Header("Predator")]
     [Tooltip("Base deep predators on day 1 (more join as difficulty rises).")]
-    [SerializeField, Min(0)] private int baseDeepPredators = 3;
+    [SerializeField, Min(0)] private int baseDeepPredators = 5;
     [Tooltip("Base twilight sight hunters on day 1 (more join as difficulty rises).")]
-    [SerializeField, Min(0)] private int baseTwilightHunters = 4;
+    [SerializeField, Min(0)] private int baseTwilightHunters = 7;
     [Tooltip("Attack grace after a run starts (Day 1 -> max difficulty) for deep predators.")]
-    [SerializeField] private Vector2 deepGraceRange = new Vector2(14f, 4f);
+    [SerializeField] private Vector2 deepGraceRange = new Vector2(6f, 2f);
     [Tooltip("Attack grace after a run starts (Day 1 -> max difficulty) for twilight hunters.")]
-    [SerializeField] private Vector2 hunterGraceRange = new Vector2(8f, 2f);
+    [SerializeField] private Vector2 hunterGraceRange = new Vector2(4f, 1.5f);
     [Tooltip("Length of the predator compared with the lantern shark.")]
     [SerializeField] private float sizeVsShark = 2.6f;
     [SerializeField] private float patrolSpeed = 2.8f;
     [Tooltip("Faster than the lantern shark's cruise (4.5) so it pressures the player, slower than 2x boost (9.0).")]
     [SerializeField] private float chaseSpeed = 5.8f;
     [SerializeField] private float leaveSpeed = 4.2f;
-    [SerializeField] private float detectRadius = 16f;
+    [SerializeField] private float detectRadius = 26f;
     [Tooltip("How long a predator can chase before getting tired (Day 1 -> max difficulty).")]
     [SerializeField] private Vector2 chaseDurationRange = new Vector2(8f, 18f);
     [Tooltip("Seconds between bites while chasing (Day 1 -> max difficulty).")]
     [SerializeField] private Vector2 biteCooldownRange = new Vector2(3.6f, 1.8f);
     [Tooltip("The predator loses the shark (gives up) beyond this distance - escape by dashing away.")]
-    [SerializeField] private float loseSightRadius = 26f;
+    [SerializeField] private float loseSightRadius = 40f;
     [Tooltip("Seconds spent resting/peeling away after tiring or losing sight (Day 1 -> max difficulty).")]
     [SerializeField] private Vector2 recoveryTimeRange = new Vector2(9f, 4f);
     [Tooltip("Seconds a predator stays locked onto a target before considering a target switch.")]
@@ -46,7 +46,7 @@ public class DangerSpawner : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float targetSwitchChance = 0.25f;
     [Tooltip("Chance (0-1) after lock-on to give up an unsuccessful chase early (decreases with difficulty).")]
     [SerializeField, Range(0f, 1f)] private float earlyGiveUpChance = 0.16f;
-    [SerializeField] private float turnRate = 75f;
+    [SerializeField] private float turnRate = 85f;
     [Tooltip("Degrees to add if the predator model swims sideways/backwards (its nose isn't +Z).")]
     [SerializeField] private float modelYawOffset = 0f;
 
@@ -54,14 +54,14 @@ public class DangerSpawner : MonoBehaviour
     [Tooltip("Models for hunters. Empty = the hunters in GameManager's Marine Life list (Saltwater Fish pack: " +
              "swordfish, tuna, mako...), or else the main Predator Prefab (the big shark).")]
     [SerializeField] private List<GameObject> hunterPrefabs = new List<GameObject>();
-    [Tooltip("How far a hunter sees the lantern shark on a dark night (new moon: poor eyesight in the dark).")]
-    [SerializeField] private float hunterNightSight = 9f;
+    [Tooltip("How far a hunter sees the lantern shark on a dark night (new moon: darkness protects the lantern shark).")]
+    [SerializeField] private float hunterNightSight = 13f;
     [Tooltip("How far a hunter sees on a full-moon night (GameManager.MoonLight).")]
-    [SerializeField] private float hunterMoonSight = 15f;
+    [SerializeField] private float hunterMoonSight = 26f;
     [Tooltip("How far a hunter sees at night near the surface: the sunlit zone is brighter even at night (moon, stars).")]
-    [SerializeField] private float hunterSurfaceNightSight = 18f;
+    [SerializeField] private float hunterSurfaceNightSight = 32f;
     [Tooltip("How far a hunter sees the lantern shark in full daylight.")]
-    [SerializeField] private float hunterDaySight = 30f;
+    [SerializeField] private float hunterDaySight = 55f;
     [Tooltip("Chase speed at night / in full daylight. Strictly slower than lantern shark's 2x boost (9.0 u/s).")]
     [SerializeField] private Vector2 hunterChaseSpeed = new Vector2(5.4f, 7.6f);
     [Tooltip("Length of a hunter compared with the lantern shark (when its prefab isn't sized).")]
@@ -215,45 +215,101 @@ public class DangerSpawner : MonoBehaviour
         bool beginningSwim = swimming && !IsSwimming(previous);
         if (beginningSwim)
         {
-            ClearAll();
             deepAttackAfter = Time.time + Mathf.Lerp(deepGraceRange.x, deepGraceRange.y, Difficulty);
             hunterAttackAfter = Time.time + Mathf.Lerp(hunterGraceRange.x, hunterGraceRange.y, Difficulty);
+            ResetPredatorsForNewRun();
+            nextPopulationCheck = Time.time;
         }
         active = swimming;
-        if (beginningSwim)
+        if (!swimming)
         {
-            MaintainPopulation();
-            nextPopulationCheck = Time.time + 2f;
+            PredatorHunting = HunterHunting = false;
+            PredatorThreat = ObstacleThreat = 0f;
+            foreach (Predator p in predators)
+            {
+                p.mode = Mode.Patrol;
+                p.tired = false;
+                p.ambientPrey = null;
+                p.chaseTime = 0f;
+            }
         }
-        // Day/night and feeding transitions retain the same world animals and their patrol routes.
-        if (next == GameState.Title || next == GameState.Surface) ClearAll();
+    }
+
+    private void ResetPredatorsForNewRun()
+    {
+        int deepTarget = baseDeepPredators + Mathf.Clamp(gm.DeepPredatorPopulationBonus, 0, 3);
+        int hunterTarget = baseTwilightHunters + Mathf.Clamp(gm.HunterPopulationBonus, 0, 6);
+        int deepSeen = 0, hunterSeen = 0;
+        for (int i = predators.Count - 1; i >= 0; i--)
+        {
+            Predator p = predators[i];
+            if (p.t == null) { DestroyPredator(p); predators.RemoveAt(i); continue; }
+            bool keep = p.hunter ? ++hunterSeen <= hunterTarget : ++deepSeen <= deepTarget;
+            if (!keep)
+            {
+                DestroyPredator(p);
+                predators.RemoveAt(i);
+                continue;
+            }
+            p.mode = Mode.Patrol;
+            p.tired = false;
+            p.ambientPrey = null;
+            p.chaseTime = 0f;
+            p.nextBiteTime = 0f;
+            p.nextAmbientMealTime = Time.time + Random.Range(2f, 6f);
+            // Make sure no pre-loaded predator starts right on top of the shark at run start.
+            if (sharkT != null && (p.t.position - sharkT.position).sqrMagnitude < 225f &&
+                SampleHabitat(p.hunter, i, p.hunter ? hunterTarget : deepTarget, out Vector3 safePos))
+            {
+                p.t.position = safePos;
+            }
+            PickPatrolTarget(p);
+        }
     }
 
     private void Update()
     {
         if (sharkT == null) return;
-        if (!active) return;
+
+        // Pre-load predators and jellyfish gradually on Main Menu / Intro (frozen in place) so game start has zero lag.
+        if (OceanEcosystem.WorldFrozen || !active)
+        {
+            PreloadPopulationStep(maxPredatorsPerFrame: 1, maxJelliesPerFrame: 6);
+            return;
+        }
+
         UpdatePredators(true);
         UpdateJellies(true);
         if (Time.time >= nextPopulationCheck)
         {
-            MaintainPopulation();
+            PreloadPopulationStep(maxPredatorsPerFrame: 2, maxJelliesPerFrame: 8);
             nextPopulationCheck = Time.time + 2f;
         }
     }
 
-    private void MaintainPopulation()
+    private void PreloadPopulationStep(int maxPredatorsPerFrame, int maxJelliesPerFrame)
     {
         int deepTarget = baseDeepPredators + Mathf.Clamp(gm.DeepPredatorPopulationBonus, 0, 3);
         int hunterTarget = baseTwilightHunters + Mathf.Clamp(gm.HunterPopulationBonus, 0, 6);
-        for (int i = CountPredators(false); i < deepTarget; i++)
+        int spawnedPreds = 0;
+        for (int i = CountPredators(false); i < deepTarget && spawnedPreds < maxPredatorsPerFrame; i++)
+        {
             if (!SpawnPredator(false, i, deepTarget)) break;
-        for (int i = CountPredators(true); i < hunterTarget; i++)
+            spawnedPreds++;
+        }
+        for (int i = CountPredators(true); i < hunterTarget && spawnedPreds < maxPredatorsPerFrame; i++)
+        {
             if (!SpawnPredator(true, i, hunterTarget)) break;
+            spawnedPreds++;
+        }
         if (jellyPrefab != null)
         {
-            for (int i = jellies.Count; i < maxJellies; i++)
+            int spawnedJellies = 0;
+            for (int i = jellies.Count; i < maxJellies && spawnedJellies < maxJelliesPerFrame; i++)
+            {
                 if (!SpawnJelly(i)) break;
+                spawnedJellies++;
+            }
         }
     }
 
@@ -336,6 +392,7 @@ public class DangerSpawner : MonoBehaviour
         if (sharkAnim == null && creatureAnim == null && go.GetComponentInChildren<Animator>() != null)
             creatureAnim = go.AddComponent<CreatureAnimator>();
         OceanEcosystem.RegisterPredator(go.transform);
+        OceanEcosystem.RegisterSolidBody(go.transform, predatorLength, wideBody: false);
 
         predators.Add(new Predator
         {
@@ -375,13 +432,13 @@ public class DangerSpawner : MonoBehaviour
 
             Vector3 toShark = sharkT.position - p.t.position;
             float dist = toShark.magnitude;
-            // A hunter never follows the shark into a different habitat or into its deep refuge.
+            // A hunter chases anywhere above the deep midnight refuge (twilight & sunlit); deep predators guard the deep.
             bool sameHabitat = p.hunter
-                ? !sharkDeep && sharkT.position.y > OceanZones.MidnightTopY && sharkT.position.y <= OceanZones.TwilightTopY
-                : sharkT.position.y <= OceanZones.MidnightTopY;
+                ? !sharkDeep && sharkT.position.y > OceanZones.MidnightTopY
+                : sharkT.position.y <= OceanZones.MidnightTopY + 2f;
             bool hurts = canHurt && sameHabitat && Time.time >= (p.hunter ? hunterAttackAfter : deepAttackAfter);
             float detect = p.hunter ? sight : detectRadius;
-            float lose = p.hunter ? Mathf.Max(12f, sight * 1.55f) : loseSightRadius;
+            float lose = p.hunter ? Mathf.Max(22f, sight * 1.45f) : loseSightRadius;
             float chaseLimit = CurrentChaseDuration;
             float recoveryTime = CurrentRecoveryTime;
             float attackCooldown = CurrentBiteCooldown;
@@ -656,7 +713,11 @@ public class DangerSpawner : MonoBehaviour
 
     private static void DestroyPredator(Predator p)
     {
-        if (p.t != null) OceanEcosystem.UnregisterPredator(p.t);
+        if (p.t != null)
+        {
+            OceanEcosystem.UnregisterPredator(p.t);
+            OceanEcosystem.UnregisterSolidBody(p.t);
+        }
         foreach (Material m in p.tinted) if (m != null) Destroy(m);   // its red-tinted material copies
         if (p.t != null) Destroy(p.t.gameObject);
     }

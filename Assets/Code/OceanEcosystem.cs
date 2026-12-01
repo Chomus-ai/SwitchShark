@@ -8,12 +8,117 @@ using UnityEngine;
 /// </summary>
 public static class OceanEcosystem
 {
+    /// <summary>True on Main Menu / Intro / Game Over: creatures pre-load cleanly in place and start moving when gameplay begins.</summary>
+    public static bool WorldFrozen { get; set; } = true;
+
+    /// <summary>0 = pitch night, ~0.5 = dawn/dusk twilight, 1 = full daylight (synced from GameManager).</summary>
+    public static float Daylight { get; set; }
+
+    /// <summary>
+    /// Returns a creature's natural alertness multiplier (0.45 .. 1.15) for the current time of day:
+    ///   Diurnal     : 1.00 by day -> 0.45 resting at night
+    ///   Nocturnal   : 1.00 active at night -> 0.62 conserving energy by day
+    ///   Crepuscular : 1.12 peak at dawn/dusk, 0.90 at night, 0.65 at midday
+    ///   Constant    : 1.00 day &amp; night (deep sea &amp; plankton-driven giants)
+    /// </summary>
+    public static float AlertnessFor(MarineLifeCatalog.ActivityCycle cycle)
+    {
+        float d = Mathf.Clamp01(Daylight);
+        switch (cycle)
+        {
+            case MarineLifeCatalog.ActivityCycle.Diurnal:
+                return Mathf.Lerp(0.45f, 1.0f, d);
+            case MarineLifeCatalog.ActivityCycle.Nocturnal:
+                return Mathf.Lerp(1.0f, 0.62f, d);
+            case MarineLifeCatalog.ActivityCycle.Crepuscular:
+                float twilight = 1f - Mathf.Abs(d * 2f - 1f); // 0 at midnight/noon, 1 at dawn/dusk
+                return Mathf.Lerp(0.90f, 0.65f, d) + 0.34f * twilight;
+            default:
+                return 1.0f;
+        }
+    }
+
     public static Transform Player { get; set; }
     public static GameObject EatBurstPrefab { get; set; }
+
+    public struct SolidBody
+    {
+        public Transform t;
+        public float radius;
+        public float halfLength;
+    }
 
     public static readonly List<Transform> Predators = new List<Transform>(24);
     public static readonly List<Transform> AmbientHunters = new List<Transform>(128);
     public static readonly List<Edible> Prey = new List<Edible>(1600);
+    public static readonly List<SolidBody> SolidBodies = new List<SolidBody>(640);
+
+    public static void RegisterSolidBody(Transform t, float bodyLength, bool wideBody = false)
+    {
+        if (t == null) return;
+        float len = Mathf.Max(0.4f, bodyLength);
+        float radius = wideBody ? Mathf.Clamp(len * 0.28f, 0.35f, 2.2f) : Mathf.Clamp(len * 0.19f, 0.3f, 1.7f);
+        float halfLen = Mathf.Max(0f, len * (wideBody ? 0.22f : 0.34f));
+        for (int i = 0; i < SolidBodies.Count; i++)
+        {
+            if (SolidBodies[i].t == t)
+            {
+                SolidBodies[i] = new SolidBody { t = t, radius = radius, halfLength = halfLen };
+                return;
+            }
+        }
+        SolidBodies.Add(new SolidBody { t = t, radius = radius, halfLength = halfLen });
+    }
+
+    public static void UnregisterSolidBody(Transform t)
+    {
+        if (t == null) return;
+        for (int i = SolidBodies.Count - 1; i >= 0; i--)
+        {
+            if (SolidBodies[i].t == t || SolidBodies[i].t == null)
+                SolidBodies.RemoveAt(i);
+        }
+    }
+
+    /// <summary>
+    /// Smoothly pushes a moving swimmer out of solid sea creatures (sea turtles, whale sharks,
+    /// manta rays, reef fish, deep residents, predators) using oriented capsule bounds so you
+    /// slide realistically around them instead of clipping through.
+    /// </summary>
+    public static Vector3 ResolveSolidCollisions(Vector3 pos, float moverRadius, Transform self)
+    {
+        if (SolidBodies.Count == 0) return pos;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool pushed = false;
+            for (int i = SolidBodies.Count - 1; i >= 0; i--)
+            {
+                SolidBody b = SolidBodies[i];
+                if (b.t == null) { SolidBodies.RemoveAt(i); continue; }
+                if (b.t == self || !b.t.gameObject.activeInHierarchy) continue;
+
+                float broad = b.radius + b.halfLength + moverRadius;
+                Vector3 c = b.t.position;
+                Vector3 toMover = pos - c;
+                if (toMover.sqrMagnitude >= broad * broad) continue;
+
+                Vector3 axis = b.t.forward;
+                float proj = Mathf.Clamp(Vector3.Dot(toMover, axis), -b.halfLength, b.halfLength);
+                Vector3 closest = c + axis * proj;
+                Vector3 delta = pos - closest;
+                float minDist = b.radius + moverRadius;
+                float d2 = delta.sqrMagnitude;
+                if (d2 < minDist * minDist)
+                {
+                    Vector3 normal = d2 > 1e-6f ? delta / Mathf.Sqrt(d2) : Vector3.up;
+                    pos = closest + normal * minDist;
+                    pushed = true;
+                }
+            }
+            if (!pushed) break;
+        }
+        return pos;
+    }
 
     public static void RegisterPredator(Transform t)
     {
@@ -50,6 +155,7 @@ public static class OceanEcosystem
         Predators.Clear();
         AmbientHunters.Clear();
         Prey.Clear();
+        SolidBodies.Clear();
     }
 
     public static bool IsNearPlayer(Vector3 pos, float maxDistance)

@@ -9,7 +9,12 @@ using UnityEngine;
 public class CreatureAnimator : MonoBehaviour
 {
     [Tooltip("State to play while swimming. The first one the controller has is used.")]
-    [SerializeField] private string[] swimStates = { "Swim", "swim", "Swimming", "swimming", "Swim Forward", "swim slow" };
+    [SerializeField] private string[] swimStates =
+    {
+        "Swim", "swim", "Swimming", "swimming", "Swim Forward", "swim slow",
+        "BristlemouthRig|Swim", "FireflySquidRig|Swim", "GlassSquidRig|Swim",
+        "Angler_Fish_Swim", "Gilda_Swim", "Vampire_Squid_Fin_Flap", "Vampire_Squid_Idle", "Pulse"
+    };
     [Tooltip("Looping state to play while fleeing or chasing fast (optional).")]
     [SerializeField] private string[] fastSwimStates = { "SwimFast", "swim fast", "Swim Fast", "Fast Swim", "Flee", "Run" };
     [Tooltip("One-shot escape burst clip (e.g. prawn TailFlip) that plays briefly then returns to fast swim.")]
@@ -62,7 +67,7 @@ public class CreatureAnimator : MonoBehaviour
             {
                 hasSpeedParam = true;
                 speedParamHash = p.nameHash;
-                animator.SetFloat(speedParamHash, 0.5f);
+                animator.SetFloat(speedParamHash, 1f);
             }
         }
 
@@ -89,15 +94,15 @@ public class CreatureAnimator : MonoBehaviour
         urgency = level;
         if (animator == null || animator.runtimeAnimatorController == null) return;
 
-        animator.speed = baseSpeed * Mathf.Lerp(1f, 2.05f, urgency);
-        if (hasSpeedParam) animator.SetFloat(speedParamHash, Mathf.Lerp(0.45f, 1f, urgency));
+        animator.speed = baseSpeed * Mathf.Lerp(1f, 2.6f, urgency);
+        if (hasSpeedParam) animator.SetFloat(speedParamHash, Mathf.Lerp(1f, 1.5f, urgency));
 
         if (!biting && fastSwimHash != 0)
         {
-            if (urgency > 0.55f && !playingFast)
+            if (urgency > 0.45f && !playingFast)
             {
                 playingFast = true;
-                animator.CrossFadeInFixedTime(fastSwimHash, 0.12f, 0);
+                animator.CrossFadeInFixedTime(fastSwimHash, 0.1f, 0);
             }
             else if (urgency < 0.25f && playingFast && swimHash != 0)
             {
@@ -105,13 +110,13 @@ public class CreatureAnimator : MonoBehaviour
                 animator.CrossFadeInFixedTime(swimHash, 0.2f, 0);
             }
         }
-        else if (!biting && escapeBurstHash != 0 && urgency > 0.65f && Time.time >= nextEscapeBurstTime)
+        else if (!biting && escapeBurstHash != 0 && urgency > 0.55f && Time.time >= nextEscapeBurstTime)
         {
             // One-shot escape flip (e.g. prawn TailFlip): play briskly then return immediately to rapid Swim.
-            nextEscapeBurstTime = Time.time + 1.6f;
-            animator.CrossFadeInFixedTime(escapeBurstHash, 0.05f, 0);
+            nextEscapeBurstTime = Time.time + 1.4f;
+            animator.CrossFadeInFixedTime(escapeBurstHash, 0.04f, 0);
             CancelInvoke(nameof(BackToSwim));
-            Invoke(nameof(BackToSwim), 0.55f);
+            Invoke(nameof(BackToSwim), 0.48f);
         }
     }
 
@@ -159,10 +164,10 @@ public class CreatureAnimator : MonoBehaviour
     {
         biting = false;
         if (animator == null) return;
-        animator.speed = baseSpeed * Mathf.Lerp(1f, 2.05f, urgency);
-        int resume = (urgency > 0.55f && fastSwimHash != 0) ? fastSwimHash : swimHash;
+        animator.speed = baseSpeed * Mathf.Lerp(1f, 2.6f, urgency);
+        int resume = (urgency > 0.45f && fastSwimHash != 0) ? fastSwimHash : swimHash;
         playingFast = resume == fastSwimHash && fastSwimHash != 0;
-        if (resume != 0) animator.CrossFadeInFixedTime(resume, 0.18f, 0);
+        if (resume != 0) animator.CrossFadeInFixedTime(resume, 0.16f, 0);
     }
 
     private int FirstState(string[] names)

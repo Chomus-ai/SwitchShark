@@ -343,6 +343,7 @@ public class GameManager : MonoBehaviour
         if (FindAnyObjectByType<SunlitLife>() == null) gameObject.AddComponent<SunlitLife>();
 
         if (eater != null) eater.Digested += HandleDigested;
+        OceanEcosystem.WorldFrozen = !IsPlaying;
     }
 
     private void OnDestroy()
@@ -396,6 +397,7 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        OceanEcosystem.Daylight = Daylight;
         if (shark == null) return;
         float dt = Time.deltaTime;
 
@@ -607,6 +609,7 @@ public class GameManager : MonoBehaviour
     private void EnterState(GameState state, GameState previous)
     {
         CurrentState = state;
+        OceanEcosystem.WorldFrozen = !IsPlaying;
 
         switch (state)
         {

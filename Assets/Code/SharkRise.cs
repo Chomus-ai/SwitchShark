@@ -233,6 +233,7 @@ public class SharkRise : MonoBehaviour
     private float pitchAngle;       // degrees, positive = nose up
     private float bank;
     private float boostLevel;            // 0..1, ramps up while boosting and fades after
+    private float sharkBodyRadius = 0.45f;
     private float sinceHeld;             // seconds since the squeeze / Shift was last held
     // The squeeze that starts the game must be let go once before it can boost.
     private bool boostNeedsRelease = true;
@@ -259,6 +260,7 @@ public class SharkRise : MonoBehaviour
         startPosition = transform.position;
         startRotation = transform.rotation;
         seabedY = startPosition.y;
+        sharkBodyRadius = Mathf.Clamp(MeshMeasure.Length(gameObject) * 0.22f, 0.35f, 0.7f);
         CurrentSpeed = 0f;
         ResetStamina();
 
@@ -543,6 +545,9 @@ public class SharkRise : MonoBehaviour
 
     private Vector3 ConstrainSwimPosition(Vector3 p)
     {
+        // Slide smoothly around solid sea creatures (sea turtles, whale sharks, rays, reef fish, predators).
+        p = OceanEcosystem.ResolveSolidCollisions(p, sharkBodyRadius, transform);
+
         p.y = Mathf.Max(seabedY, p.y); // never below the seabed
         // Up to the top of the twilight zone (200 m): lantern sharks don't enter the bright sunlit zone.
         p.y = Mathf.Min(p.y, gameManager.CeilingY);

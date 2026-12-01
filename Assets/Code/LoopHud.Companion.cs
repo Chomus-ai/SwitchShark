@@ -137,7 +137,7 @@ public partial class LoopHud
     {
         if (endGroup == null) return;
         var endRect = (RectTransform)endGroup.transform;
-        endRect.sizeDelta = new Vector2(760f, 556f);
+        endRect.sizeDelta = new Vector2(820f, 600f);
         if (endRect.TryGetComponent<Image>(out var oldBg))
         {
             oldBg.color = Color.clear;
@@ -163,16 +163,46 @@ public partial class LoopHud
 
         var div = endRect.Find("Header divider") as RectTransform;
         if (div == null)
-            div = Rect("Header divider", endRect, new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0f,164f), new Vector2(460f,16f));
-        div.anchoredPosition = new Vector2(0f, 164f);
-        div.sizeDelta = new Vector2(460f, 16f);
+            div = Rect("Header divider", endRect, new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0f,172f), new Vector2(500f,16f));
+        div.anchoredPosition = new Vector2(0f, 172f);
+        div.sizeDelta = new Vector2(500f, 16f);
         var divGfx = div.GetComponent<OceanPanelGraphic>();
         if (divGfx == null) divGfx = div.gameObject.AddComponent<OceanPanelGraphic>();
         divGfx.Configure(OceanPanelGraphic.PanelStyle.WaveDivider, new Color(1f, 0.52f, 0.46f, 1f),
                          new Color(0.035f, 0.12f, 0.21f, 0.96f), new Color(0.01f, 0.036f, 0.082f, 0.98f),
                          pearls: true, phase: 0.4f);
         divGfx.raycastTarget = false;
-        if (endTitle != null) endTitle.characterSpacing = 4f;
+
+        if (endTitle != null)
+        {
+            endTitle.rectTransform.anchoredPosition = new Vector2(0f, 224f);
+            endTitle.rectTransform.sizeDelta = new Vector2(720f, 64f);
+            endTitle.characterSpacing = 4f;
+            endTitle.alignment = TextAlignmentOptions.Center;
+            endTitle.enableAutoSizing = true;
+            endTitle.fontSizeMin = 30f;
+            endTitle.fontSizeMax = 46f;
+        }
+        if (endBody != null)
+        {
+            endBody.rectTransform.anchoredPosition = new Vector2(0f, -14f);
+            endBody.rectTransform.sizeDelta = new Vector2(720f, 320f);
+            endBody.alignment = TextAlignmentOptions.Top;
+            endBody.textWrappingMode = TextWrappingModes.Normal;
+            endBody.enableAutoSizing = true;
+            endBody.fontSizeMin = 15f;
+            endBody.fontSizeMax = 24f;
+        }
+        if (endFact != null)
+        {
+            endFact.rectTransform.anchoredPosition = new Vector2(0f, -226f);
+            endFact.rectTransform.sizeDelta = new Vector2(720f, 84f);
+            endFact.alignment = TextAlignmentOptions.Center;
+            endFact.textWrappingMode = TextWrappingModes.Normal;
+            endFact.enableAutoSizing = true;
+            endFact.fontSizeMin = 13f;
+            endFact.fontSizeMax = 18f;
+        }
     }
 
     private TMP_Text CompanionStat(RectTransform bar, TMP_Text label, Transform parent, float y)

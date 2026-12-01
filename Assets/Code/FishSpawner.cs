@@ -58,11 +58,12 @@ public class FishSpawner : MonoBehaviour
     [SerializeField] private float surfaceHeight = 100f;
 
     [Header("Prey food highlight")]
-    [Tooltip("Gives edible prey a subtle green bioluminescent glow and aura so players immediately tell food apart from scenery.")]
+    [Tooltip("Gives edible prey a subtle green Fresnel edge/rim highlight so food stands out cleanly without looking like a fuzzy particle.")]
     [SerializeField] private bool highlightPrey = true;
-    [SerializeField] private Color preyHighlightColor = new Color(0.28f, 1f, 0.52f, 1f);
-    [SerializeField, Min(0f)] private float preyEmissionStrength = 0.7f;
-    [SerializeField, Range(0f, 1f)] private float preyAuraAlpha = 0.22f;
+    [SerializeField] private Color preyHighlightColor = new Color(0.28f, 1f, 0.56f, 1f);
+    [SerializeField, Range(0f, 1f)] private float preyEdgeAlpha = 0.42f;
+    [SerializeField, Range(1f, 6f)] private float preyEdgePower = 2.6f;
+    [SerializeField, Range(0f, 0.4f)] private float preyEdgeTint = 0.05f;
 
     [Header("Creature size tuning")]
     [Tooltip("Multiplies prey scale so krill, prawns, fish and squid are clearly visible as creatures instead of tiny glowing dots.")]
@@ -141,9 +142,7 @@ public class FishSpawner : MonoBehaviour
     private readonly List<Renderer> retirementRenderers = new List<Renderer>();
     private readonly Dictionary<Material, Material> preyHighlightMaterials = new Dictionary<Material, Material>();
     private readonly HashSet<Material> generatedPreyMaterials = new HashSet<Material>();
-    private Material preyAuraMaterial;
-    private Texture2D preyAuraTexture;
-    private Mesh preyAuraMesh;
+    private Material preyEdgeMaterial;
     private float sharkLength = 1f;
     private const string PreyGlowName = "PreyFoodGlow";
 
@@ -157,6 +156,11 @@ public class FishSpawner : MonoBehaviour
             fishParent = new GameObject("Spawned Fish").transform;
 
         InitializePools();
+    }
+
+    private void Start()
+    {
+        if (shark != null) BeginWorldSeed();
     }
 
     private void OnValidate()
@@ -213,44 +217,56 @@ public class FishSpawner : MonoBehaviour
             if (m != null) Destroy(m);
         generatedPreyMaterials.Clear();
         preyHighlightMaterials.Clear();
-        if (preyAuraMaterial != null) Destroy(preyAuraMaterial);
-        if (preyAuraTexture != null) Destroy(preyAuraTexture);
-        if (preyAuraMesh != null) Destroy(preyAuraMesh);
+        if (preyEdgeMaterial != null) Destroy(preyEdgeMaterial);
     }
 
     private static bool IsSwimming(GameState s) =>
         s == GameState.Rise || s == GameState.Eat || s == GameState.Return || s == GameState.Day;
 
-    private void HandleStateChanged(GameState previous, GameState next)
+    private void BeginWorldSeed()
     {
-        if (!IsSwimming(next))
-        {
-            feeding = preyUp = false;
-            StopAndClear();
-            return;
-        }
-
-        bool newGame = !IsSwimming(previous);
-        // World populations survive ordinary phase changes and do not follow the player's heading.
         preyUp = true;
-        feeding = next == GameState.Eat;
         spawning = cleaning = true;
-        if (newGame)
+        deepRecoveryActive = false;
+        nextTopPreyTime = Time.time + TopPreyInterval;
+        nextMiddlePreyTime = Time.time + MiddlePreyInterval;
+        nextResidentTime = Time.time + Mathf.Max(0.1f, deepLifeInterval);
+        nextDeepPreyTime = Time.time + Random.Range(8f, 16f);
+        int missing = Mathf.Max(0, TopPreyTarget - Count(Kind.Top))
+                    + Mathf.Max(0, MiddlePreyTarget - Count(Kind.Middle))
+                    + Mathf.Max(0, DeepPreyTarget - Count(Kind.Deep))
+                    + Mathf.Max(0, ResidentTarget - Count(Kind.Resident));
+        if (missing > 0)
         {
-            nextTopPreyTime = Time.time + TopPreyInterval;
-            nextMiddlePreyTime = Time.time + MiddlePreyInterval;
-            nextResidentTime = Time.time + Mathf.Max(0.1f, deepLifeInterval);
-            nextDeepPreyTime = Time.time + Random.Range(8f, 16f);
-            deepRecoveryActive = false;
             for (int i = 0; i < preyCellOrders.Length; i++)
             {
                 preyCellOrders[i].Clear();
                 preyCellCursors[i] = 0;
             }
             seedKindCursor = 0;
-            seedAttemptsRemaining = Mathf.Clamp((TopPreyTarget + MiddlePreyTarget + DeepPreyTarget + ResidentTarget) * 2, 0, 8192);
-            seeding = seedAttemptsRemaining > 0;
+            seedAttemptsRemaining = Mathf.Clamp(missing * 2, 0, 8192);
+            seeding = true;
         }
+    }
+
+    private void HandleStateChanged(GameState previous, GameState next)
+    {
+        // Keep pre-loaded creatures alive (frozen via OceanEcosystem.WorldFrozen) on Main Menu / Intro / Game Over
+        // so starting a run has zero spawn lag; just top up anything missing in gentle background batches.
+        if (!IsSwimming(next))
+        {
+            feeding = false;
+            preyUp = true;
+            spawning = cleaning = true;
+            if (!seeding && shark != null) BeginWorldSeed();
+            return;
+        }
+
+        bool newGame = !IsSwimming(previous);
+        preyUp = true;
+        feeding = next == GameState.Eat;
+        spawning = cleaning = true;
+        if (newGame) BeginWorldSeed();
     }
 
     private float Abundance => gameManager != null ? Mathf.Clamp01(gameManager.PreyAbundance) : 1f;
@@ -298,12 +314,14 @@ public class FishSpawner : MonoBehaviour
         }
         if (!spawning) return;
 
-        // Build the initial world in bounded batches instead of making late layers wait several game days.
+        // Build the initial world in gentle batches (even during Main Menu / Intro) so game start has zero lag.
         if (seeding)
         {
             SeedWorld();
             return;
         }
+
+        if (OceanEcosystem.WorldFrozen) return;
 
         // Separate clocks prevent decorative fish or another prey layer from stealing refill opportunities.
         float now = Time.time;
@@ -392,7 +410,9 @@ public class FishSpawner : MonoBehaviour
 
     private void SeedWorld()
     {
-        for (int attempt = 0; attempt < 64 && seedAttemptsRemaining > 0; attempt++)
+        // Keep per-frame instantiation gentle so Main Menu, Intro, and gameplay start stay smooth.
+        int budget = OceanEcosystem.WorldFrozen ? 14 : 24;
+        for (int attempt = 0; attempt < budget && seedAttemptsRemaining > 0; attempt++)
         {
             bool wanted = false;
             for (int group = 0; group < 4; group++)
@@ -463,6 +483,7 @@ public class FishSpawner : MonoBehaviour
             {
                 swim.SetSpeed(MarineLifeCatalog.DeepSpeciesSpeed(chosen.name) * Random.Range(0.85f, 1.15f));
                 swim.SetEcosystemRole(prey ? SimpleFishSwim.EcosystemRole.Prey : SimpleFishSwim.EcosystemRole.AmbientHunter);
+                swim.SetActivityCycle(MarineLifeCatalog.DeepSpeciesCycle(chosen.name, prey));
                 swim.SetHabitatBand(low, high, WorldBounds);
             }
 
@@ -481,10 +502,20 @@ public class FishSpawner : MonoBehaviour
             if (edible == null) edible = fish.AddComponent<Edible>();
             edible.SpeciesName = chosen.name;
             edible.IsFood = prey;   // deep residents are scenery
-            if (prey) OceanEcosystem.RegisterPrey(edible);
-            else OceanEcosystem.UnregisterPrey(edible);
+            if (prey)
+            {
+                foreach (Collider col in fish.GetComponentsInChildren<Collider>(true))
+                    col.isTrigger = true;
+                OceanEcosystem.UnregisterSolidBody(fish.transform);
+                OceanEcosystem.RegisterPrey(edible);
+            }
+            else
+            {
+                OceanEcosystem.UnregisterPrey(edible);
+                OceanEcosystem.RegisterSolidBody(fish.transform, MeshMeasure.Length(fish), wideBody: false);
+            }
             foreach (Animator anim in fish.GetComponentsInChildren<Animator>(true))
-                anim.cullingMode = AnimatorCullingMode.CullCompletely;
+                anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             ApplyPreyHighlight(fish, prey);
 
             fishToPoolMap[fish] = pool;
@@ -705,72 +736,91 @@ public class FishSpawner : MonoBehaviour
             Destroy(fish);
     }
 
-    // ---------- Prey green highlight (shared materials + lightweight 3-axis aura) ----------
+    // ---------- Prey green edge highlight (subtle Fresnel silhouette rim, no fuzzy particle blob) ----------
 
     private void ApplyPreyHighlight(GameObject fish, bool prey)
     {
+        // Hide any legacy crossed-quad blob if present on pooled objects.
         Transform existingGlow = fish.transform.Find(PreyGlowName);
+        if (existingGlow != null) existingGlow.gameObject.SetActive(false);
+
         if (!prey || !highlightPrey)
         {
-            if (existingGlow != null) existingGlow.gameObject.SetActive(false);
+            StripPreyEdgeMaterial(fish);
             return;
         }
 
-        // Apply shared green-emissive material copies so edible prey read clearly in dark water.
-        Bounds? bodyBounds = null;
+        Material rimMat = GetOrCreatePreyEdgeMaterial();
         foreach (Renderer r in fish.GetComponentsInChildren<Renderer>(true))
         {
             if (r == null || r.transform.name == PreyGlowName) continue;
             if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+
             Material[] shared = r.sharedMaterials;
+            bool hasRim = false;
             bool changed = false;
             for (int i = 0; i < shared.Length; i++)
             {
                 Material m = shared[i];
-                if (m == null || generatedPreyMaterials.Contains(m)) continue;
-                Material highlighted = GetOrCreatePreyMaterial(m);
-                if (highlighted != null) { shared[i] = highlighted; changed = true; }
+                if (m == null) continue;
+                if (m == rimMat) { hasRim = true; continue; }
+                if (preyEdgeTint > 0.001f && !generatedPreyMaterials.Contains(m))
+                {
+                    Material tinted = GetOrCreatePreyMaterial(m);
+                    if (tinted != null) { shared[i] = tinted; changed = true; }
+                }
             }
-            if (changed) r.sharedMaterials = shared;
-            if (!bodyBounds.HasValue) bodyBounds = r.bounds;
-            else { Bounds b = bodyBounds.Value; b.Encapsulate(r.bounds); bodyBounds = b; }
-        }
 
-        if (preyAuraAlpha <= 0.001f)
-        {
-            if (existingGlow != null) existingGlow.gameObject.SetActive(false);
-            return;
+            if (rimMat != null && !hasRim)
+            {
+                var expanded = new Material[shared.Length + 1];
+                for (int i = 0; i < shared.Length; i++) expanded[i] = shared[i];
+                expanded[shared.Length] = rimMat;
+                r.sharedMaterials = expanded;
+            }
+            else if (changed)
+            {
+                r.sharedMaterials = shared;
+            }
         }
+    }
 
-        EnsurePreyAuraAssets();
-        GameObject glowObj;
-        if (existingGlow == null)
+    private void StripPreyEdgeMaterial(GameObject fish)
+    {
+        if (preyEdgeMaterial == null) return;
+        foreach (Renderer r in fish.GetComponentsInChildren<Renderer>(true))
         {
-            glowObj = new GameObject(PreyGlowName);
-            glowObj.transform.SetParent(fish.transform, false);
-            glowObj.AddComponent<MeshFilter>().sharedMesh = preyAuraMesh;
-            MeshRenderer mr = glowObj.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = preyAuraMaterial;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
+            if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+            Material[] shared = r.sharedMaterials;
+            int keep = 0;
+            for (int i = 0; i < shared.Length; i++) if (shared[i] != preyEdgeMaterial) keep++;
+            if (keep == shared.Length) continue;
+            var trimmed = new Material[keep];
+            int idx = 0;
+            for (int i = 0; i < shared.Length; i++) if (shared[i] != preyEdgeMaterial) trimmed[idx++] = shared[i];
+            r.sharedMaterials = trimmed;
+        }
+    }
+
+    private Material GetOrCreatePreyEdgeMaterial()
+    {
+        if (preyEdgeMaterial != null) return preyEdgeMaterial;
+        Material asset = Resources.Load<Material>("PreyEdgeHighlight");
+        if (asset != null)
+        {
+            preyEdgeMaterial = new Material(asset) { name = "PreyEdgeHighlight (Runtime)" };
         }
         else
         {
-            glowObj = existingGlow.gameObject;
-            glowObj.SetActive(true);
+            Shader shader = Shader.Find("SwitchShark/Prey Edge Highlight");
+            if (shader == null) return null;
+            preyEdgeMaterial = new Material(shader) { name = "PreyEdgeHighlight (Runtime)" };
         }
-
-        float worldSize = bodyBounds.HasValue
-            ? Mathf.Clamp(Mathf.Max(bodyBounds.Value.size.x, bodyBounds.Value.size.y, bodyBounds.Value.size.z) * 0.95f, 0.65f, 1.55f)
-            : 0.85f;
-        Vector3 localCenter = bodyBounds.HasValue ? fish.transform.InverseTransformPoint(bodyBounds.Value.center) : Vector3.zero;
-        Vector3 ls = fish.transform.lossyScale;
-        glowObj.transform.localPosition = localCenter;
-        glowObj.transform.localRotation = Quaternion.identity;
-        glowObj.transform.localScale = new Vector3(
-            worldSize / Mathf.Max(0.01f, Mathf.Abs(ls.x)),
-            worldSize / Mathf.Max(0.01f, Mathf.Abs(ls.y)),
-            worldSize / Mathf.Max(0.01f, Mathf.Abs(ls.z)));
+        Color rimColor = new Color(preyHighlightColor.r, preyHighlightColor.g, preyHighlightColor.b, preyEdgeAlpha);
+        if (preyEdgeMaterial.HasProperty("_RimColor")) preyEdgeMaterial.SetColor("_RimColor", rimColor);
+        if (preyEdgeMaterial.HasProperty("_RimPower")) preyEdgeMaterial.SetFloat("_RimPower", preyEdgePower);
+        if (preyEdgeMaterial.HasProperty("_RimThreshold")) preyEdgeMaterial.SetFloat("_RimThreshold", 0.22f);
+        return preyEdgeMaterial;
     }
 
     private Material GetOrCreatePreyMaterial(Material source)
@@ -778,103 +828,18 @@ public class FishSpawner : MonoBehaviour
         if (preyHighlightMaterials.TryGetValue(source, out Material cached) && cached != null)
             return cached;
 
-        var copy = new Material(source) { name = source.name + " (PreyGlow)" };
+        var copy = new Material(source) { name = source.name + " (PreyTint)" };
         if (copy.HasProperty("_EmissionColor"))
         {
             Color baseEmission = copy.IsKeywordEnabled("_EMISSION") ? copy.GetColor("_EmissionColor") : Color.black;
-            Color greenGlow = preyHighlightColor * preyEmissionStrength;
-            bool hasMap = copy.HasProperty("_EmissionMap") && copy.GetTexture("_EmissionMap") != null;
-            if (!hasMap && copy.HasProperty("_EmissionMap"))
-            {
-                Texture skin = copy.HasProperty("_BaseMap") ? copy.GetTexture("_BaseMap")
-                             : copy.HasProperty("_MainTex") ? copy.GetTexture("_MainTex") : null;
-                if (skin != null) copy.SetTexture("_EmissionMap", skin);
-            }
+            Color greenGlow = preyHighlightColor * preyEdgeTint;
             copy.EnableKeyword("_EMISSION");
             copy.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-            copy.SetColor("_EmissionColor", hasMap ? Color.Lerp(baseEmission, greenGlow * 1.6f, 0.65f) : baseEmission + greenGlow);
+            copy.SetColor("_EmissionColor", baseEmission + greenGlow);
         }
         preyHighlightMaterials[source] = copy;
         generatedPreyMaterials.Add(copy);
         return copy;
-    }
-
-    private void EnsurePreyAuraAssets()
-    {
-        if (preyAuraTexture == null)
-        {
-            const int size = 64;
-            preyAuraTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            float half = size * 0.5f;
-            var px = new Color[size * size];
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = (x + 0.5f - half) / half;
-                    float dy = (y + 0.5f - half) / half;
-                    float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    // Soft emerald bioluminescent halo, strongest around the body and fading smoothly to zero at edges.
-                    float a = Mathf.Pow(Mathf.Clamp01(1f - d), 2.1f);
-                    px[y * size + x] = new Color(1f, 1f, 1f, a);
-                }
-            preyAuraTexture.SetPixels(px);
-            preyAuraTexture.Apply();
-        }
-
-        if (preyAuraMaterial == null)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            preyAuraMaterial = new Material(shader) { name = "PreyFoodAura" };
-            Color tint = new Color(preyHighlightColor.r, preyHighlightColor.g, preyHighlightColor.b, preyAuraAlpha);
-            if (preyAuraMaterial.HasProperty("_BaseMap")) preyAuraMaterial.SetTexture("_BaseMap", preyAuraTexture);
-            if (preyAuraMaterial.HasProperty("_MainTex")) preyAuraMaterial.SetTexture("_MainTex", preyAuraTexture);
-            if (preyAuraMaterial.HasProperty("_BaseColor")) preyAuraMaterial.SetColor("_BaseColor", tint);
-            if (preyAuraMaterial.HasProperty("_Color")) preyAuraMaterial.SetColor("_Color", tint);
-            if (preyAuraMaterial.HasProperty("_Surface")) preyAuraMaterial.SetFloat("_Surface", 1f);   // Transparent
-            if (preyAuraMaterial.HasProperty("_Blend")) preyAuraMaterial.SetFloat("_Blend", 2f);       // Additive
-            if (preyAuraMaterial.HasProperty("_SrcBlend")) preyAuraMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            if (preyAuraMaterial.HasProperty("_DstBlend")) preyAuraMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
-            if (preyAuraMaterial.HasProperty("_ZWrite")) preyAuraMaterial.SetFloat("_ZWrite", 0f);
-            if (preyAuraMaterial.HasProperty("_Cull")) preyAuraMaterial.SetFloat("_Cull", 0f);         // Double-sided
-            preyAuraMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            preyAuraMaterial.EnableKeyword("_BLENDMODE_ADD");
-            preyAuraMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-        }
-
-        if (preyAuraMesh == null)
-        {
-            // Three perpendicular unit quads give a soft spherical aura from every angle with zero per-frame script cost.
-            preyAuraMesh = new Mesh { name = "PreyFoodAuraMesh" };
-            const float r = 0.5f;
-            preyAuraMesh.vertices = new[]
-            {
-                // XY plane
-                new Vector3(-r, -r, 0f), new Vector3(r, -r, 0f), new Vector3(r, r, 0f), new Vector3(-r, r, 0f),
-                // ZY plane
-                new Vector3(0f, -r, -r), new Vector3(0f, -r, r), new Vector3(0f, r, r), new Vector3(0f, r, -r),
-                // XZ plane
-                new Vector3(-r, 0f, -r), new Vector3(r, 0f, -r), new Vector3(r, 0f, r), new Vector3(-r, 0f, r),
-            };
-            preyAuraMesh.uv = new[]
-            {
-                Vector2.zero, Vector2.right, Vector2.one, Vector2.up,
-                Vector2.zero, Vector2.right, Vector2.one, Vector2.up,
-                Vector2.zero, Vector2.right, Vector2.one, Vector2.up,
-            };
-            preyAuraMesh.triangles = new[]
-            {
-                0, 1, 2, 0, 2, 3,
-                4, 5, 6, 4, 6, 7,
-                8, 9, 10, 8, 10, 11,
-            };
-            preyAuraMesh.RecalculateBounds();
-        }
     }
 
     // Draws the three persistent world habitats, not a box attached to the player's direction.
