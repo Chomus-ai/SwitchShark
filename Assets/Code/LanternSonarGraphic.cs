@@ -1,12 +1,38 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>A bioluminescent navigation dial. Pulses decorate the display; contacts remain live.</summary>
+/// <summary>
+/// A bioluminescent navigation dial. Pulses decorate the display; live predator yellow sight wedges
+/// are drawn clipped cleanly inside the circular sonar rim underneath contact markers.
+/// </summary>
 [AddComponentMenu("")]
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class LanternSonarGraphic : MaskableGraphic
 {
     private static readonly Color Cyan = new Color(0.32f, 0.9f, 1f);
+
+    public struct SightWedge
+    {
+        /// <summary>Position relative to sonar centre in normalized radar units (1 = full sonar range).</summary>
+        public Vector2 origin;
+        /// <summary>Unit 2D forward direction in heading-up radar space (+Y = ahead of player shark).</summary>
+        public Vector2 forward;
+        /// <summary>Sight reach in normalized radar units (sightRange / RadarRange).</summary>
+        public float radius;
+        /// <summary>Half-angle of the vision cone in degrees.</summary>
+        public float halfAngleDeg;
+        /// <summary>360-degree non-visual feel sphere in normalized radar units (senseRadius / RadarRange); 0 = none.</summary>
+        public float senseRadius;
+        /// <summary>Base tint (yellow while patrolling, amber while searching, red while chasing).</summary>
+        public Color color;
+    }
+
+    private readonly List<SightWedge> sightWedges = new List<SightWedge>(16);
+
+    public void ClearSightWedges() => sightWedges.Clear();
+
+    public void AddSightWedge(SightWedge wedge) => sightWedges.Add(wedge);
 
     private void Update()
     {
@@ -28,6 +54,16 @@ public sealed class LanternSonarGraphic : MaskableGraphic
             Tint(0.08f), Tint(0.015f), 65f, 115f, 20);
 
         for (int i = 1; i <= 4; i++) Ring(mesh, centre, radius * 0.216f * i, 0.8f, Tint(0.19f));
+
+        // Predator sight cones & 360-deg feel spheres: drawn underneath blips and clipped cleanly to the circular sonar rim.
+        float mapRadius = radius * 0.864f; // matches RadarSize * 0.432f blip scale
+        float clipRadius = radius * 0.90f;
+        for (int i = 0; i < sightWedges.Count; i++)
+        {
+            DrawClippedSenseCircle(mesh, centre, mapRadius, clipRadius, sightWedges[i]);
+            DrawClippedWedge(mesh, centre, mapRadius, clipRadius, sightWedges[i]);
+        }
+
         Ring(mesh, centre, radius * 0.91f, 1.2f, Tint(0.48f));
         Ring(mesh, centre, radius * 0.94f, 0.65f, Tint(0.23f));
 
@@ -61,6 +97,124 @@ public sealed class LanternSonarGraphic : MaskableGraphic
         Disc(mesh, centre, 18f, Tint(0.19f), Tint(0f));
     }
 
+    private static void DrawClippedSenseCircle(VertexHelper mesh, Vector2 centre, float mapRadius, float clipRadius, SightWedge w)
+    {
+        if (w.senseRadius <= 0.005f || w.color.a <= 0.005f) return;
+        Vector2 originLocal = w.origin * mapRadius;
+        float reachPx = w.senseRadius * mapRadius;
+        float clipSqr = clipRadius * clipRadius;
+        float originDot = Vector2.Dot(originLocal, originLocal) - clipSqr;
+
+        const int slices = 28;
+        Color innerCol = new Color(w.color.r, w.color.g, w.color.b, w.color.a * 0.24f);
+        Color outerCol = new Color(w.color.r, w.color.g, w.color.b, w.color.a * 0.06f);
+        Color ringCol = new Color(w.color.r, w.color.g, w.color.b, w.color.a * 0.56f);
+
+        bool hasPrev = false;
+        Vector2 prevNear = Vector2.zero, prevFar = Vector2.zero;
+        Color prevNearCol = Color.clear, prevFarCol = Color.clear;
+
+        for (int i = 0; i <= slices; i++)
+        {
+            float angle = i / (float)slices * Mathf.PI * 2f;
+            Vector2 dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+
+            float b = Vector2.Dot(originLocal, dir);
+            float disc = b * b - originDot;
+            if (disc <= 0f) { hasPrev = false; continue; }
+            float root = Mathf.Sqrt(disc);
+            float t0 = Mathf.Max(0f, -b - root);
+            float t1 = Mathf.Min(reachPx, -b + root);
+            if (t1 <= t0 + 0.2f) { hasPrev = false; continue; }
+
+            Vector2 nearPt = centre + originLocal + dir * t0;
+            Vector2 farPt = centre + originLocal + dir * t1;
+            Color nearC = Color.Lerp(innerCol, outerCol, t0 / reachPx);
+            Color farC = Color.Lerp(innerCol, outerCol, t1 / reachPx);
+
+            if (hasPrev)
+            {
+                Quad(mesh, prevNear, prevFar, farPt, nearPt, prevNearCol, prevFarCol, farC, nearC);
+                // Crisp ring outline along the predator's 360-deg feel radius (only where not clipped by the sonar rim).
+                if (t1 >= reachPx - 0.5f)
+                    Line(mesh, prevFar, farPt, 1.05f, ringCol);
+            }
+
+            prevNear = nearPt;
+            prevFar = farPt;
+            prevNearCol = nearC;
+            prevFarCol = farC;
+            hasPrev = true;
+        }
+    }
+
+    private static void DrawClippedWedge(VertexHelper mesh, Vector2 centre, float mapRadius, float clipRadius, SightWedge w)
+    {
+        if (w.radius <= 0.001f || w.halfAngleDeg <= 0.5f || w.color.a <= 0.005f) return;
+        Vector2 fwd = w.forward.sqrMagnitude > 1e-4f ? w.forward.normalized : Vector2.up;
+        Vector2 originLocal = w.origin * mapRadius;
+        float reachPx = w.radius * mapRadius;
+        float baseAngle = Mathf.Atan2(fwd.y, fwd.x);
+        float halfRad = w.halfAngleDeg * Mathf.Deg2Rad;
+
+        const int slices = 14;
+        float clipSqr = clipRadius * clipRadius;
+        float originDot = Vector2.Dot(originLocal, originLocal) - clipSqr;
+        Color innerBase = new Color(w.color.r, w.color.g, w.color.b, w.color.a * 0.44f);
+        Color outerBase = new Color(w.color.r, w.color.g, w.color.b, w.color.a * 0.09f);
+        Color edgeColor = new Color(w.color.r, w.color.g, w.color.b, w.color.a * 0.68f);
+
+        bool hasPrev = false;
+        Vector2 prevNear = Vector2.zero, prevFar = Vector2.zero;
+        Color prevNearCol = Color.clear, prevFarCol = Color.clear;
+
+        for (int i = 0; i <= slices; i++)
+        {
+            float frac = i / (float)slices;
+            float angle = baseAngle + Mathf.Lerp(-halfRad, halfRad, frac);
+            Vector2 dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+
+            // Ray-circle intersection with sonar scope circle so wedges never poke outside the dial.
+            float b = Vector2.Dot(originLocal, dir);
+            float disc = b * b - originDot;
+            if (disc <= 0f)
+            {
+                hasPrev = false;
+                continue;
+            }
+            float root = Mathf.Sqrt(disc);
+            float t0 = Mathf.Max(0f, -b - root);
+            float t1 = Mathf.Min(reachPx, -b + root);
+            if (t1 <= t0 + 0.25f)
+            {
+                hasPrev = false;
+                continue;
+            }
+
+            Vector2 nearPt = centre + originLocal + dir * t0;
+            Vector2 farPt = centre + originLocal + dir * t1;
+            Color nearCol = Color.Lerp(innerBase, outerBase, t0 / reachPx);
+            Color farCol = Color.Lerp(innerBase, outerBase, t1 / reachPx);
+
+            if (hasPrev)
+            {
+                Quad(mesh, prevNear, prevFar, farPt, nearPt, prevNearCol, prevFarCol, farCol, nearCol);
+                // Soft outer arc edge along the far limit of the sight wedge.
+                Line(mesh, prevFar, farPt, 1.15f, edgeColor * new Color(1f, 1f, 1f, 0.72f));
+            }
+
+            // Crisp side boundary rays for the leftmost and rightmost cone limits.
+            if (i == 0 || i == slices)
+                Line(mesh, nearPt, farPt, 1.35f, edgeColor);
+
+            prevNear = nearPt;
+            prevFar = farPt;
+            prevNearCol = nearCol;
+            prevFarCol = farCol;
+            hasPrev = true;
+        }
+    }
+
     private static Color Tint(float alpha) => new Color(Cyan.r, Cyan.g, Cyan.b, alpha);
     private static Vector2 Direction(float degrees) => new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
 
@@ -84,7 +238,9 @@ public sealed class LanternSonarGraphic : MaskableGraphic
 
     private static void Line(VertexHelper mesh, Vector2 a, Vector2 b, float width, Color color)
     {
-        Vector2 perpendicular = new Vector2(a.y - b.y, b.x - a.x).normalized * width * 0.5f;
+        Vector2 diff = b - a;
+        if (diff.sqrMagnitude < 1e-5f) return;
+        Vector2 perpendicular = new Vector2(-diff.y, diff.x).normalized * width * 0.5f;
         Quad(mesh, a - perpendicular, a + perpendicular, b + perpendicular, b - perpendicular, color, color, color, color);
     }
 

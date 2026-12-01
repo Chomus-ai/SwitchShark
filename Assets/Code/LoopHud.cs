@@ -36,21 +36,24 @@ public partial class LoopHud : MonoBehaviour
     private GameState factState = (GameState)(-1);
     private float stomachPulse, healthPulse;
 
-    // Sonar inside the companion, heading-up: green = food, orange = obstacle, red = predator; big solid dot = same depth,
-    // smaller fainter arrow = above (points up) / below (points down).
+    // Sonar inside the companion, heading-up: green directional dart = food, purple diamond = jellyfish obstacle,
+    // red directional dart = predator, yellow wedge = predator vision cone.
     private FishSpawner fishSpawner;
     [SerializeField, HideInInspector] private CanvasGroup radarGroup;
     [SerializeField, HideInInspector] private RectTransform radarArea, sharkMarker;
+    private LanternSonarGraphic sonarGraphic;
     private readonly System.Collections.Generic.List<Image> blips = new System.Collections.Generic.List<Image>();
     private readonly System.Collections.Generic.List<Vector3> dangerPositions = new System.Collections.Generic.List<Vector3>();
+    private readonly System.Collections.Generic.List<DangerSpawner.PredatorRadarContact> predatorContacts = new System.Collections.Generic.List<DangerSpawner.PredatorRadarContact>();
     [SerializeField, HideInInspector] private Sprite circleSprite, ringSprite, arrowSprite;
+    private Sprite dartSprite, diamondSprite;
     private const float RadarSize = 250f;
     private const float RadarRange = 45f;       // world units: clear local sonar matched to underwater visibility and denser ocean life
-    private const float SameDepthBand = 4f;     // within this height difference = "same depth" (solid dot)
+    private const float SameDepthBand = 4f;     // within this height difference = "same depth" (full brightness)
     private const float PreyVerticalRange = 16f;   // hide prey far above/below in other ocean layers
     private const float DangerVerticalRange = 26f; // warn of nearby hunters/obstacles slightly above or below
 
-    // Danger you can feel without the radar: red (predator) / orange (obstacle) screen edges that
+    // Danger you can feel without the radar: red (predator) / purple (obstacle) screen edges that
     // grow as the threat closes in, a red flash when hit, and an arrow to a predator hunting off-screen.
     [SerializeField, HideInInspector] private Image vignette;
     [SerializeField, HideInInspector] private RectTransform threatArrow;
@@ -75,12 +78,15 @@ public partial class LoopHud : MonoBehaviour
     private static readonly Color Glow = new Color(0.45f, 0.85f, 1f);     // the shark's blue glow
     private static readonly Color Warm = new Color(1f, 0.78f, 0.4f);      // dawn
     private static readonly Color Full = new Color(1f, 0.62f, 0.35f);
-    private static readonly Color Good = new Color(0.45f, 0.95f, 0.6f);
+    private static readonly Color Good = new Color(0.40f, 0.96f, 0.58f);
     private static readonly Color Health = new Color(1f, 0.4f, 0.46f);    // coral red = health
     private static readonly Color HealthCritical = new Color(1f, 0.16f, 0.23f);
     private static readonly Color Nourishment = new Color(1f, 0.78f, 0.24f); // amber = food
-    private static readonly Color Danger = new Color(1f, 0.35f, 0.3f);    // predators (red)
-    private static readonly Color Obstacle = new Color(1f, 0.66f, 0.2f);   // jellyfish / obstacles (orange)
+    private static readonly Color Danger = new Color(1f, 0.32f, 0.28f);    // predators (red)
+    private static readonly Color PredatorSight = new Color(1f, 0.88f, 0.22f);       // patrolling vision cone (yellow)
+    private static readonly Color PredatorSightSearch = new Color(1f, 0.62f, 0.16f); // searching surroundings (amber)
+    private static readonly Color PredatorSightChase = new Color(1f, 0.28f, 0.18f);  // aggressive chase (red)
+    private static readonly Color Obstacle = new Color(0.80f, 0.44f, 1f);  // jellyfish / obstacles (bioluminescent purple)
     private static readonly Color Breath = new Color(0.65f, 0.92f, 0.45f); // light green = stamina
     private static readonly Color BreathBoost = new Color(0.8f, 1f, 0.6f);
     private static readonly Color Breathless = new Color(0.4f, 0.48f, 0.34f);
@@ -88,6 +94,7 @@ public partial class LoopHud : MonoBehaviour
     // Facts shown per phase (rotating). Kept general and accurate; see the research notes.
     private static readonly string[] RiseFacts =
     {
+        "Avoid predators' yellow sight cones to slip past unseen - watch which way they face on sonar.",
         "Save stamina to chase prey or escape predators - avoid holding boost non-stop.",
         "Every night, countless deep-sea animals swim up to feed in the dark - the biggest daily migration on Earth.",
         "Bigger sharks and fish hunt lantern sharks. Darkness is their best protection.",
@@ -95,6 +102,7 @@ public partial class LoopHud : MonoBehaviour
     };
     private static readonly string[] EatFacts =
     {
+        "Sneak up behind green prey arrows on sonar - fish spot you much faster from the front.",
         "Keep some stamina in reserve to burst after fleeing prey or escape a sudden predator chase.",
         "Upper twilight: most food. Lower twilight: fewer prey and patrolling hunters.",
         "Lantern sharks eat krill, shrimp, small fish and squid.",
@@ -199,12 +207,13 @@ public partial class LoopHud : MonoBehaviour
         bool swimming = state == GameState.Rise || state == GameState.Eat || state == GameState.Return || state == GameState.Day;
         bool gameOver = state == GameState.Surface;
         bool hunting = swimming && dangers != null && dangers.PredatorHunting;   // hunters also hunt in the feeding zone
+        bool searching = swimming && !hunting && dangers != null && dangers.PredatorSearching;
         bool exposed = shark != null && shark.IsExposed;
         // At the top of the twilight zone: the sunlit water above is too bright for a lantern shark.
         bool sunlit = shark != null && shark.AtLightLimit;
 
         bool controllerLost = gm.InputProvider is PlayerInputProvider player && player.UsingHardware && !player.HardwareConnected;
-        bool alarm = hunting || exposed || sunlit || controllerLost;
+        bool alarm = hunting || searching || exposed || sunlit || controllerLost;
         Fade(companionGroup, swimming ? 1f : 0f);
         clockGroup.alpha = bannerGroup.alpha = statusGroup.alpha = radarGroup.alpha = companionStats.alpha = 1f;
         if (navigationGroups != null) foreach (var group in navigationGroups) if (group != null) group.alpha = 1f;
@@ -212,6 +221,12 @@ public partial class LoopHud : MonoBehaviour
         factGroup.alpha = swimming && !alarm ? 1f : 0f;
         Fade(endGroup, gameOver ? 1f : 0f);
 
+        if (!swimming)
+        {
+            if (sonarGraphic != null) sonarGraphic.ClearSightWedges();
+            HideBlips(0);
+            HideThreatFeedback();
+        }
         if (!swimming && !gameOver) return;
 
         UpdateClock();
@@ -221,14 +236,15 @@ public partial class LoopHud : MonoBehaviour
             UpdateStatus();
             UpdateFact(state);
             UpdateRadar();
-            UpdateThreatFeedback(hunting);
+            UpdateThreatFeedback(hunting, searching);
             bool hunter = dangers != null && dangers.HunterHunting;
             if (hunting && hunter) dangerText.text = $"A HUNTER HAS SPOTTED YOU!  {DashHint()} and dive into the dark deep";
             else if (hunting) dangerText.text = $"A BIGGER SHARK IS HUNTING YOU!  {DashHint()} and steer away";
+            else if (searching) dangerText.text = "PREDATOR SEARCHING NEARBY - stay out of its sweeping cone!";
             else if (exposed) dangerText.text = "DAYLIGHT - HUNTERS CAN SEE YOU UP HERE!  Dive back into the deep";
             else if (sunlit) dangerText.text = "TOO BRIGHT ABOVE - lantern sharks stay out of the sunlit zone";
             else if (controllerLost) dangerText.text = "CONTROLLER DISCONNECTED\nReconnect the Arduino to steer again.";
-            UpdateCompanion(alarm);
+            UpdateCompanion(exposed || sunlit || controllerLost, hunting, searching);
         }
         if (!swimming) HideThreatFeedback();
         if (gameOver) UpdateGameOver();
@@ -389,20 +405,45 @@ public partial class LoopHud : MonoBehaviour
         factText.text = "<color=#73D9FF><b>TIP</b></color>  " + facts[factIndex];
     }
 
-    // ---------- Danger you can feel: screen edges, hit flash, off-screen arrow ----------
-    private void UpdateThreatFeedback(bool hunting)
+    // ---------- Danger you can feel: stealth screen border, hit flash, off-screen arrow ----------
+    private float chasePulsePhase;
+
+    private void UpdateThreatFeedback(bool hunting, bool searching)
     {
         if (vignette == null) return;
-        float predator = dangers != null ? dangers.PredatorThreat : 0f;
-        float obstacle = dangers != null ? dangers.ObstacleThreat * 0.6f : 0f;
+        float predator = hunting && dangers != null ? dangers.PredatorThreat : 0f;
+        float search = searching && dangers != null ? dangers.SearchThreat : 0f;
         hitFlash = Mathf.MoveTowards(hitFlash, 0f, Time.deltaTime * 2.5f);
 
-        // Red for predators, orange for obstacles; pulses while a predator is hunting.
-        bool red = predator >= obstacle || hitFlash > 0.05f;
-        float threat = Mathf.Max(predator, obstacle);
-        float pulse = hunting ? 0.75f + 0.25f * Mathf.Sin(Time.time * 9f) : 1f;
-        float a = Mathf.Max(threat * 0.75f * pulse, hitFlash * 0.9f);
-        Color c = red ? Danger : Obstacle;
+        // Screen border feedback:
+        //   Chase (aggressive)  -> racing red heartbeat pulse that speeds up as the predator closes in
+        //   Search (alerted)    -> subtle slow-breathing amber edge glow while checking surroundings
+        //   Hit impact          -> brief bright red flash
+        //   Patrol / Obstacles  -> clear (no border)
+        float chaseAlpha = 0f;
+        if (predator > 0.01f)
+        {
+            float pulseSpeed = Mathf.Lerp(6.5f, 13.5f, predator);
+            chasePulsePhase += Time.deltaTime * pulseSpeed;
+            float beat = 0.62f + 0.38f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(chasePulsePhase), 1.6f);
+            chaseAlpha = Mathf.Lerp(0.42f, 0.86f, predator) * beat;
+        }
+        else
+        {
+            chasePulsePhase = 0f;
+        }
+
+        float searchAlpha = 0f;
+        if (search > 0.01f)
+        {
+            float breath = 0.68f + 0.32f * Mathf.Sin(Time.time * 3.4f);
+            searchAlpha = Mathf.Lerp(0.18f, 0.38f, search) * breath;
+        }
+
+        float redAlpha = Mathf.Max(chaseAlpha, hitFlash * 0.92f);
+        bool useRed = redAlpha >= searchAlpha;
+        float a = Mathf.Max(redAlpha, searchAlpha);
+        Color c = useRed ? Danger : PredatorSightSearch;
         vignette.color = new Color(c.r, c.g, c.b, a);
         vignette.enabled = a > 0.01f;
 
@@ -442,7 +483,17 @@ public partial class LoopHud : MonoBehaviour
     // ---------- Radar (heading-up: the shark is the arrow in the middle, ahead = up) ----------
     private void UpdateRadar()
     {
-        if (radarArea == null || shark == null) { HideBlips(0); return; }
+        if (radarArea == null || shark == null)
+        {
+            if (sonarGraphic != null) sonarGraphic.ClearSightWedges();
+            HideBlips(0);
+            return;
+        }
+        if (sonarGraphic == null)
+            sonarGraphic = radarArea.Find("Lantern sonar")?.GetComponent<LanternSonarGraphic>();
+        if (dartSprite == null) dartSprite = MakeDartSprite(64);
+        if (diamondSprite == null) diamondSprite = MakeDiamondSprite(64);
+        if (sonarGraphic != null) sonarGraphic.ClearSightWedges();
 
         Transform s = shark.transform;
         Vector3 fwd = s.forward; fwd.y = 0f;
@@ -450,7 +501,7 @@ public partial class LoopHud : MonoBehaviour
         Vector3 sharkPos = s.position;
         int used = 0;
 
-        // World prey near the shark's depth layer; above/below contacts use arrows.
+        // World prey near the shark's depth layer: green directional darts showing which way each prey faces.
         if (fishSpawner != null)
         {
             float maxSqr = RadarRange * RadarRange;
@@ -463,43 +514,115 @@ public partial class LoopHud : MonoBehaviour
                 if (dx * dx + dz * dz > maxSqr) continue;
                 Edible e = fish.GetComponent<Edible>();
                 if (e == null || e.IsEaten) continue;
-                Dot(ref used, sharkPos, toLocal, pos, Good, PreyVerticalRange);
+                DirectionalBlip(ref used, sharkPos, toLocal, pos, fish.transform.forward, Good, PreyVerticalRange, 16f);
             }
         }
 
-        // Obstacles (orange: jellyfish - stay clear) and predators (red: they hunt the shark).
+        // Obstacles (bioluminescent purple diamonds: stinging jellyfish - stay clear).
         dangerPositions.Clear();
         if (dangers != null) dangers.GetObstaclePositions(dangerPositions);
-        foreach (Vector3 p in dangerPositions) Dot(ref used, sharkPos, toLocal, p, Obstacle, DangerVerticalRange);
+        foreach (Vector3 p in dangerPositions) ObstacleBlip(ref used, sharkPos, toLocal, p, Obstacle, DangerVerticalRange);
 
-        dangerPositions.Clear();
-        if (dangers != null) dangers.GetPredatorPositions(dangerPositions);
-        foreach (Vector3 p in dangerPositions) Dot(ref used, sharkPos, toLocal, p, Danger, DangerVerticalRange);
+        // Predators (red directional darts + yellow view area wedges on sonar so players can avoid their sight).
+        predatorContacts.Clear();
+        if (dangers != null) dangers.GetPredatorContacts(predatorContacts);
+        for (int i = 0; i < predatorContacts.Count; i++)
+        {
+            DangerSpawner.PredatorRadarContact c = predatorContacts[i];
+            Vector3 rel = c.position - sharkPos;
+            float absDy = Mathf.Abs(rel.y);
+            if (absDy > DangerVerticalRange) continue;
+
+            Vector3 flat = toLocal * new Vector3(rel.x, 0f, rel.z);
+            float flatDist = flat.magnitude;
+
+            float maxReach = Mathf.Max(c.sightRange, c.senseRadius);
+            if (sonarGraphic != null && flatDist <= RadarRange + maxReach)
+            {
+                Vector3 flatFwd3 = toLocal * new Vector3(c.forward.x, 0f, c.forward.z);
+                Vector2 flatFwd2 = new Vector2(flatFwd3.x, flatFwd3.z);
+                if (flatFwd2.sqrMagnitude < 1e-4f) flatFwd2 = Vector2.up;
+                else flatFwd2.Normalize();
+
+                bool sameDepth = absDy <= SameDepthBand;
+                float depthT = Mathf.Clamp01((absDy - SameDepthBand) / Mathf.Max(1f, DangerVerticalRange - SameDepthBand));
+                float depthAlpha = sameDepth ? 1f : Mathf.Lerp(0.75f, 0.28f, depthT);
+
+                Color wedgeColor = c.chasing ? PredatorSightChase
+                                 : c.searching ? PredatorSightSearch
+                                 : PredatorSight;
+                float searchPulse = c.searching ? 0.84f + 0.16f * Mathf.Sin(Time.time * 6f) : 1f;
+                wedgeColor.a = (c.recovering ? 0.25f : c.chasing ? 1.0f : c.searching ? 0.96f * searchPulse : 0.88f) * depthAlpha;
+
+                sonarGraphic.AddSightWedge(new LanternSonarGraphic.SightWedge
+                {
+                    origin = new Vector2(flat.x, flat.z) / RadarRange,
+                    forward = flatFwd2,
+                    radius = c.sightRange / RadarRange,
+                    halfAngleDeg = c.sightHalfAngle,
+                    senseRadius = c.senseRadius / RadarRange,
+                    color = wedgeColor
+                });
+            }
+
+            if (flatDist <= RadarRange)
+                DirectionalBlip(ref used, sharkPos, toLocal, c.position, c.forward, Danger, DangerVerticalRange, 20f);
+        }
 
         HideBlips(used);
         if (sharkMarker != null) sharkMarker.SetAsLastSibling();   // the shark stays on top
     }
 
-    /// <summary>Same depth = big solid dot; above / below = fainter arrow pointing up / down.</summary>
-    private void Dot(ref int used, Vector3 sharkPos, Quaternion toLocal, Vector3 pos, Color color, float maxVertical)
+    /// <summary>Directional dart rotated to show the creature's front heading; softer/smaller when above or below.</summary>
+    private void DirectionalBlip(ref int used, Vector3 sharkPos, Quaternion toLocal, Vector3 pos, Vector3 worldForward,
+                                 Color color, float maxVertical, float baseSize)
     {
         Vector3 rel = pos - sharkPos;
-        if (Mathf.Abs(rel.y) > maxVertical) return;
+        float absDy = Mathf.Abs(rel.y);
+        if (absDy > maxVertical) return;
         Vector3 flat = toLocal * new Vector3(rel.x, 0f, rel.z);   // shark's heading = up on the radar
         if (flat.magnitude > RadarRange) return;
 
         Image img = GetBlip(used++);
         img.rectTransform.anchoredPosition = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.432f);
 
-        float dy = rel.y;
-        bool sameDepth = Mathf.Abs(dy) <= SameDepthBand;
-        float t = Mathf.Clamp01((Mathf.Abs(dy) - SameDepthBand) / Mathf.Max(1f, maxVertical - SameDepthBand));
-        float size = sameDepth ? 18f : Mathf.Lerp(15f, 11f, t);
+        bool sameDepth = absDy <= SameDepthBand;
+        float t = Mathf.Clamp01((absDy - SameDepthBand) / Mathf.Max(1f, maxVertical - SameDepthBand));
+        float size = sameDepth ? baseSize : Mathf.Lerp(baseSize * 0.84f, baseSize * 0.64f, t);
 
-        img.sprite = sameDepth ? circleSprite : arrowSprite;
+        Vector3 flatFwd = toLocal * new Vector3(worldForward.x, 0f, worldForward.z);
+        float headingDeg = flatFwd.sqrMagnitude > 1e-4f
+            ? -Mathf.Atan2(flatFwd.x, flatFwd.z) * Mathf.Rad2Deg
+            : 0f;
+
+        img.sprite = dartSprite != null ? dartSprite : arrowSprite;
         img.rectTransform.sizeDelta = new Vector2(size, size);
-        img.rectTransform.localRotation = sameDepth ? Quaternion.identity : Quaternion.Euler(0f, 0f, dy > 0f ? 0f : 180f);
-        color.a = sameDepth ? 1f : Mathf.Lerp(0.8f, 0.35f, t);
+        img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, headingDeg);
+        color.a = sameDepth ? 1f : Mathf.Lerp(0.82f, 0.40f, t);
+        img.color = color;
+        img.enabled = true;
+    }
+
+    /// <summary>Non-directional purple diamond for drifting jellyfish obstacles.</summary>
+    private void ObstacleBlip(ref int used, Vector3 sharkPos, Quaternion toLocal, Vector3 pos, Color color, float maxVertical)
+    {
+        Vector3 rel = pos - sharkPos;
+        float absDy = Mathf.Abs(rel.y);
+        if (absDy > maxVertical) return;
+        Vector3 flat = toLocal * new Vector3(rel.x, 0f, rel.z);
+        if (flat.magnitude > RadarRange) return;
+
+        Image img = GetBlip(used++);
+        img.rectTransform.anchoredPosition = new Vector2(flat.x, flat.z) / RadarRange * (RadarSize * 0.432f);
+
+        bool sameDepth = absDy <= SameDepthBand;
+        float t = Mathf.Clamp01((absDy - SameDepthBand) / Mathf.Max(1f, maxVertical - SameDepthBand));
+        float size = sameDepth ? 15f : Mathf.Lerp(13f, 9.5f, t);
+
+        img.sprite = diamondSprite != null ? diamondSprite : circleSprite;
+        img.rectTransform.sizeDelta = new Vector2(size, size);
+        img.rectTransform.localRotation = Quaternion.identity;
+        color.a = sameDepth ? 0.96f : Mathf.Lerp(0.75f, 0.34f, t);
         img.color = color;
         img.enabled = true;
     }
@@ -693,7 +816,7 @@ public partial class LoopHud : MonoBehaviour
         legend.rectTransform.anchorMin = legend.rectTransform.anchorMax = new Vector2(0.5f, 0f);
         legend.rectTransform.pivot = new Vector2(0.5f, 0f);
         legend.rectTransform.anchoredPosition = Vector2.zero;
-        legend.text = "<color=#73F299>GREEN</color> food  <color=#FFA833>ORANGE</color> obstacle  <color=#FF5A4D>RED</color> predator  arrow = above / below";
+        legend.text = "<color=#61F58F>GREEN</color> food  <color=#CC70FF>PURPLE</color> obstacle  <color=#FF5247>RED</color> predator  <color=#FFE038>YELLOW</color> sight";
         legend.textWrappingMode = TextWrappingModes.NoWrap;
         legend.enableAutoSizing = true;
         legend.fontSizeMin = 10f;
@@ -883,6 +1006,53 @@ public partial class LoopHud : MonoBehaviour
                 float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;   // -1..1
                 float d = Mathf.Sqrt(u * u * 0.8f + v * v * 0.8f);                       // 0 centre .. ~1.26 corner
                 float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.15f, d));
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    /// <summary>A sleek directional fish/chevron dart pointing up (+Y = front) so sonar clearly shows heading.</summary>
+    private static Sprite MakeDartSprite(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var px = new Color32[size * size];
+        float aa = 1.6f / size;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = Mathf.Abs((x + 0.5f) / size - 0.5f); // 0..0.5 symmetric
+                float v = (y + 0.5f) / size;                   // 0 bottom (tail) .. 1 top (nose)
+                // Sleek pointed nose tapering to swept tail fins with a crisp V-notch at the rear.
+                float noseLimit = 0.94f;
+                float tailBase = 0.10f;
+                float outerHalfW = 0.42f * Mathf.Clamp01((noseLimit - v) / (noseLimit - tailBase));
+                float notchY = 0.32f - u * 0.58f; // V-notch cuts upward at center (u=0 -> 0.32, u=0.38 -> 0.10)
+                float inOuter = Mathf.Clamp01((outerHalfW - u) / aa);
+                float aboveTail = Mathf.Clamp01((v - Mathf.Max(tailBase, notchY)) / aa);
+                float belowNose = Mathf.Clamp01((noseLimit - v) / aa);
+                float a = inOuter * aboveTail * belowNose;
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    /// <summary>A crisp 4-point diamond for drifting jellyfish obstacles (distinct from directional darts).</summary>
+    private static Sprite MakeDiamondSprite(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var px = new Color32[size * size];
+        float aa = 1.6f / size;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = Mathf.Abs((x + 0.5f) / size - 0.5f);
+                float v = Mathf.Abs((y + 0.5f) / size - 0.5f);
+                float manhattan = u + v;
+                float a = Mathf.Clamp01((0.42f - manhattan) / aa);
                 px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
             }
         tex.SetPixels32(px);

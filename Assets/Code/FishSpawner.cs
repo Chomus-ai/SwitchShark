@@ -484,6 +484,8 @@ public class FishSpawner : MonoBehaviour
                 swim.SetSpeed(MarineLifeCatalog.DeepSpeciesSpeed(chosen.name) * Random.Range(0.85f, 1.15f));
                 swim.SetEcosystemRole(prey ? SimpleFishSwim.EcosystemRole.Prey : SimpleFishSwim.EcosystemRole.AmbientHunter);
                 swim.SetActivityCycle(MarineLifeCatalog.DeepSpeciesCycle(chosen.name, prey));
+                MarineLifeCatalog.GetSpeciesSenses(chosen.name, isPredator: false, out float senseR, out float sightHalf, out float sightScale);
+                swim.SetSenses(senseR, sightHalf, sightScale);
                 swim.SetHabitatBand(low, high, WorldBounds);
             }
 

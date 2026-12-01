@@ -74,6 +74,12 @@ Each day grows harder for real ecological reasons:
 
 ### 5. Living Ocean Ecosystem & Smart AI (30+ Species)
 - **Prey Highlight & Escape:** Edible prey carry a subtle green **Fresnel edge highlight** (keeping their natural colors clear inside) and flee faster than relaxed cruise (`4.7–5.8 u/s` vs `4.5 u/s` cruise), rewarding smart steering and short `2×` boost bursts (`9.0 u/s`). Catching prey triggers a snappy lantern shark bite animation.
+- **Species-Accurate Senses & Stealth AI (All Creatures):** Every species uses biologically grounded eyesight (FOV half-angle & vision distance multiplier) **plus** a species-specific 360° non-visual feel sphere:
+  - *Far 360° feel:* Sharks (`great white`, `tiger`, `mako`, deep sharks — lateral line + ampullae of Lorenzini electroreception, `11.5–14 u`) and `anglerfish` (abyssal neuromast filaments, `12.5 u` feel sphere with tiny `0.42×` eyes).
+  - *Medium feel + sharp eyesight:* Fast pelagic visual hunters (`swordfish`, `marlin`, `sailfish`, `tuna`, `barracuda`, `wahoo`, `dorado` — long `1.1–1.22×` narrow forward sight cones + `5.8–7.5 u` lateral line) and nocturnal/crepuscular reef carnivores (`grouper`, `snapper`, `lionfish`, `eels`).
+  - *Near / minimal feel:* Diurnal reef fish (`2.8–3.2 u`), crustaceans (`krill`/`prawn` antennae, `3.0 u`), `firefly squid` (`2.0 u`), and drifting `glass squid` (`0.8 u`).
+  - *Sight only (`0 u` non-visual feel):* Marine reptiles (`green`, `leatherback`, `loggerhead`, `olive ridley` sea turtles — no lateral line or electroreception) and passive `jellyfish`.
+  - Predators run **Patrol** → **Chase** → **Search** (investigating last known position & sweeping left/right) → **Patrol**, while escaping prey run **Calm** → **Flee** → **Look Around** → **Calm**. On the sonar radar, each predator displays **both** its species-accurate forward sight wedge **and** its 360° feel circle (**yellow** = patrol, **pulsing amber** = searching, **red** = chasing).
 - **Multi-Tier Food Web:** Predators, deep residents, and reef carnivores actively hunt lower-tier creatures across the ocean using lock-on chases, occasional target-switching (`~25%`), early give-ups, and fatigue recovery.
 - **Circadian Day / Night Alertness:**
   - *Diurnal* (`parrotfish`, `tang`, `butterflyfish`, `angelfish`, `sea turtles`): peak alert by day, calm/resting at night.
@@ -84,8 +90,8 @@ Each day grows harder for real ecological reasons:
 - **Solid Collisions & Pre-Loading:** All non-prey sea creatures have smooth sliding 3D collisions (no passing through sea turtles, whale sharks, rays, or reef fish). All ocean life pre-loads cleanly in place during the Main Menu and Intro, then begins moving together when gameplay starts.
 
 ### 6. Companion HUD & Threat Feedback
-- **Lantern Shark Companion HUD:** Compact top-center HUD with an animated lantern shark avatar (calm, eating, panic, hurt expressions), **Health**, **Stamina**, daily **`FOOD current/required`** bar (continues climbing past required for bonus carbon), **Carbon Stored**, **Depth Gauge**, **Heading-Up Sonar** (green = food, orange = jellyfish, red = predator; arrows show above/below), **Clock & Moon Phase**, and rotating strategy/science tips.
-- **Tactile Visual Warnings:** Screen edges pulse red/orange as predators or jellyfish close in, flash on impact, and show an off-screen directional arrow pointing to chasing predators.
+- **Lantern Shark Companion HUD:** Compact top-center HUD with an animated lantern shark avatar (calm, eating, panic, hurt expressions), **Health**, **Stamina**, daily **`FOOD current/required`** bar (continues climbing past required for bonus carbon), **Carbon Stored**, **Depth Gauge**, **Heading-Up Sonar** (**green directional dart** = food showing heading, **purple diamond** = jellyfish obstacle, **red directional dart** = predator showing heading, **yellow view wedge** = predator sight cone), **Clock & Moon Phase**, and rotating strategy/science tips.
+- **Tactile Visual Warnings:** Screen edges respond to predator stealth state — **racing red heartbeat pulse** (speeding up as jaws close in) during an active chase, **slow-breathing amber edge glow** while a nearby predator searches for you, brief bright red flash on impact, and clear edges during calm patrol or near jellyfish — plus an off-screen directional arrow pointing to chasing predators.
 
 ### 7. Future Controller & Haptics Concept
 See [Lantern Shark Controller.png](Lantern%20Shark%20Controller.png) for the creature-shaped gyro motion controller concept being explored for the NUS CDE / OceanX exhibit, including planned haptic feedback ideas (subtle-to-racing heartbeat when hunted, boost/breathing feedback, impact jolts, and feeding pulses).

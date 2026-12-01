@@ -297,22 +297,35 @@ public partial class LoopHud
         rect.anchoredPosition = position; rect.sizeDelta = size;
     }
 
-    private void UpdateCompanion(bool alarm)
+    private void UpdateCompanion(bool alarm, bool chasing = false, bool searching = false)
     {
         if (companionFace == null) return;
         float now = Time.unscaledTime;
         var mood = now < companionHurtUntil ? CompanionFaceGraphic.Expression.Hurt
-            : alarm || (shark != null && shark.Health01 < .2f) ? CompanionFaceGraphic.Expression.Panic
-            : now < companionEatUntil ? CompanionFaceGraphic.Expression.Eating : CompanionFaceGraphic.Expression.Calm;
+            : chasing || alarm || (shark != null && shark.Health01 < .2f) ? CompanionFaceGraphic.Expression.Panic
+            : searching ? CompanionFaceGraphic.Expression.Alert
+            : now < companionEatUntil ? CompanionFaceGraphic.Expression.Eating
+            : CompanionFaceGraphic.Expression.Calm;
         companionFace.Mood = mood;
-        Color accent = mood == CompanionFaceGraphic.Expression.Hurt ? Danger : mood == CompanionFaceGraphic.Expression.Panic ? Warm
+        Color accent = mood == CompanionFaceGraphic.Expression.Hurt || chasing ? Danger
+            : mood == CompanionFaceGraphic.Expression.Alert ? PredatorSightSearch
+            : mood == CompanionFaceGraphic.Expression.Panic ? Warm
             : mood == CompanionFaceGraphic.Expression.Eating ? Good : Glow;
         thoughtBubble.Accent = accent;
         var avatar = (RectTransform)statusGroup.transform;
         bool hurt = mood == CompanionFaceGraphic.Expression.Hurt;
-        float shake = hurt ? Mathf.Sin(now * 58f) * 3f : mood == CompanionFaceGraphic.Expression.Panic ? Mathf.Sin(now * 13f) : 0f;
-        avatar.anchoredPosition = Application.isPlaying ? new Vector2(shake,Mathf.Sin(now * (mood == CompanionFaceGraphic.Expression.Eating ? 10f : 1.5f))*2f) : Vector2.zero;
-        avatar.localRotation = Quaternion.Euler(0f,0f,Application.isPlaying ? Mathf.Sin(now * 1.5f)*.25f : 0f);
-        avatar.GetComponent<RawImage>().color = hurt ? Color.Lerp(Color.white,new Color(1f,.48f,.52f),.25f + .15f*Mathf.Sin(now*20f)) : Color.white;
+        float shake = hurt ? Mathf.Sin(now * 58f) * 3f
+                    : chasing ? Mathf.Sin(now * 24f) * 2.2f
+                    : mood == CompanionFaceGraphic.Expression.Panic ? Mathf.Sin(now * 13f) : 0f;
+        float bobRate = mood == CompanionFaceGraphic.Expression.Eating ? 10f
+                      : chasing ? 7f
+                      : mood == CompanionFaceGraphic.Expression.Alert ? 2.6f : 1.5f;
+        avatar.anchoredPosition = Application.isPlaying ? new Vector2(shake, Mathf.Sin(now * bobRate) * 2f) : Vector2.zero;
+        avatar.localRotation = Quaternion.Euler(0f, 0f, Application.isPlaying ? Mathf.Sin(now * (chasing ? 8f : 1.5f)) * (chasing ? .9f : .25f) : 0f);
+        Color tint = hurt ? Color.Lerp(Color.white, new Color(1f, .48f, .52f), .25f + .15f * Mathf.Sin(now * 20f))
+                   : chasing ? Color.Lerp(Color.white, new Color(1f, .62f, .58f), .18f + .14f * Mathf.Sin(now * 12f))
+                   : searching ? Color.Lerp(Color.white, new Color(1f, .92f, .72f), .10f + .08f * Mathf.Sin(now * 4f))
+                   : Color.white;
+        avatar.GetComponent<RawImage>().color = tint;
     }
 }

@@ -158,6 +158,29 @@ public static class OceanEcosystem
         SolidBodies.Clear();
     }
 
+    /// <summary>Half-angle (degrees) of prey &amp; reef fish forward sight cone (~104 deg total, side-set eyes).</summary>
+    public const float FishSightHalfAngle = 52f;
+    /// <summary>Half-angle (degrees) of predator &amp; hunter forward sight cone (~70 deg total, focused hunting vision).</summary>
+    public const float PredatorSightHalfAngle = 35f;
+
+    /// <summary>
+    /// True when targetPos lies inside the viewer's forward vision cone within maxRange,
+    /// or within closeSenseRadius (short lateral-line / bump awareness).
+    /// </summary>
+    public static bool CanSeeTarget(Vector3 viewerPos, Vector3 viewerForward, Vector3 targetPos,
+                                    float maxRange, float cosHalfAngle, float closeSenseRadius = 3.2f)
+    {
+        Vector3 toTarget = targetPos - viewerPos;
+        float d2 = toTarget.sqrMagnitude;
+        float reach = Mathf.Max(maxRange, closeSenseRadius);
+        if (d2 > reach * reach) return false;
+        if ((closeSenseRadius > 0f && d2 <= closeSenseRadius * closeSenseRadius) || cosHalfAngle <= -0.99f) return true;
+        if (d2 > maxRange * maxRange) return false;
+        float fwdSqr = viewerForward.sqrMagnitude;
+        if (fwdSqr < 1e-5f) return true;
+        return Vector3.Dot(viewerForward / Mathf.Sqrt(fwdSqr), toTarget / Mathf.Sqrt(d2)) >= cosHalfAngle;
+    }
+
     public static bool IsNearPlayer(Vector3 pos, float maxDistance)
     {
         if (Player == null) return false;
@@ -165,15 +188,18 @@ public static class OceanEcosystem
     }
 
     /// <summary>
-    /// Computes a combined repulsion direction away from all nearby threats so fish caught
-    /// between two hunters dart cleanly out of danger instead of oscillating in place.
+    /// Computes a combined repulsion direction away from all visible nearby threats (inside the creature's
+    /// forward vision cone or close lateral-line sense) so fish dart cleanly out of danger.
     /// </summary>
     public static bool TryComputeRepulsion(Vector3 pos, Transform self, bool fearPlayer, bool fearAmbientHunters,
                                            float playerRange, float predatorRange, float hunterRange,
-                                           out Vector3 fleeDirection)
+                                           out Vector3 fleeDirection,
+                                           Vector3 viewerForward = default, float cosHalfAngle = -1f, float closeSenseRadius = 3.0f)
     {
         Vector3 sum = Vector3.zero;
         int hits = 0;
+        bool useCone = cosHalfAngle > -0.99f && viewerForward.sqrMagnitude > 1e-4f;
+        Vector3 fwd = useCone ? viewerForward.normalized : Vector3.forward;
 
         if (fearPlayer && Player != null && Player != self)
         {
@@ -182,8 +208,11 @@ public static class OceanEcosystem
             if (d2 < playerRange * playerRange && d2 > 1e-5f)
             {
                 float d = Mathf.Sqrt(d2);
-                sum += (away / d) * (1.25f * (1f - d / playerRange) + 0.35f);
-                hits++;
+                if (!useCone || (closeSenseRadius > 0f && d <= closeSenseRadius) || Vector3.Dot(fwd, -away / d) >= cosHalfAngle)
+                {
+                    sum += (away / d) * (1.25f * (1f - d / playerRange) + 0.35f);
+                    hits++;
+                }
             }
         }
 
@@ -198,8 +227,11 @@ public static class OceanEcosystem
             if (d2 < predR2 && d2 > 1e-5f)
             {
                 float d = Mathf.Sqrt(d2);
-                sum += (away / d) * (1.4f * (1f - d / predatorRange) + 0.4f);
-                hits++;
+                if (!useCone || (closeSenseRadius > 0f && d <= closeSenseRadius) || Vector3.Dot(fwd, -away / d) >= cosHalfAngle)
+                {
+                    sum += (away / d) * (1.4f * (1f - d / predatorRange) + 0.4f);
+                    hits++;
+                }
             }
         }
 
@@ -216,8 +248,11 @@ public static class OceanEcosystem
                 if (d2 < huntR2 && d2 > 1e-5f)
                 {
                     float d = Mathf.Sqrt(d2);
-                    sum += (away / d) * (1.0f * (1f - d / hunterRange) + 0.25f);
-                    hits++;
+                    if (!useCone || (closeSenseRadius > 0f && d <= closeSenseRadius) || Vector3.Dot(fwd, -away / d) >= cosHalfAngle)
+                    {
+                        sum += (away / d) * (1.0f * (1f - d / hunterRange) + 0.25f);
+                        hits++;
+                    }
                 }
             }
         }
@@ -238,25 +273,33 @@ public static class OceanEcosystem
     }
 
     /// <summary>
-    /// Finds the closest threat to a creature (predators, optionally the player lantern shark,
-    /// and optionally mid-size ambient hunters).
+    /// Finds the closest visible threat to a creature (predators, optionally the player lantern shark,
+    /// and optionally mid-size ambient hunters) inside its forward sight cone or close sense radius.
     /// </summary>
     public static bool TryFindNearestThreat(Vector3 pos, Transform self, bool fearPlayer, bool fearAmbientHunters,
                                             float playerRange, float predatorRange, float hunterRange,
-                                            out Vector3 threatPos, out float threatDistance)
+                                            out Vector3 threatPos, out float threatDistance,
+                                            Vector3 viewerForward = default, float cosHalfAngle = -1f, float closeSenseRadius = 3.2f)
     {
         threatPos = Vector3.zero;
         threatDistance = float.MaxValue;
         bool found = false;
+        bool useCone = cosHalfAngle > -0.99f && viewerForward.sqrMagnitude > 1e-4f;
+        Vector3 fwd = useCone ? viewerForward.normalized : Vector3.forward;
 
         if (fearPlayer && Player != null && Player != self)
         {
-            float d2 = (Player.position - pos).sqrMagnitude;
+            Vector3 toTarget = Player.position - pos;
+            float d2 = toTarget.sqrMagnitude;
             if (d2 < playerRange * playerRange)
             {
-                threatDistance = Mathf.Sqrt(d2);
-                threatPos = Player.position;
-                found = true;
+                float d = Mathf.Sqrt(d2);
+                if (!useCone || (closeSenseRadius > 0f && d <= closeSenseRadius) || (d > 1e-4f && Vector3.Dot(fwd, toTarget / d) >= cosHalfAngle))
+                {
+                    threatDistance = d;
+                    threatPos = Player.position;
+                    found = true;
+                }
             }
         }
 
@@ -266,11 +309,12 @@ public static class OceanEcosystem
             Transform t = Predators[i];
             if (t == null) { Predators.RemoveAt(i); continue; }
             if (t == self) continue;
-            float d2 = (t.position - pos).sqrMagnitude;
+            Vector3 toTarget = t.position - pos;
+            float d2 = toTarget.sqrMagnitude;
             if (d2 < predR2)
             {
                 float d = Mathf.Sqrt(d2);
-                if (d < threatDistance)
+                if (d < threatDistance && (!useCone || (closeSenseRadius > 0f && d <= closeSenseRadius) || (d > 1e-4f && Vector3.Dot(fwd, toTarget / d) >= cosHalfAngle)))
                 {
                     threatDistance = d;
                     threatPos = t.position;
@@ -287,11 +331,12 @@ public static class OceanEcosystem
                 Transform t = AmbientHunters[i];
                 if (t == null) { AmbientHunters.RemoveAt(i); continue; }
                 if (t == self) continue;
-                float d2 = (t.position - pos).sqrMagnitude;
+                Vector3 toTarget = t.position - pos;
+                float d2 = toTarget.sqrMagnitude;
                 if (d2 < huntR2)
                 {
                     float d = Mathf.Sqrt(d2);
-                    if (d < threatDistance)
+                    if (d < threatDistance && (!useCone || (closeSenseRadius > 0f && d <= closeSenseRadius) || (d > 1e-4f && Vector3.Dot(fwd, toTarget / d) >= cosHalfAngle)))
                     {
                         threatDistance = d;
                         threatPos = t.position;
@@ -304,11 +349,14 @@ public static class OceanEcosystem
         return found;
     }
 
-    /// <summary>Finds the nearest edible prey inside a vertical band and search radius.</summary>
-    public static Edible FindNearestPrey(Vector3 pos, float maxRange, float minY, float maxY, Transform ignore = null)
+    /// <summary>Finds the nearest visible edible prey inside a vertical band, search radius, and optional forward sight cone.</summary>
+    public static Edible FindNearestPrey(Vector3 pos, float maxRange, float minY, float maxY, Transform ignore = null,
+                                         Vector3 viewerForward = default, float cosHalfAngle = -1f, float closeSenseRadius = 2.8f)
     {
         Edible best = null;
         float bestD2 = maxRange * maxRange;
+        bool useCone = cosHalfAngle > -0.99f && viewerForward.sqrMagnitude > 1e-4f;
+        Vector3 fwd = useCone ? viewerForward.normalized : Vector3.forward;
         for (int i = Prey.Count - 1; i >= 0; i--)
         {
             Edible e = Prey[i];
@@ -321,9 +369,15 @@ public static class OceanEcosystem
             if (t == ignore) continue;
             Vector3 p = t.position;
             if (p.y < minY || p.y > maxY) continue;
-            float d2 = (p - pos).sqrMagnitude;
+            Vector3 toTarget = p - pos;
+            float d2 = toTarget.sqrMagnitude;
             if (d2 < bestD2)
             {
+                if (useCone && (closeSenseRadius <= 0f || d2 > closeSenseRadius * closeSenseRadius))
+                {
+                    float d = Mathf.Sqrt(d2);
+                    if (d > 1e-4f && Vector3.Dot(fwd, toTarget / d) < cosHalfAngle) continue;
+                }
                 bestD2 = d2;
                 best = e;
             }

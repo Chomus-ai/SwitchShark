@@ -5,7 +5,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class CompanionFaceGraphic : MaskableGraphic
 {
-    public enum Expression { Calm, Eating, Panic, Hurt }
+    public enum Expression { Calm, Eating, Alert, Panic, Hurt }
     [SerializeField] private Expression expression;
     public Expression Mood { get => expression; set { if (expression == value) return; expression = value; SetVerticesDirty(); } }
     private static readonly Color Dark = new Color(0.012f, 0.025f, 0.05f);
@@ -38,6 +38,17 @@ public sealed class CompanionFaceGraphic : MaskableGraphic
                 Ellipse(mesh, At(759f,201f), 1.3f, 1.3f, new Color(1f,.82f,.35f));
             }
             else Curve(mesh, mouth, 13f, 3f, Dark);
+        }
+        else if (expression == Expression.Alert)
+        {
+            // Watchful stealth expression: glancing pupil left/right, focused brow, cautious tight mouth.
+            float glance = Application.isPlaying ? Mathf.Sin(Time.unscaledTime * 3.8f) * 3.4f : 2f;
+            Ellipse(mesh, eye, 12.5f, 10.5f, Dark);
+            Ellipse(mesh, eye, 9.5f, 7.8f, Light);
+            Ellipse(mesh, eye + AtDelta(1.5f + glance, 0f), 5f, 6f, Dark);
+            Ellipse(mesh, eye + AtDelta(3f + glance, 3f), 1.8f, 1.8f, Color.white);
+            Line(mesh, eye + AtDelta(-10f, 13f), eye + AtDelta(10f, 15.5f), 2.2f, new Color(1f, 0.86f, 0.32f));
+            Line(mesh, mouth + AtDelta(-10f, 0f), mouth + AtDelta(10f, 0f), 2.2f, Dark);
         }
         else
         {

@@ -53,10 +53,17 @@ public class SimpleFishSwim : MonoBehaviour
 
     private EcosystemRole role = EcosystemRole.Prey;
     private MarineLifeCatalog.ActivityCycle activityCycle = MarineLifeCatalog.ActivityCycle.Nocturnal;
+    private float senseRadius = 3.0f;
+    private float sightHalfAngle = OceanEcosystem.FishSightHalfAngle;
+    private float sightScale = 1.0f;
     private float nextSenseTime;
     private float fleeUntil;
     private float fleeStartTime;
     private float fleeCommitUntil;
+    private float cautiousUntil;
+    private float cautiousStartTime;
+    private float cautiousBaseYaw;
+    private float cautiousScanSign = 1f;
     private float dodgeSign = 1f;
     private Vector3 fleeDir;
     private Edible huntTarget;
@@ -81,9 +88,15 @@ public class SimpleFishSwim : MonoBehaviour
         hasHabitatBand = false;
         hasBounds = false;
         role = EcosystemRole.Prey;
+        senseRadius = 3.0f;
+        sightHalfAngle = OceanEcosystem.FishSightHalfAngle;
+        sightScale = 1.0f;
         fleeUntil = 0f;
         fleeStartTime = -10f;
         fleeCommitUntil = 0f;
+        cautiousUntil = 0f;
+        cautiousStartTime = -1f;
+        cautiousScanSign = Random.value < 0.5f ? -1f : 1f;
         dodgeSign = Random.value < 0.5f ? -1f : 1f;
         huntTarget = null;
         nextHuntAllowed = Time.time + Random.Range(3f, 8f);
@@ -121,6 +134,13 @@ public class SimpleFishSwim : MonoBehaviour
     }
 
     public void SetActivityCycle(MarineLifeCatalog.ActivityCycle cycle) => activityCycle = cycle;
+
+    public void SetSenses(float nonVisualSenseRadius, float eyeSightHalfAngle, float eyeSightScale)
+    {
+        senseRadius = Mathf.Max(0f, nonVisualSenseRadius);
+        sightHalfAngle = Mathf.Clamp(eyeSightHalfAngle, 15f, 80f);
+        sightScale = Mathf.Clamp(eyeSightScale, 0.25f, 1.5f);
+    }
 
     /// <summary>Keeps persistent world fish cruising near their spawned depth inside their layer and world bounds.</summary>
     public void SetHabitatBand(float lowY, float highY, Rect bounds)
@@ -161,7 +181,7 @@ public class SimpleFishSwim : MonoBehaviour
         {
             SenseEcosystem(pos, now);
             bool closeToPlayer = OceanEcosystem.IsNearPlayer(pos, 32f);
-            nextSenseTime = now + (now < fleeUntil || huntTarget != null ? 0.09f : closeToPlayer ? 0.11f : 0.25f);
+            nextSenseTime = now + (now < fleeUntil || now < cautiousUntil || huntTarget != null ? 0.09f : closeToPlayer ? 0.11f : 0.25f);
         }
 
         // Priority 1: Flee smoothly along an angled escape path with natural turn-banking (faster than relaxed cruise!).
@@ -203,6 +223,26 @@ public class SimpleFishSwim : MonoBehaviour
             return;
         }
 
+        // Priority 1b: After escaping to safety, slow down and look around left & right before returning to normal swim.
+        if (now < cautiousUntil)
+        {
+            if (cautiousStartTime < 0f)
+            {
+                cautiousStartTime = now;
+                cautiousBaseYaw = baseYaw;
+                cautiousScanSign = Random.value < 0.5f ? -1f : 1f;
+            }
+            currentSpeedMultiplier = Mathf.MoveTowards(currentSpeedMultiplier, 0.52f, dt * 4.5f);
+            float prevYaw = baseYaw;
+            float scanYaw = cautiousBaseYaw + Mathf.Sin((now - cautiousStartTime) * 2.4f) * 68f * cautiousScanSign;
+            baseYaw = Mathf.MoveTowardsAngle(baseYaw, scanYaw, 175f * dt);
+            float yawRate = dt > 0.0001f ? Mathf.DeltaAngle(prevYaw, baseYaw) / dt : 0f;
+            float bankRoll = Mathf.Clamp(-yawRate * 0.09f, -14f, 14f);
+            currentPitch = Mathf.MoveTowards(currentPitch, 0f, 95f * dt);
+            MoveForward(baseYaw, currentPitch, bankRoll, 0.35f, dt);
+            return;
+        }
+
         // Priority 2: Mid-size ambient carnivores chase & eat smaller prey (with lock-on, switch chance & give-up).
         if (role == EcosystemRole.AmbientHunter && huntTarget != null)
         {
@@ -241,7 +281,8 @@ public class SimpleFishSwim : MonoBehaviour
                         {
                             float low = hasHabitatBand ? bandLowY : pos.y - 6f;
                             float high = hasHabitatBand ? bandHighY : pos.y + 6f;
-                            Edible closer = OceanEcosystem.FindNearestPrey(pos, 8f, low, high, transform);
+                            float huntCos = Mathf.Cos(sightHalfAngle * Mathf.Deg2Rad);
+                            Edible closer = OceanEcosystem.FindNearestPrey(pos, 8f * sightScale, low, high, transform, transform.forward, huntCos, senseRadius);
                             if (closer != null && closer != huntTarget)
                             {
                                 huntTarget = closer;
@@ -322,9 +363,13 @@ public class SimpleFishSwim : MonoBehaviour
         bool isPrey = role == EcosystemRole.Prey;
         bool fearAmbient = isPrey && OceanEcosystem.IsNearPlayer(pos, 55f);
         float alert = OceanEcosystem.AlertnessFor(activityCycle);
+        // All sea creatures sense threats through their species-accurate forward eye cone + 360-deg non-visual feel radius.
+        float sightCos = Mathf.Cos(sightHalfAngle * Mathf.Deg2Rad);
+        float closeSense = senseRadius > 0f ? (now < fleeUntil ? senseRadius * 1.25f : senseRadius) : 0f;
+        float visionMult = alert * sightScale;
         if (OceanEcosystem.TryComputeRepulsion(pos, transform, fearPlayer: isPrey, fearAmbientHunters: fearAmbient,
-                                               playerRange: 16f * alert, predatorRange: 18f * alert, hunterRange: 11f * alert,
-                                               out Vector3 away))
+                                               playerRange: 16f * visionMult, predatorRange: 18f * visionMult, hunterRange: 11f * visionMult,
+                                               out Vector3 away, transform.forward, sightCos, closeSense))
         {
             // Commit to an angled dodge escape heading so prey visibly dart sideways/away instead of riding the shark's nose.
             bool newlyStartled = now >= fleeUntil;
@@ -347,16 +392,19 @@ public class SimpleFishSwim : MonoBehaviour
                 currentSpeedMultiplier = kickSpeed / Mathf.Max(0.2f, speed);
             }
             fleeUntil = now + 1.35f;
+            cautiousUntil = fleeUntil + Random.Range(2.8f, 3.8f);
+            cautiousStartTime = -1f;
             huntTarget = null;
             return;
         }
 
-        // Ambient deep carnivores opportunistically hunt nearby prey when the player is within viewing range.
+        // Ambient deep carnivores opportunistically hunt nearby prey inside their species vision cone + feel sphere.
         if (role == EcosystemRole.AmbientHunter && huntTarget == null && now >= nextHuntAllowed && OceanEcosystem.IsNearPlayer(pos, 55f))
         {
             float low = hasHabitatBand ? bandLowY : pos.y - 6f;
             float high = hasHabitatBand ? bandHighY : pos.y + 6f;
-            huntTarget = OceanEcosystem.FindNearestPrey(pos, 10.5f * alert, low, high, transform);
+            float huntCos = Mathf.Cos(sightHalfAngle * Mathf.Deg2Rad);
+            huntTarget = OceanEcosystem.FindNearestPrey(pos, 10.5f * alert * sightScale, low, high, transform, transform.forward, huntCos, senseRadius);
             if (huntTarget != null)
             {
                 huntChaseTime = 0f;

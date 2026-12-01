@@ -29,8 +29,9 @@ public class SunlitLife : MonoBehaviour
         public bool reef, avoiding, alive = true;
         public int trophic; // 0 = gentle giant, 2 = small reef prey, 3 = mid carnivore
         public MarineLifeCatalog.ActivityCycle cycle;
-        public float speed, speedMult = 1f, yaw, targetYaw, turnTimer, size;
-        public float nextSenseTime, fleeUntil, targetLockUntil, nextRollTime, nextHuntAllowed, chaseTime;
+        public float speed, speedMult = 1f, yaw, targetYaw, turnTimer, size, senseRadius, sightHalfAngle, sightScale;
+        public float nextSenseTime, fleeUntil, cautiousUntil, cautiousStartTime, cautiousBaseYaw, cautiousScanSign;
+        public float targetLockUntil, nextRollTime, nextHuntAllowed, chaseTime;
         public float fleeYaw;
         public Animal huntTarget;
     }
@@ -204,6 +205,9 @@ public class SunlitLife : MonoBehaviour
         {
             t = go.transform, anim = creatureAnim, reef = isReef, size = size, trophic = info.trophic, cycle = info.cycle,
             speed = info.speed * Random.Range(0.85f, 1.15f),
+            senseRadius = info.senseRadius,
+            sightHalfAngle = info.sightHalfAngle > 1f ? info.sightHalfAngle : OceanEcosystem.FishSightHalfAngle,
+            sightScale = info.sightScale > 0.05f ? info.sightScale : 1f,
             yaw = yaw, targetYaw = yaw, turnTimer = Random.Range(2f, 6f),
             nextSenseTime = Time.time + Random.Range(0.1f, 0.5f),
             nextHuntAllowed = Time.time + Random.Range(4f, 10f),
@@ -218,7 +222,7 @@ public class SunlitLife : MonoBehaviour
         if (now >= a.nextSenseTime)
         {
             SenseSunlitFoodWeb(a, p, now);
-            a.nextSenseTime = now + (now < a.fleeUntil || a.huntTarget != null ? 0.12f : 0.2f);
+            a.nextSenseTime = now + (now < a.fleeUntil || now < a.cautiousUntil || a.huntTarget != null ? 0.12f : 0.2f);
         }
 
         float alert = OceanEcosystem.AlertnessFor(a.cycle);
@@ -232,6 +236,19 @@ public class SunlitLife : MonoBehaviour
             a.targetYaw = a.fleeYaw;
             turnRate = a.trophic == 0 ? 55f : 220f;
             desiredMult = a.trophic == 0 ? 1.25f : 1.85f;
+        }
+        else if (a.trophic != 0 && now < a.cautiousUntil)
+        {
+            // After escaping, slow down and look around left & right before resuming normal swimming.
+            if (a.cautiousStartTime < 0f)
+            {
+                a.cautiousStartTime = now;
+                a.cautiousBaseYaw = a.yaw;
+                a.cautiousScanSign = Random.value < 0.5f ? -1f : 1f;
+            }
+            a.targetYaw = a.cautiousBaseYaw + Mathf.Sin((now - a.cautiousStartTime) * 2.2f) * 65f * a.cautiousScanSign;
+            turnRate = 150f;
+            desiredMult = 0.45f;
         }
         else if (a.trophic == 3 && a.huntTarget != null)
         {
@@ -330,13 +347,18 @@ public class SunlitLife : MonoBehaviour
     {
         if (!OceanEcosystem.IsNearPlayer(p, 65f)) return;
 
-        // Circadian day/night alertness: diurnal fish peak by day & rest at night, nocturnal peak at night, crepuscular peak at dawn/dusk.
+        // Circadian day/night alertness + species-accurate eye cone + species-accurate 360-deg feel radius
+        // (e.g., sea turtles = 0 m reptile sight-only; whale shark/rays = 7.5-8.5 m electroreception; reef fish = 2.8-6 m lateral line).
         float alert = OceanEcosystem.AlertnessFor(a.cycle);
+        float visionMult = alert * a.sightScale;
+        Vector3 fwd = a.t.forward;
+        float sightCos = Mathf.Cos(a.sightHalfAngle * Mathf.Deg2Rad);
+        float sense = a.senseRadius;
         if (a.trophic == 0)
         {
             if (OceanEcosystem.TryFindNearestThreat(p, a.t, fearPlayer: true, fearAmbientHunters: false,
-                                                    playerRange: 7.5f * alert, predatorRange: 14f * alert, hunterRange: 0f,
-                                                    out Vector3 nearPos, out _))
+                                                    playerRange: 7.5f * visionMult, predatorRange: 14f * visionMult, hunterRange: 0f,
+                                                    out Vector3 nearPos, out _, fwd, sightCos, sense))
             {
                 Vector3 away = p - nearPos;
                 away.y = 0f;
@@ -351,8 +373,8 @@ public class SunlitLife : MonoBehaviour
 
         bool fearAmbient = a.trophic == 2;
         if (OceanEcosystem.TryFindNearestThreat(p, a.t, fearPlayer: a.trophic == 2, fearAmbientHunters: fearAmbient,
-                                                playerRange: 13f * alert, predatorRange: 20f * alert, hunterRange: 12f * alert,
-                                                out Vector3 threatPos, out _))
+                                                playerRange: 13f * visionMult, predatorRange: 20f * visionMult, hunterRange: 12f * visionMult,
+                                                out Vector3 threatPos, out _, fwd, sightCos, sense))
         {
             Vector3 away = p - threatPos;
             away.y = 0f;
@@ -360,6 +382,8 @@ public class SunlitLife : MonoBehaviour
             {
                 a.fleeYaw = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
                 a.fleeUntil = now + 1.25f;
+                a.cautiousUntil = a.fleeUntil + Random.Range(2.6f, 3.6f);
+                a.cautiousStartTime = -1f;
                 a.huntTarget = null;
                 return;
             }
@@ -368,7 +392,7 @@ public class SunlitLife : MonoBehaviour
         // Tier 3 carnivores opportunistically lock onto smaller Tier 2 reef fish nearby (stronger during their peak active window).
         if (a.trophic == 3 && a.huntTarget == null && now >= a.nextHuntAllowed && alert >= 0.65f)
         {
-            Animal prey = FindNearbyReefPrey(a, p, 12.5f * alert);
+            Animal prey = FindNearbyReefPrey(a, p, 12.5f * visionMult);
             if (prey != null)
             {
                 a.huntTarget = prey;
@@ -383,13 +407,15 @@ public class SunlitLife : MonoBehaviour
     {
         Animal best = null;
         float bestD2 = maxRange * maxRange;
+        Vector3 fwd = hunter.t != null ? hunter.t.forward : Vector3.forward;
+        float huntCos = Mathf.Cos(hunter.sightHalfAngle * Mathf.Deg2Rad);
         for (int i = 0; i < animals.Count; i++)
         {
             Animal other = animals[i];
             if (other == hunter || !other.alive || other.t == null || other.trophic != 2) continue;
             if (other.size >= hunter.size * 0.85f) continue;
             float d2 = (other.t.position - pos).sqrMagnitude;
-            if (d2 < bestD2)
+            if (d2 < bestD2 && OceanEcosystem.CanSeeTarget(pos, fwd, other.t.position, maxRange, huntCos, hunter.senseRadius))
             {
                 bestD2 = d2;
                 best = other;

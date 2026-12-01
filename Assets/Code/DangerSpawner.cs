@@ -74,13 +74,21 @@ public class DangerSpawner : MonoBehaviour
     [Tooltip("Light reach compared with the predator's length.")]
     [SerializeField] private float predatorLightRange = 1.6f;
 
+    [Header("Vision cone & feel sphere (species-accurate stealth AI on sonar)")]
+    [Tooltip("Fallback half-angle of a predator's forward sight cone in degrees if not listed in MarineLifeCatalog.")]
+    [SerializeField, Range(15f, 75f)] private float sightHalfAngle = OceanEcosystem.PredatorSightHalfAngle;
+    [Tooltip("Seconds a chasing predator keeps pushing after losing sight before switching to Search.")]
+    [SerializeField, Min(0.2f)] private float chaseMemorySeconds = 1.6f;
+    [Tooltip("Seconds a predator checks its surroundings (sweeping left/right) before returning to normal patrol.")]
+    [SerializeField, Min(1f)] private float searchDuration = 4.5f;
+
     [Header("Jellyfish")]
     [Tooltip("Total jellyfish distributed throughout the deep and lower twilight, not around the player.")]
     [SerializeField, Min(0)] private int maxJellies = 90;
     [Tooltip("Length of a jellyfish compared with the lantern shark.")]
     [SerializeField] private float jellySizeVsShark = 1.1f;
 
-    private enum Mode { Patrol, Chase, Leave }
+    private enum Mode { Patrol, Chase, Search, Leave }
 
     private class Predator
     {
@@ -94,11 +102,20 @@ public class DangerSpawner : MonoBehaviour
         public Mode mode;
         public Vector3 dir;
         public float chaseTime;
+        public float lostSightTime;
+        public Vector3 lastKnownPos;
+        public float searchTime;
+        public bool searchReachedPoint;
+        public float searchBaseYaw;
+        public float searchScanSign;
         public float recoveryUntil;
         public Vector3 patrolTarget;
         public float nextPatrolTargetTime;
         public float biteRadius;
-        public bool hunter;   // a sight hunter above the deep sea
+        public float senseRadius;    // species-specific 360-deg non-visual feel sphere (electroreception / lateral line)
+        public float sightHalfAngle; // species-specific forward eye FOV half-angle (deg)
+        public float sightScale;     // species-specific multiplier on base sight distance
+        public bool hunter;          // a sight hunter above the deep sea
         public bool tired;    // broke off chase from exhaustion -> slower recovery swim
         public Edible ambientPrey;
         public float ambientChaseTime;
@@ -130,10 +147,25 @@ public class DangerSpawner : MonoBehaviour
     private bool active;
     private float nextPopulationCheck, deepAttackAfter, hunterAttackAfter;
 
-    /// <summary>True while a predator is chasing the shark (the HUD shows a warning).</summary>
+    /// <summary>Snapshot of a predator's live pose and stealth vision state for the HUD sonar.</summary>
+    public struct PredatorRadarContact
+    {
+        public Vector3 position;
+        public Vector3 forward;
+        public float sightRange;
+        public float sightHalfAngle;
+        public float senseRadius;
+        public bool chasing;
+        public bool searching;
+        public bool recovering;
+    }
+
+    /// <summary>True while a predator is chasing the shark (the HUD shows a red warning).</summary>
     public bool PredatorHunting { get; private set; }
     /// <summary>True while a sight hunter (above the deep sea) is chasing the shark.</summary>
     public bool HunterHunting { get; private set; }
+    /// <summary>True while a predator has lost sight of the shark and is actively searching nearby.</summary>
+    public bool PredatorSearching { get; private set; }
 
     /// <summary>How far a hunter can see the lantern shark right now (follows the daylight).</summary>
     public float HunterSight
@@ -151,11 +183,13 @@ public class DangerSpawner : MonoBehaviour
     public float Shallowness => gm == null || sharkT == null ? 0f
         : Mathf.InverseLerp(gm.MaxHeight, OceanZones.SurfaceY, sharkT.position.y);
 
-    /// <summary>0..1: how close the nearest predator is (1 = about to bite). Drives the red screen edges.</summary>
+    /// <summary>0..1: how close the nearest chasing predator is (1 = about to bite). Drives the racing red screen edges.</summary>
     public float PredatorThreat { get; private set; }
+    /// <summary>0..1: how close a searching predator is. Drives the subtle amber stealth screen border.</summary>
+    public float SearchThreat { get; private set; }
     /// <summary>Where the most threatening predator is (valid when PredatorThreat > 0).</summary>
     public Vector3 PredatorThreatPosition { get; private set; }
-    /// <summary>0..1: how close the nearest obstacle (jellyfish) is. Drives the orange screen edges.</summary>
+    /// <summary>0..1: how close the nearest obstacle (jellyfish) is.</summary>
     public float ObstacleThreat { get; private set; }
 
     /// <summary>Adds all persistent predators; the HUD chooses which are within sonar range.</summary>
@@ -164,7 +198,28 @@ public class DangerSpawner : MonoBehaviour
         foreach (Predator p in predators) if (p.t != null) into.Add(p.t.position);
     }
 
-    /// <summary>Adds the position of every obstacle, e.g. stinging jellyfish (orange on the HUD radar).</summary>
+    /// <summary>Adds live pose and forward vision cone info for every active predator.</summary>
+    public void GetPredatorContacts(List<PredatorRadarContact> into)
+    {
+        float sight = HunterSight;
+        foreach (Predator p in predators)
+        {
+            if (p.t == null) continue;
+            into.Add(new PredatorRadarContact
+            {
+                position = p.t.position,
+                forward = p.dir.sqrMagnitude > 1e-4f ? p.dir : p.t.forward,
+                sightRange = (p.hunter ? sight : detectRadius) * p.sightScale,
+                sightHalfAngle = p.sightHalfAngle,
+                senseRadius = p.senseRadius,
+                chasing = p.mode == Mode.Chase,
+                searching = p.mode == Mode.Search,
+                recovering = p.mode == Mode.Leave
+            });
+        }
+    }
+
+    /// <summary>Adds the position of every obstacle, e.g. stinging jellyfish (purple on the HUD radar).</summary>
     public void GetObstaclePositions(List<Vector3> into)
     {
         foreach (Jelly j in jellies) if (j.t != null) into.Add(j.t.position);
@@ -223,8 +278,8 @@ public class DangerSpawner : MonoBehaviour
         active = swimming;
         if (!swimming)
         {
-            PredatorHunting = HunterHunting = false;
-            PredatorThreat = ObstacleThreat = 0f;
+            PredatorHunting = HunterHunting = PredatorSearching = false;
+            PredatorThreat = SearchThreat = ObstacleThreat = 0f;
             foreach (Predator p in predators)
             {
                 p.mode = Mode.Patrol;
@@ -394,6 +449,9 @@ public class DangerSpawner : MonoBehaviour
         OceanEcosystem.RegisterPredator(go.transform);
         OceanEcosystem.RegisterSolidBody(go.transform, predatorLength, wideBody: false);
 
+        MarineLifeCatalog.GetSpeciesSenses(prefab.name, isPredator: true, out float bioSense, out float speciesHalfAngle, out float speciesSightScale);
+        float effectiveSense = bioSense > 0f ? Mathf.Max(bioSense, predatorLength * 0.68f) : 0f;
+
         predators.Add(new Predator
         {
             glow = glow,
@@ -408,6 +466,9 @@ public class DangerSpawner : MonoBehaviour
             nextPatrolTargetTime = Time.time + Random.Range(14f, 25f),
             nextAmbientMealTime = Time.time + Random.Range(2f, 6f),
             biteRadius = Mathf.Max(1.6f, sharkLength * Mathf.Min(0.6f + size * 0.35f, 2.2f)),   // big jaws, capped
+            senseRadius = effectiveSense,
+            sightHalfAngle = speciesHalfAngle > 1f ? speciesHalfAngle : sightHalfAngle,
+            sightScale = speciesSightScale > 0.05f ? speciesSightScale : 1f,
             hunter = hunter,
         });
     }
@@ -415,8 +476,8 @@ public class DangerSpawner : MonoBehaviour
     private void UpdatePredators(bool canHurt)
     {
         float dt = Time.deltaTime;
-        PredatorHunting = HunterHunting = false;
-        PredatorThreat = 0f;
+        PredatorHunting = HunterHunting = PredatorSearching = false;
+        PredatorThreat = SearchThreat = 0f;
         bool sharkDeep = shark.IsInDeep;
         float sight = HunterSight;
 
@@ -437,20 +498,53 @@ public class DangerSpawner : MonoBehaviour
                 ? !sharkDeep && sharkT.position.y > OceanZones.MidnightTopY
                 : sharkT.position.y <= OceanZones.MidnightTopY + 2f;
             bool hurts = canHurt && sameHabitat && Time.time >= (p.hunter ? hunterAttackAfter : deepAttackAfter);
-            float detect = p.hunter ? sight : detectRadius;
-            float lose = p.hunter ? Mathf.Max(22f, sight * 1.45f) : loseSightRadius;
+            float detect = (p.hunter ? sight : detectRadius) * p.sightScale;
+            float lose = p.hunter ? Mathf.Max(22f, detect * 1.45f) : Mathf.Max(22f, loseSightRadius * p.sightScale);
             float chaseLimit = CurrentChaseDuration;
             float recoveryTime = CurrentRecoveryTime;
             float attackCooldown = CurrentBiteCooldown;
             float now = Time.time;
             HabitatBand(p.hunter, out float bottom, out float top);
 
-            if (p.mode == Mode.Chase && (!hurts || dist > lose || p.chaseTime >= chaseLimit))
+            float sightCos = Mathf.Cos(p.sightHalfAngle * Mathf.Deg2Rad);
+            float chaseSightCos = Mathf.Cos(Mathf.Min(80f, p.sightHalfAngle + 14f) * Mathf.Deg2Rad);
+            float sense = p.senseRadius;
+            bool seesPlayer = hurts && OceanEcosystem.CanSeeTarget(p.t.position, p.dir, sharkT.position, detect, sightCos, sense);
+
+            if (p.mode == Mode.Chase)
             {
-                p.tired = p.chaseTime >= chaseLimit;
-                p.mode = Mode.Leave;
-                p.ambientPrey = null;
-                p.recoveryUntil = now + recoveryTime;
+                bool keepsVisual = hurts && dist <= Mathf.Max(lose, sense) &&
+                    OceanEcosystem.CanSeeTarget(p.t.position, p.dir, sharkT.position, lose, chaseSightCos, sense * 1.15f);
+                if (keepsVisual)
+                {
+                    p.lastKnownPos = sharkT.position;
+                    p.lostSightTime = 0f;
+                }
+                else
+                {
+                    p.lostSightTime += dt;
+                }
+
+                if (p.chaseTime >= chaseLimit)
+                {
+                    // Chased to exhaustion -> peel away and recover.
+                    p.tired = true;
+                    p.mode = Mode.Leave;
+                    p.ambientPrey = null;
+                    p.recoveryUntil = now + recoveryTime;
+                }
+                else if (!hurts || dist > lose * 1.15f || p.lostSightTime >= chaseMemorySeconds)
+                {
+                    // Lost sight or player pulled far away -> check surroundings around last known position before calming down.
+                    p.mode = Mode.Search;
+                    p.ambientPrey = null;
+                    p.searchTime = 0f;
+                    p.searchReachedPoint = !hurts; // if player fled to deep refuge, scan right from the boundary
+                    if (ClampToHabitat(p.lastKnownPos, bottom, top, 1.5f, out Vector3 clampedLast))
+                        p.lastKnownPos = clampedLast;
+                    p.searchBaseYaw = Mathf.Atan2(p.dir.x, p.dir.z) * Mathf.Rad2Deg;
+                    p.searchScanSign = Random.value < 0.5f ? 1f : -1f;
+                }
             }
             if (p.mode == Mode.Leave && now >= p.recoveryUntil)
             {
@@ -458,15 +552,18 @@ public class DangerSpawner : MonoBehaviour
                 p.mode = Mode.Patrol;
                 PickPatrolTarget(p);
             }
-            if (p.mode == Mode.Patrol && hurts && dist < detect)
+            if ((p.mode == Mode.Patrol || p.mode == Mode.Search) && seesPlayer)
             {
-                // If already locked onto an ambient prey, still switch onto the player once lock ends or player gets very close.
-                if (p.ambientPrey == null || now >= p.targetLockUntil || dist < detect * 0.65f)
+                // During Search, spotting the player again immediately re-aggros.
+                // During Patrol, switch onto the player if not locked onto ambient prey or player gets close.
+                if (p.mode == Mode.Search || p.ambientPrey == null || now >= p.targetLockUntil || dist < detect * 0.65f)
                 {
                     p.tired = false;
                     p.ambientPrey = null;
                     p.mode = Mode.Chase;
                     p.chaseTime = 0f;
+                    p.lostSightTime = 0f;
+                    p.lastKnownPos = sharkT.position;
                     p.targetLockUntil = now + targetLockSeconds;
                     p.nextTargetRollTime = p.targetLockUntil;
                 }
@@ -484,7 +581,7 @@ public class DangerSpawner : MonoBehaviour
 
                     if (p.ambientPrey == null && now >= p.nextAmbientMealTime && dist < 65f)
                     {
-                        Edible candidate = OceanEcosystem.FindNearestPrey(p.t.position, 14f, bottom, top, p.t);
+                        Edible candidate = OceanEcosystem.FindNearestPrey(p.t.position, 14f, bottom, top, p.t, p.dir, sightCos, sense);
                         if (candidate != null)
                         {
                             p.ambientPrey = candidate;
@@ -502,7 +599,7 @@ public class DangerSpawner : MonoBehaviour
                             p.nextTargetRollTime = now + 2f;
                             if (Random.value < targetSwitchChance)
                             {
-                                Edible closer = OceanEcosystem.FindNearestPrey(p.t.position, 9f, bottom, top, p.t);
+                                Edible closer = OceanEcosystem.FindNearestPrey(p.t.position, 9f, bottom, top, p.t, p.dir, sightCos, sense);
                                 if (closer != null && closer != p.ambientPrey)
                                 {
                                     p.ambientPrey = closer;
@@ -587,7 +684,10 @@ public class DangerSpawner : MonoBehaviour
 
                     speed = p.hunter ? Mathf.Lerp(hunterChaseSpeed.x, hunterChaseSpeed.y, gm.Daylight) : chaseSpeed;
                     urgency = 1f;
-                    p.dir = Vector3.RotateTowards(p.dir, toShark.normalized, turnRate * Mathf.Deg2Rad * dt, 0f);
+                    Vector3 chaseTarget = p.lostSightTime <= 0.01f ? sharkT.position : p.lastKnownPos;
+                    Vector3 toChase = chaseTarget - p.t.position;
+                    if (toChase.sqrMagnitude > 0.001f)
+                        p.dir = Vector3.RotateTowards(p.dir, toChase.normalized, turnRate * Mathf.Deg2Rad * dt, 0f);
                     p.chaseTime += dt;
                     PredatorHunting = true;
                     if (p.hunter) HunterHunting = true;
@@ -600,6 +700,39 @@ public class DangerSpawner : MonoBehaviour
                         p.nextBiteTime = now + attackCooldown;
                     }
 
+                    break;
+
+                case Mode.Search:
+                    // Stealth Search state: investigate the last known position, then sweep left & right checking surroundings before returning to normal patrol.
+                    p.searchTime += dt;
+                    Vector3 toLast = p.lastKnownPos - p.t.position;
+                    if (!p.searchReachedPoint && (toLast.sqrMagnitude <= 16f || p.searchTime >= 2.2f))
+                    {
+                        p.searchReachedPoint = true;
+                        p.searchBaseYaw = Mathf.Atan2(p.dir.x, p.dir.z) * Mathf.Rad2Deg;
+                    }
+
+                    if (!p.searchReachedPoint && toLast.sqrMagnitude > 0.01f)
+                    {
+                        speed = patrolSpeed * 1.3f;
+                        urgency = 0.65f;
+                        p.dir = Vector3.RotateTowards(p.dir, toLast.normalized, turnRate * 1.15f * Mathf.Deg2Rad * dt, 0f);
+                    }
+                    else
+                    {
+                        speed = patrolSpeed * 0.58f;
+                        urgency = 0.35f;
+                        float scanAngle = Mathf.Sin(p.searchTime * 2.1f) * 72f * p.searchScanSign;
+                        Vector3 scanDir = Quaternion.Euler(0f, p.searchBaseYaw + scanAngle, 0f) * Vector3.forward;
+                        p.dir = Vector3.RotateTowards(p.dir, scanDir, turnRate * 1.25f * Mathf.Deg2Rad * dt, 0f);
+                    }
+
+                    if (p.searchTime >= searchDuration)
+                    {
+                        p.mode = Mode.Patrol;
+                        p.tired = false;
+                        PickPatrolTarget(p);
+                    }
                     break;
 
                 default: // Recovery swim: winded predators peel away slower while catching their breath.
@@ -628,17 +761,27 @@ public class DangerSpawner : MonoBehaviour
             if (p.anim != null) p.anim.SetLocomotion(speed, Vector3.SignedAngle(before, p.dir, Vector3.up) / Mathf.Max(dt, 1e-4f));
             if (p.creature != null) p.creature.SetUrgency(urgency);
 
-            // The red glow throbs while it hunts, and dims during its recovery patrol.
+            // The red glow throbs while chasing, pulses gently while searching, and dims during recovery.
             if (p.glow != null)
                 p.glow.intensity = p.glowBase * (p.mode == Mode.Chase ? 1.7f + 0.7f * Mathf.Sin(Time.time * 10f)
+                                                : p.mode == Mode.Search ? 1.15f + 0.3f * Mathf.Sin(Time.time * 5f)
                                                 : p.mode == Mode.Leave ? 0.5f : 1f);
 
-            // Threat for the HUD's red screen edges: near = high, hunting = at least 0.55.
-            if (hurts && p.mode != Mode.Leave)
+            // Threat for the HUD screen border:
+            //   Chase  -> urgent racing red border (stronger as jaws close in)
+            //   Search -> subtle slow-breathing amber stealth border while checking nearby surroundings
+            //   Patrol / Leave -> none (clear ocean view)
+            if (hurts && p.mode == Mode.Chase)
             {
                 float threat = Mathf.Clamp01(1f - dist / (Mathf.Max(detect, 8f) * 1.6f));
-                threat = p.mode == Mode.Chase ? Mathf.Max(0.55f, threat) : threat * 0.6f;
+                threat = Mathf.Max(0.55f, threat);
                 if (threat > PredatorThreat) { PredatorThreat = threat; PredatorThreatPosition = p.t.position; }
+            }
+            else if (p.mode == Mode.Search && dist <= Mathf.Max(detect, 16f) * 1.45f)
+            {
+                PredatorSearching = true;
+                float sThreat = Mathf.Clamp01(1f - dist / (Mathf.Max(detect, 16f) * 1.45f));
+                SearchThreat = Mathf.Max(SearchThreat, Mathf.Max(0.35f, sThreat));
             }
         }
     }
