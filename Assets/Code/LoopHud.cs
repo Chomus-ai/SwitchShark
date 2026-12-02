@@ -248,7 +248,8 @@ public partial class LoopHud : MonoBehaviour
         bool shipNoise = swimming && atmosphere != null && atmosphere.NoiseInterference01 > 0.30f;
 
         bool controllerLost = gm.InputProvider is PlayerInputProvider player && player.UsingHardware && !player.HardwareConnected;
-        bool alarm = hunting || searching || netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost;
+        bool imuCalibrating = gm.InputProvider is PlayerInputProvider pImu && pImu.UsingHardware && pImu.HardwareConnected && !pImu.HardwareImuReady;
+        bool alarm = hunting || searching || netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost || imuCalibrating;
         Fade(companionGroup, swimming ? 1f : 0f);
         clockGroup.alpha = bannerGroup.alpha = statusGroup.alpha = radarGroup.alpha = companionStats.alpha = 1f;
         if (navigationGroups != null) foreach (var group in navigationGroups) if (group != null) group.alpha = 1f;
@@ -284,7 +285,8 @@ public partial class LoopHud : MonoBehaviour
             else if (shipNoise) dangerText.text = "SHIPPING NOISE ABOVE!  Cargo ship rumble scattering prey & sonar";
             else if (sunlit) dangerText.text = "TOO BRIGHT ABOVE - lantern sharks stay out of the sunlit zone";
             else if (controllerLost) dangerText.text = "CONTROLLER DISCONNECTED\nReconnect the Arduino to steer again.";
-            UpdateCompanion(netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost, hunting, searching);
+            else if (imuCalibrating) dangerText.text = "ARDUINO CALIBRATING - hold controller level & still for 1 second";
+            UpdateCompanion(netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost || imuCalibrating, hunting, searching);
         }
         if (!swimming) HideThreatFeedback();
         if (gameOver) UpdateGameOver();

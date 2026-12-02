@@ -24,7 +24,7 @@ public class NameEntry : MonoBehaviour
     [Tooltip("Name used when nothing was entered.")]
     [SerializeField] private string defaultName = "SHARK";
     [Tooltip("How far the controller must be tilted (0-1 of full tilt) to move between keys.")]
-    [SerializeField, Range(0.2f, 0.95f)] private float tiltToMove = 0.55f;
+    [SerializeField, Range(0.2f, 0.95f)] private float tiltToMove = 0.48f;
 
     private const string SpaceKey = "SPACE", DeleteKey = "DEL", DoneKey = "DONE";
     private static readonly string[][] Layout =
@@ -64,9 +64,11 @@ public class NameEntry : MonoBehaviour
     private float carbon;
     private int days;
 
-    // Tilt: each axis must come back to level before the next step; holding it tilted repeats.
-    private bool pitchArmed, steerArmed;
-    private float pitchRepeat, steerRepeat;
+    // Direct tilt aim: nose pitch -> row (up=top, down=DONE), nose steer -> col (left..right) with anti-flicker hysteresis.
+    private bool tiltAimActive;
+    private float restPitch, restSteer;
+    private float smoothedPitch, smoothedSteer;
+    private float rowLockUntil, colLockUntil;
 
     /// <summary>True while the player is entering a name.</summary>
     public bool IsOpen => open;
@@ -133,16 +135,20 @@ public class NameEntry : MonoBehaviour
             if (keyboard.backspaceKey.wasPressedThisFrame) { Type(DeleteKey); Touched(); }
         }
 
-        if (input != null && input.HardwareConnected)
+        if (input != null && input.HardwareImuReady)
         {
-            int tiltY = TiltStep(input.HardwarePitch, ref pitchArmed, ref pitchRepeat);
-            int tiltX = TiltStep(input.HardwareSteer, ref steerArmed, ref steerRepeat);
-            if (tiltY != 0) dy = -tiltY;   // tilt up = move up
-            if (tiltX != 0) dx = tiltX;
+            UpdateDirectTiltAim();
             if (input.HardwarePressedThisFrame) press = true;
         }
 
-        if (dx != 0 || dy != 0) { Move(dx, dy); Touched(); }
+        if (dx != 0 || dy != 0)
+        {
+            tiltAimActive = false;
+            restPitch = smoothedPitch;
+            restSteer = smoothedSteer;
+            Move(dx, dy);
+            Touched();
+        }
         if (press) { Type(Layout[row][col]); Touched(); }
         if (!open) return;   // DONE was pressed
 
@@ -150,15 +156,69 @@ public class NameEntry : MonoBehaviour
         Refresh();
     }
 
-    private int TiltStep(float value, ref bool armed, ref float repeatAt)
+    /// <summary>
+    /// Direct tilt aim for the virtual keyboard: nose up/down picks the row (A-G down to DONE)
+    /// and nose left/right picks the column. Zero auto-repeat, so stopping your hand stops the cursor immediately.
+    /// </summary>
+    private void UpdateDirectTiltAim()
     {
-        float amount = Mathf.Abs(value);
-        if (amount < tiltToMove * 0.5f) { armed = true; return 0; }
-        if (amount < tiltToMove) return 0;
+        float k = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
+        float prevPitch = smoothedPitch;
+        float prevSteer = smoothedSteer;
+        smoothedPitch = Mathf.Lerp(smoothedPitch, input.HardwarePitch, k);
+        smoothedSteer = Mathf.Lerp(smoothedSteer, input.HardwareSteer, k);
+
+        if (!tiltAimActive)
+        {
+            if (Mathf.Abs(smoothedPitch - restPitch) < 0.16f && Mathf.Abs(smoothedSteer - restSteer) < 0.16f)
+                return;
+            tiltAimActive = true;
+        }
+
+        // Cross-axis stabilization + brief post-step settle lock: prevents trailing L-shaped hooks
+        // when your wrist slightly twists or dips right at the end of a vertical or horizontal sweep.
         float now = Time.unscaledTime;
-        if (armed) { armed = false; repeatAt = now + 0.5f; return value > 0f ? 1 : -1; }
-        if (now >= repeatAt) { repeatAt = now + 0.3f; return value > 0f ? 1 : -1; }
-        return 0;
+        float dPitch = Mathf.Abs(smoothedPitch - prevPitch);
+        float dSteer = Mathf.Abs(smoothedSteer - prevSteer);
+        bool rowLocked = now < rowLockUntil;
+        bool colLocked = now < colLockUntil;
+        float rowMargin = rowLocked ? 1.15f : (dSteer > dPitch * 1.5f && dSteer > 0.002f ? 0.90f : 0.68f);
+        float colMargin = colLocked ? 1.15f : (dPitch > dSteer * 1.5f && dPitch > 0.002f ? 0.90f : 0.68f);
+
+        float pitchSpan = Mathf.Clamp(tiltToMove * 1.6f, 0.55f, 0.85f); // comfortable ~23 deg up .. ~23 deg down across 5 rows
+        float steerSpan = Mathf.Clamp(tiltToMove * 1.5f, 0.52f, 0.80f); // comfortable ~32 deg left .. ~32 deg right across 7 cols
+
+        float rowCont = Mathf.InverseLerp(pitchSpan, -pitchSpan, smoothedPitch) * (Layout.Length - 1);
+        int targetRow = row;
+        if (Mathf.Abs(rowCont - row) >= rowMargin)
+            targetRow = Mathf.Clamp(Mathf.RoundToInt(rowCont), 0, Layout.Length - 1);
+
+        int maxCol = Layout[targetRow].Length - 1;
+        // Leaving the 1-wide DONE row restores the last remembered column cleanly instead of snapping sideways.
+        int baseCol = row == Layout.Length - 1 && targetRow < Layout.Length - 1
+            ? Mathf.Min(rememberedCol, maxCol)
+            : Mathf.Min(col, maxCol);
+        int targetCol = maxCol == 0 ? 0 : baseCol;
+        if (maxCol > 0)
+        {
+            float colCont = Mathf.InverseLerp(-steerSpan, steerSpan, smoothedSteer) * maxCol;
+            if (Mathf.Abs(colCont - baseCol) >= colMargin)
+                targetCol = Mathf.Clamp(Mathf.RoundToInt(colCont), 0, maxCol);
+        }
+
+        if (targetRow != row || targetCol != col)
+        {
+            bool movedRow = targetRow != row;
+            bool movedCol = targetCol != col && !(row == Layout.Length - 1 || targetRow == Layout.Length - 1);
+            if (movedRow && !movedCol) colLockUntil = now + 0.24f;
+            else if (movedCol && !movedRow) rowLockUntil = now + 0.24f;
+
+            row = targetRow;
+            col = targetCol;
+            if (row < Layout.Length - 1) rememberedCol = col;
+            GameAudioManager.Instance?.PlayUiHover();
+            Touched();
+        }
     }
 
     private void Touched() => lastInput = Time.unscaledTime;
@@ -222,7 +282,10 @@ public class NameEntry : MonoBehaviour
         open = true;
         typed.Clear();
         row = col = rememberedCol = 0;
-        pitchArmed = steerArmed = false;
+        tiltAimActive = false;
+        smoothedPitch = smoothedSteer = 0f;
+        restPitch = restSteer = 0f;
+        rowLockUntil = colLockUntil = 0f;
         lastInput = Time.unscaledTime;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -361,7 +424,11 @@ public class NameEntry : MonoBehaviour
                 enter.callback.AddListener(_ =>
                 {
                     if (row != kr || col != kc) GameAudioManager.Instance?.PlayUiHover();
-                    row = kr; col = kc; Touched();
+                    row = kr; col = kc;
+                    tiltAimActive = false;
+                    restPitch = smoothedPitch;
+                    restSteer = smoothedSteer;
+                    Touched();
                 });
                 trigger.triggers.Add(enter);
 

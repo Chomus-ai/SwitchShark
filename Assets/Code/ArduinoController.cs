@@ -54,8 +54,8 @@ public class ArduinoController : MonoBehaviour
              "If it doesn't arrive (the board didn't reset), send 'R' to restart the session. " +
              "Must be longer than the bootloader delay (~2 s on an Uno).")]
     [SerializeField] private float restartCheckDelaySeconds = 3f;
-    [Tooltip("Turn off to never send the automatic restart command.")]
-    [SerializeField] private bool restartOnConnect = true;
+    [Tooltip("Only sends 'R' on connect if the board didn't reboot AND its IMU isn't calibrated yet (never wipes an already-calibrated controller).")]
+    [SerializeField] private bool restartOnConnect = false;
 
     [Header("Debug")]
     [SerializeField] private bool debugDisplay = false;
@@ -63,10 +63,14 @@ public class ArduinoController : MonoBehaviour
     [SerializeField] private bool logArduinoMessages = true;
 
     [Header("Per-player calibration")]
-    [Tooltip("Leave empty to find the GameManager automatically. Each time the game enters Intro (a new player " +
-         "has just squeezed), the Arduino re-measures its neutral pose.")]
+    [Tooltip("Leave empty to find the GameManager automatically. Unity already re-zeroes tilt instantly via " +
+             "ArduinoInputProvider.CalibrateTilt() when each run begins, so hardware recalibration ('C') on Intro " +
+             "is disabled by default (sending 'C' freezes steering until the controller is held dead-still for 1 s).")]
     [SerializeField] private GameManager gameManager;
-    [SerializeField] private bool recalibrateOnIntro = true;
+    [SerializeField] private bool recalibrateOnIntro = false;
+    [Tooltip("When false (recommended), sends gentle 'G' top-ups on the Main Menu instead of aggressive 'M' pumping " +
+             "so squeeze detection isn't locked out for 550 ms out of every 900 ms.")]
+    [SerializeField] private bool aggressiveMenuPumping = false;
 
     // Pump control. Twice a second Unity tells the Arduino whether the menu ('M': keep
     // pumping toward full) or the game ('G': slow top-ups only) is showing. That message is
@@ -299,8 +303,10 @@ public class ArduinoController : MonoBehaviour
 
     private void HandleGameStateChanged(GameState previous, GameState next)
     {
-        if (recalibrateOnIntro && next == GameState.Intro)
-            RequestCalibration();   // sends 'C' to the Arduino
+        // Never wipe an already-calibrated IMU when entering Intro: SharkRise already re-zeroes
+        // neutral tilt instantly on the Unity side without freezing steering!
+        if (recalibrateOnIntro && !ImuReady && next == GameState.Intro)
+            RequestCalibration();   // sends 'C' to the Arduino only if it isn't ready yet
     }
 
     // ------------------------------------------------------------------
@@ -320,17 +326,18 @@ public class ArduinoController : MonoBehaviour
                 }
             }
 
-            // Restart-on-connect: if the board did not reboot by itself when the port
-            // opened, ask it to restart its session. (ReadLine times out every 100 ms,
-            // so this check runs often enough.)
+            // Restart-on-connect: only send 'R' if the board did not reboot AND isn't already calibrated
+            // (never wipe an already-calibrated IMU and force the player to hold still again).
             if (restartCheckPending &&
                 (System.Diagnostics.Stopwatch.GetTimestamp() - openedTicks) >=
                     configuredRestartDelay * System.Diagnostics.Stopwatch.Frequency)
             {
                 restartCheckPending = false;
-                if (!sawBootMarker)
+                bool alreadyCalibrated;
+                lock (frameLock) { alreadyCalibrated = rawReady; }
+                if (!sawBootMarker && !alreadyCalibrated)
                 {
-                    Debug.Log("[ArduinoController] Board did not reboot on connect - sending restart command.");
+                    Debug.Log("[ArduinoController] Board did not reboot and IMU not ready - sending restart command.");
                     SendCommand("R");
                 }
             }
@@ -501,9 +508,10 @@ public class ArduinoController : MonoBehaviour
         IsConnected = connected;
         ImuReady = connected && ready;
 
-        // Pump mode for the heartbeat: keep pumping on the menu, slow top-ups in the game.
+        // Pump mode for the heartbeat: gentle 'G' top-ups keep squeeze responsive on both menu and game;
+        // opt-in aggressive 'M' menu pumping only if enabled in Inspector.
         heartbeat = gameManager == null ? "H"
-                  : gameManager.CurrentState == GameState.Title ? "M" : "G";
+                  : (aggressiveMenuPumping && gameManager.CurrentState == GameState.Title) ? "M" : "G";
 
         // Fail-safe: no connection or not calibrated -> zeros.
         YawDeg = ImuReady ? yaw : 0f;

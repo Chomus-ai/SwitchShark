@@ -35,6 +35,10 @@ public class PlayerInputProvider : ControllerInputProvider
     public bool HardwareConnected => hardwareInput != null && hardwareInput != this &&
                                      hardwareInput.isActiveAndEnabled && hardwareInput.Connected;
 
+    /// <summary>False while a connected Arduino is still calibrating its IMU neutral pose.</summary>
+    public bool HardwareImuReady => HardwareConnected &&
+                                    (!(hardwareInput is ArduinoInputProvider arduino) || arduino.ImuReady);
+
     public bool UsingHardware => mode == ControlMode.Arduino;
 
     /// <summary>
