@@ -21,6 +21,16 @@ These branches preserve their original development histories. Keep the submitted
 
 Open [SwitchShark.unity](Assets/Scenes/SwitchShark.unity) and press **Play**.
 
+### Windows export
+
+Use **SwitchShark > Build Windows (16:9 & 16:10 Laptop)** to export `Builds/reSURFACE_Windows`.
+Share the entire exported folder as a ZIP; players extract it and launch `reSURFACE.exe`.
+Fullscreen automatically uses the display's native resolution; **Alt+Enter** switches to a resizable window.
+The company name is **OceanX**. Windows player logs are written to `%USERPROFILE%\AppData\LocalLow\OceanX\SwitchShark\Player.log`.
+
+The export checks runtime shader dependencies and rejects disabled SSAO renderer features that lose their resources during stripping in Unity 6000.6.
+Keep `Assets/Resources/OrdnanceGlint.mat`: its shader reference ensures warning glints work in standalone builds.
+
 ### Main Menu & High Score
 
 The ocean-themed main menu includes **START** (Arduino), **START (MOUSE)**, **HIGH SCORE**, and **CREDITS**.

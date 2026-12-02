@@ -4,6 +4,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Builds a standalone Windows 64-bit player configured for regular 16:9 and 16:10 laptops (1K & 2K).
@@ -19,8 +20,11 @@ public static class StandalonePlayerBuilder
     public static void BuildWindowsLaptop()
     {
         var sb = new StringBuilder();
+        bool succeeded = false;
         try
         {
+            ValidatePlayerResources();
+            PlayerSettings.companyName = "OceanX";
             // Configure display settings for 16:9 & 16:10 laptops (1K & 2K).
             // Borderless fullscreen launches at exact native laptop resolution;
             // windowed fallback (Alt+Enter) opens at a safe resizable 1280x720 window.
@@ -45,7 +49,7 @@ public static class StandalonePlayerBuilder
                 scenes = new[] { MainScenePath },
                 locationPathName = locationPath,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None
+                options = BuildOptions.DetailedBuildReport
             };
 
             Debug.Log("[StandalonePlayerBuilder] Starting Windows 64-bit build -> " + Path.GetFullPath(locationPath));
@@ -61,7 +65,16 @@ public static class StandalonePlayerBuilder
 
             if (summary.result == BuildResult.Succeeded)
             {
+                bool includedGlintShader = false;
+                foreach (PackedAssets packed in report.packedAssets)
+                    foreach (PackedAssetInfo asset in packed.contents)
+                        if (asset.sourceAssetPath.EndsWith("/Shaders/Unlit.shader", StringComparison.Ordinal))
+                            includedGlintShader = true;
+                if (!includedGlintShader)
+                    throw new InvalidOperationException("The player build did not include the URP Unlit shader required by hazard glints.");
+
                 WriteHowToPlay(OutputDir);
+                succeeded = true;
                 Debug.Log($"[StandalonePlayerBuilder] Build SUCCEEDED ({summary.totalSize / (1024f * 1024f):F1} MB in {summary.totalTime.TotalSeconds:F1}s)");
             }
             else
@@ -87,6 +100,30 @@ public static class StandalonePlayerBuilder
         {
             Directory.CreateDirectory("Builds");
             File.WriteAllText("Builds/build_windows.result.txt", sb.ToString());
+            if (Application.isBatchMode && !succeeded)
+                EditorApplication.Exit(1);
+        }
+    }
+
+    public static void ValidatePlayerResources()
+    {
+        Material glint = Resources.Load<Material>("OrdnanceGlint");
+        if (glint == null || glint.shader == null ||
+            glint.shader.name != "Universal Render Pipeline/Unlit")
+            throw new InvalidOperationException("Resources/OrdnanceGlint must reference the URP Unlit shader.");
+
+        foreach (string guid in AssetDatabase.FindAssets("t:UniversalRendererData", new[] { "Assets/Settings" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+            foreach (var feature in renderer.rendererFeatures)
+            {
+                // Unity 6000.6 calls Create even for disabled renderer features,
+                // but strips disabled SSAO resources. Remove unused SSAO features
+                // from the renderer rather than shipping a renderer that cannot start.
+                if (feature is ScreenSpaceAmbientOcclusion && !feature.isActive)
+                    throw new InvalidOperationException("Remove the disabled SSAO feature from " + path + " before building; its stripped resources prevent player rendering.");
+            }
         }
     }
 

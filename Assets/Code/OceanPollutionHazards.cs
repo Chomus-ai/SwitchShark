@@ -845,8 +845,12 @@ public class OceanPollutionHazards : MonoBehaviour
         bulb.transform.localPosition = localPos;
         bulb.transform.localScale = Vector3.one * 0.28f;
 
-        Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-        glintMat = new Material(unlit) { name = "OrdnanceGlintMat" };
+        // A Resources material keeps the shader and its used variants in standalone
+        // builds. Shader.Find alone does not make the shader a build dependency.
+        Material glintTemplate = Resources.Load<Material>("OrdnanceGlint");
+        if (glintTemplate == null)
+            throw new System.InvalidOperationException("Missing Resources/OrdnanceGlint material.");
+        glintMat = new Material(glintTemplate) { name = "OrdnanceGlintMat" };
         Color redAmber = new Color(1.0f, 0.28f, 0.14f, 1f);
         if (glintMat.HasProperty("_BaseColor")) glintMat.SetColor("_BaseColor", redAmber);
         if (glintMat.HasProperty("_Color")) glintMat.SetColor("_Color", redAmber);
