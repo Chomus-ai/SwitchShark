@@ -38,53 +38,53 @@ public class UnderwaterPhotorealFx : MonoBehaviour
         public float vignetteIntensity;
     }
 
-    // Scientifically accurate 3-layer ocean optical absorption (clear, luminous, never crushed black):
+    // UX-balanced 3-layer ocean optical absorption (distinct depth progression, always readable down to 1,800 m):
     private static readonly OceanZoneVolumeLook SunlightLook = new OceanZoneVolumeLook
     {
-        volFogTint = new Color(0.08f, 0.46f, 0.52f, 1f),
-        volFogDensity = 0.10f,
-        volFogAttenuation = 96f,
-        volFogScattering = 0.40f,
-        postExposure = 0.46f,
-        contrast = 10f,
-        saturation = 11f,
-        colorFilter = new Color(0.95f, 1.0f, 0.99f, 1f),
-        bloomThreshold = 1.05f,
+        volFogTint = new Color(0.12f, 0.54f, 0.60f, 1f),
+        volFogDensity = 0.08f,
+        volFogAttenuation = 115f,
+        volFogScattering = 0.42f,
+        postExposure = 0.58f,
+        contrast = 9f,
+        saturation = 12f,
+        colorFilter = new Color(0.96f, 1.0f, 0.99f, 1f),
+        bloomThreshold = 1.08f,
         bloomIntensity = 0.30f,
         bloomScatter = 0.65f,
-        vignetteIntensity = 0.10f,
+        vignetteIntensity = 0.07f,
     };
 
     private static readonly OceanZoneVolumeLook TwilightLook = new OceanZoneVolumeLook
     {
-        volFogTint = new Color(0.030f, 0.15f, 0.32f, 1f),
-        volFogDensity = 0.15f,
-        volFogAttenuation = 62f,
-        volFogScattering = 0.44f,
-        postExposure = 0.36f,
-        contrast = 11f,
-        saturation = 9f,
-        colorFilter = new Color(0.90f, 0.96f, 1.0f, 1f),
+        volFogTint = new Color(0.055f, 0.24f, 0.44f, 1f),
+        volFogDensity = 0.11f,
+        volFogAttenuation = 82f,
+        volFogScattering = 0.45f,
+        postExposure = 0.54f,
+        contrast = 10f,
+        saturation = 10f,
+        colorFilter = new Color(0.92f, 0.97f, 1.0f, 1f),
         bloomThreshold = 1.00f,
-        bloomIntensity = 0.40f,
+        bloomIntensity = 0.38f,
         bloomScatter = 0.68f,
-        vignetteIntensity = 0.16f,
+        vignetteIntensity = 0.11f,
     };
 
     private static readonly OceanZoneVolumeLook MidnightLook = new OceanZoneVolumeLook
     {
-        volFogTint = new Color(0.012f, 0.034f, 0.078f, 1f),
-        volFogDensity = 0.20f,
-        volFogAttenuation = 40f,
+        volFogTint = new Color(0.034f, 0.11f, 0.22f, 1f),
+        volFogDensity = 0.13f,
+        volFogAttenuation = 62f,
         volFogScattering = 0.46f,
-        postExposure = 0.42f,
-        contrast = 10f,
-        saturation = 8f,
-        colorFilter = new Color(0.88f, 0.94f, 1.0f, 1f),
-        bloomThreshold = 0.98f,
+        postExposure = 0.62f,
+        contrast = 8f,
+        saturation = 10f,
+        colorFilter = new Color(0.90f, 0.96f, 1.0f, 1f),
+        bloomThreshold = 0.94f,
         bloomIntensity = 0.48f,
         bloomScatter = 0.70f,
-        vignetteIntensity = 0.22f,
+        vignetteIntensity = 0.14f,
     };
 
     private GameManager gm;
@@ -132,6 +132,9 @@ public class UnderwaterPhotorealFx : MonoBehaviour
         SetupVolumetricGodRays();
         SetupCausticLightCookie();
         SetupHeroSharkBioluminescence();
+
+        if (GetComponent<UnderwaterEcosystemProps>() == null)
+            gameObject.AddComponent<UnderwaterEcosystemProps>();
     }
 
     private void OnDestroy()
@@ -475,8 +478,8 @@ public class UnderwaterPhotorealFx : MonoBehaviour
 
         if (volFog != null)
         {
-            // Slightly darken volumetric tint at night in upper zones while keeping deep sea mysterious
-            float nightDim = Mathf.Lerp(0.62f, 1.0f, lightPresence);
+            // Slightly soften volumetric tint at night while keeping all 3 zones clearly readable
+            float nightDim = Mathf.Lerp(0.76f, 1.0f, lightPresence);
             volFog.tint.value = zoneLook.volFogTint * Mathf.Lerp(nightDim, 1.0f, depthFrac);
             volFog.density.value = zoneLook.volFogDensity;
             volFog.attenuationDistance.value = zoneLook.volFogAttenuation;

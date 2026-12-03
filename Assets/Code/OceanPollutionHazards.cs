@@ -1310,12 +1310,8 @@ public class OceanPollutionHazards : MonoBehaviour
         if (radPoolMat.HasProperty("_Color")) radPoolMat.SetColor("_Color", radCol);
         radPoolMat.renderQueue = 3001;
 
-        particleMat = new Material(unlit) { name = "PollutionSoftMistMat" };
-        particleMat.mainTexture = mistTexture;
-        if (particleMat.HasProperty("_BaseMap")) particleMat.SetTexture("_BaseMap", mistTexture);
-        if (particleMat.HasProperty("_BaseColor")) particleMat.SetColor("_BaseColor", Color.white);
-        if (particleMat.HasProperty("_Color")) particleMat.SetColor("_Color", Color.white);
-        particleMat.renderQueue = 3002;
+        particleMat = UnderwaterSmokeUtils.CreateVolumetricSmokeMaterial(
+            "PollutionVolumetricSmokeMat", softFadeDist: 2.4f, turbulence: 0.68f, topLightBoost: 0.64f, rimScatter: 0.38f);
 
         netMesh = BuildNetCurtainMesh(14, 10);
         plasticBagMesh = BuildPlasticBagMesh();
@@ -1393,45 +1389,63 @@ public class OceanPollutionHazards : MonoBehaviour
         var ps = go.AddComponent<ParticleSystem>();
 
         var main = ps.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.75f, life * 1.25f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(speedY * 0.7f, speedY * 1.2f);
-        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.65f, size * 1.35f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.78f, life * 1.25f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speedY * 0.72f, speedY * 1.22f);
+        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.62f, size * 1.38f);
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = color;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 45;
+        main.maxParticles = 85;
 
         var em = ps.emission;
         em.rateOverTime = rate;
 
         var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Circle;
-        shape.radius = radius;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 13f;
+        shape.radius = radius * 0.85f;
         shape.rotation = new Vector3(-90f, 0f, 0f);
+
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.speedModifier = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 1.24f),
+            new Keyframe(0.45f, 0.80f),
+            new Keyframe(1f, 0.48f)));
 
         var colLife = ps.colorOverLifetime;
         colLife.enabled = true;
+        Color disperseCol = Color.Lerp(color, new Color(0.12f, 0.22f, 0.36f, 1f), 0.35f);
         var grad = new Gradient();
         grad.SetKeys(
-            new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
-            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(color.a, 0.22f), new GradientAlphaKey(color.a * 0.72f, 0.72f), new GradientAlphaKey(0f, 1f) });
+            new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 0.45f), new GradientColorKey(disperseCol, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(color.a, 0.18f), new GradientAlphaKey(color.a * 0.68f, 0.68f), new GradientAlphaKey(0f, 1f) });
         colLife.color = grad;
 
         var sizeLife = ps.sizeOverLifetime;
         sizeLife.enabled = true;
         sizeLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
-            new Keyframe(0f, 0.55f),
-            new Keyframe(0.55f, 1.15f),
-            new Keyframe(1f, 1.55f)));
+            new Keyframe(0f, 0.42f),
+            new Keyframe(0.45f, 1.08f),
+            new Keyframe(1f, 1.85f)));
+
+        var rot = ps.rotationOverLifetime;
+        rot.enabled = true;
+        rot.z = new ParticleSystem.MinMaxCurve(-0.55f, 0.55f);
 
         var noise = ps.noise;
         noise.enabled = true;
-        noise.strength = 0.45f;
-        noise.frequency = 0.42f;
+        noise.strength = 0.68f;
+        noise.frequency = 0.30f;
+        noise.scrollSpeed = 0.28f;
+        noise.octaveCount = 2;
+        noise.damping = true;
 
         var rend = go.GetComponent<ParticleSystemRenderer>();
         rend.sharedMaterial = particleMat;
         rend.renderMode = ParticleSystemRenderMode.Billboard;
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        rend.receiveShadows = false;
 
         return ps;
     }

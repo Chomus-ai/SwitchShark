@@ -232,7 +232,7 @@ Material:
     - _RefractionModel: 0
     - _RenderQueueType: 1
     - _RequireSplitLighting: 0
-    - _Smoothness: 0.495
+    - _Smoothness: 0.22
     - _SmoothnessMax: 0.05
     - _SmoothnessMin: 0.05
     - _SmoothnessRemapMax: 1

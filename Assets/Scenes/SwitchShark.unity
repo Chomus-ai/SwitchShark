@@ -2769,37 +2769,37 @@ MonoBehaviour:
   viewer: {fileID: 0}
   sunlightZone:
     name: Sunlight
-    waterColor: {r: 0.07, g: 0.46, b: 0.54, a: 1}
-    fogDensity: 0.007
-    ambient: {r: 0.55, g: 0.78, b: 0.84, a: 1}
+    waterColor: {r: 0.1, g: 0.56, b: 0.64, a: 1}
+    fogDensity: 0.0058
+    ambient: {r: 0.64, g: 0.86, b: 0.92, a: 1}
     sunlight: 1
     backdrop: 0
     marineSnow: 10
-    reflections: 0.24
+    reflections: 0.26
   twilightZone:
     name: Twilight
-    waterColor: {r: 0.032, g: 0.17, b: 0.36, a: 1}
-    fogDensity: 0.011
-    ambient: {r: 0.34, g: 0.52, b: 0.72, a: 1}
-    sunlight: 0.65
+    waterColor: {r: 0.055, g: 0.26, b: 0.48, a: 1}
+    fogDensity: 0.0085
+    ambient: {r: 0.48, g: 0.68, b: 0.86, a: 1}
+    sunlight: 0.76
     backdrop: 0
-    marineSnow: 34
-    reflections: 0.12
+    marineSnow: 30
+    reflections: 0.15
   midnightZone:
     name: Midnight
-    waterColor: {r: 0.015, g: 0.055, b: 0.12, a: 1}
-    fogDensity: 0.014
-    ambient: {r: 0.28, g: 0.4, b: 0.54, a: 1}
-    sunlight: 0.36
+    waterColor: {r: 0.036, g: 0.125, b: 0.25, a: 1}
+    fogDensity: 0.0102
+    ambient: {r: 0.44, g: 0.58, b: 0.76, a: 1}
+    sunlight: 0.54
     backdrop: 0
-    marineSnow: 70
-    reflections: 0.06
+    marineSnow: 58
+    reflections: 0.09
   sunLights:
-  - {fileID: 1998268510}
   - {fileID: 432959482}
+  - {fileID: 1998268510}
   backdrop: {fileID: 0}
   viewerLight: {fileID: 0}
-  viewerLightDeep: 5.5
+  viewerLightDeep: 18
   marineSnow: {fileID: 0}
   sky: {fileID: 2100000, guid: e7fa0ca78b0af584792850b2287c44c7, type: 2}
   surfaceGlow: {r: 0.55, g: 0.85, b: 0.9, a: 1}

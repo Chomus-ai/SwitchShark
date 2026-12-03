@@ -1,12 +1,12 @@
-// Animated URP transparent shader for deep-sea Brine Pools (halocline lakes)
-// and Underwater Brine Waterfalls (dense hypersaline cascades pouring down cliffs).
+// Photorealistic URP transparent shader for deep-sea Brine Pools (dark mirror-like hypersaline lakes)
+// and Underwater Brine Waterfalls (silky multi-octave fluid cataracts with soft depth blending & fog).
 Shader "SwitchShark/Brine Hazard"
 {
     Properties
     {
-        _BaseColor ("Brine Core Color", Color) = (0.16, 0.78, 0.72, 0.72)
-        _RimColor ("Salt Crust / Foam Color", Color) = (0.76, 0.98, 0.94, 0.92)
-        _FlowSpeed ("Flow Speed (Y = waterfall, X = ripple)", Vector) = (0.4, 0.0, 0, 0)
+        _BaseColor ("Brine Core Color", Color) = (0.04, 0.24, 0.28, 0.78)
+        _RimColor ("Halocline Mist / Foam Color", Color) = (0.44, 0.82, 0.82, 0.85)
+        _FlowSpeed ("Flow Speed (Y = waterfall, X = ripple)", Vector) = (0.35, 1.15, 0, 0)
         _IsWaterfall ("Is Waterfall (0 = Pool, 1 = Waterfall)", Range(0, 1)) = 0
     }
 
@@ -31,9 +31,13 @@ Shader "SwitchShark/Brine Hazard"
             Cull Off
 
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
+
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             struct Attributes
             {
@@ -48,6 +52,8 @@ Shader "SwitchShark/Brine Hazard"
                 float3 posWS       : TEXCOORD0;
                 float3 normalWS    : TEXCOORD1;
                 float2 uv          : TEXCOORD2;
+                float4 screenPos   : TEXCOORD3;
+                float  fogFactor   : TEXCOORD4;
             };
 
             CBUFFER_START(UnityPerMaterial)
@@ -57,6 +63,38 @@ Shader "SwitchShark/Brine Hazard"
                 half _IsWaterfall;
             CBUFFER_END
 
+            float BrineHash(float2 p)
+            {
+                p = frac(p * float2(127.1, 311.7));
+                p += dot(p, p + 34.53);
+                return frac(p.x * p.y);
+            }
+
+            float BrineNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float a = BrineHash(i);
+                float b = BrineHash(i + float2(1.0, 0.0));
+                float c = BrineHash(i + float2(0.0, 1.0));
+                float d = BrineHash(i + float2(1.0, 1.0));
+                return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            }
+
+            float BrineFbm(float2 p)
+            {
+                float sum = 0.0;
+                float amp = 0.5;
+                for (int i = 0; i < 4; i++)
+                {
+                    sum += BrineNoise(p) * amp;
+                    p = p * 2.04 + float2(17.3, 9.1);
+                    amp *= 0.5;
+                }
+                return sum;
+            }
+
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
@@ -64,75 +102,131 @@ Shader "SwitchShark/Brine Hazard"
                 float t = _Time.y;
                 if (_IsWaterfall < 0.5h)
                 {
-                    // Gentle dense-liquid halocline waves across the brine lake surface.
+                    // Slow, heavy hypersaline halocline swell across the lake center
                     float r = length(IN.uv * 2.0 - 1.0);
-                    float swell = sin(posOS.x * 3.5 + t * 1.4) * cos(posOS.z * 3.2 - t * 1.1) * 0.045;
-                    posOS.y += swell * saturate(1.0 - r * 0.85);
+                    float swell = (sin(posOS.x * 2.8 + t * 0.95) * cos(posOS.z * 2.4 - t * 0.78)
+                                + 0.5 * sin((posOS.x + posOS.z) * 4.2 + t * 1.3)) * 0.035;
+                    posOS.y += swell * saturate(1.0 - r * 0.9);
                 }
                 else
                 {
-                    // Subtle billowing curtain flutter on the cascading underwater waterfall.
-                    float flutter = sin(IN.uv.y * 10.0 - t * 4.5 + IN.uv.x * 5.0) * 0.035;
-                    posOS += IN.normalOS * flutter * sin(IN.uv.y * 3.14159);
+                    // Gentle organic billowing undulation along the falling dense brine cascade
+                    float wave = sin(IN.uv.y * 8.0 - t * 3.2 + IN.uv.x * 4.5) * 0.14
+                               + cos(IN.uv.y * 14.0 - t * 4.6 - IN.uv.x * 6.0) * 0.07;
+                    float env = sin(saturate(IN.uv.y) * 3.14159) * sin(saturate(IN.uv.x) * 3.14159);
+                    posOS += IN.normalOS * wave * env;
                 }
 
-                float3 posWS = TransformObjectToWorld(posOS);
-                OUT.positionHCS = TransformWorldToHClip(posWS);
-                OUT.posWS = posWS;
+                VertexPositionInputs posInputs = GetVertexPositionInputs(posOS);
+                OUT.positionHCS = posInputs.positionCS;
+                OUT.posWS = posInputs.positionWS;
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv = IN.uv;
+                OUT.screenPos = ComputeScreenPos(posInputs.positionCS);
+                OUT.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
                 float t = _Time.y;
-                half3 viewDir = normalize(GetWorldSpaceNormalizeViewDir(IN.posWS));
-                half3 n = normalize(IN.normalWS);
-                half fresnel = pow(1.0h - saturate(abs(dot(n, viewDir))), 2.0h);
+                float3 viewDir = normalize(GetWorldSpaceNormalizeViewDir(IN.posWS));
+                float3 n = normalize(IN.normalWS);
+
+                // Soft depth difference against underlying seabed & cliff rocks (eliminates hard clipping edges!)
+                float2 screenUV = IN.screenPos.xy / max(IN.screenPos.w, 1e-4);
+                float sceneEyeZ = LinearEyeDepth(SampleSceneDepth(screenUV), _ZBufferParams);
+                float surfEyeZ = LinearEyeDepth(IN.positionHCS.z, _ZBufferParams);
+                float depthDiff = max(0.0, sceneEyeZ - surfEyeZ);
 
                 if (_IsWaterfall < 0.5h)
                 {
-                    // ---- BRINE POOL: eerie mirror-like halocline + milky salt shoreline ----
+                    // ---- BRINE POOL: BBC Blue Planet II dark mirror-like hypersaline lake ----
                     float2 centered = IN.uv * 2.0 - 1.0;
                     float dist = length(centered);
                     if (dist > 1.0) discard;
 
-                    float angle = atan2(centered.y, centered.x);
-                    float edgeWobble = sin(angle * 5.0 + t * 0.5) * 0.04 + cos(angle * 9.0 - t * 0.35) * 0.025;
-                    float d = saturate(dist + edgeWobble);
+                    // World-space domain-warped fBM for silky churning halocline eddies (never tiled or blotchy!)
+                    float2 wp = IN.posWS.xz * 0.16;
+                    float warpA = BrineFbm(wp + float2(t * 0.06, -t * 0.045));
+                    float warpB = BrineFbm(wp * 1.4 + float2(-t * 0.05, t * 0.055) + warpA * 0.85);
+                    float fineRipple = BrineFbm(wp * 3.6 + float2(warpB * 1.2, -t * 0.12));
 
-                    float wave1 = sin(centered.x * 12.0 + t * _FlowSpeed.x * 2.4 + cos(centered.y * 9.0 - t * 1.3));
-                    float wave2 = cos(centered.y * 15.0 - t * _FlowSpeed.x * 1.9 + sin(centered.x * 8.0 + t * 1.1));
-                    half shimmer = saturate((wave1 * wave2) * 0.5 + 0.5);
+                    // Perturbed liquid normal for glassy mirror-like Fresnel reflections
+                    float3 rippledN = normalize(n + float3((warpA - 0.5) * 0.28, 0.0, (warpB - 0.5) * 0.28));
+                    half fresnel = pow(1.0h - saturate(abs(dot(rippledN, viewDir))), 3.0h);
 
-                    // Bright salty crust ring around the shoreline + glowing halocline sheen
-                    half shoreRing = smoothstep(0.74h, 0.90h, (half)d) * smoothstep(1.0h, 0.92h, (half)d);
-                    half fadeOuter = smoothstep(1.0h, 0.86h, (half)d);
-                    half core = (0.65h + shimmer * 0.35h) * fadeOuter;
+                    // Soft organic feathered edge using fBM + real scene-depth shoreline fade
+                    float edgeNoise = (warpA - 0.5) * 0.16 + (fineRipple - 0.5) * 0.08;
+                    float d = saturate(dist + edgeNoise);
+                    half radialFade = smoothstep(0.99h, 0.72h, (half)d);
+                    half depthEdgeFade = saturate((half)(depthDiff / 1.45));
+                    // Delicate milky-blue hazy shoreline mist where brine meets seabed rock (subtle, never neon!)
+                    half shoreMist = smoothstep(2.4h, 0.15h, (half)depthDiff) * depthEdgeFade * (0.45h + (half)fineRipple * 0.55h);
+                    shoreMist += smoothstep(0.68h, 0.88h, (half)d) * radialFade * 0.25h;
 
-                    half3 col = lerp(_BaseColor.rgb, _RimColor.rgb, saturate(shoreRing * 0.95h + fresnel * 0.45h + shimmer * 0.22h));
-                    half alpha = saturate((core * _BaseColor.a + shoreRing * _RimColor.a * 0.65h) * fadeOuter);
+                    // Nearly-invisible oily dark abyssal mirror: low overhead opacity so pickled carcasses & seabed
+                    // remain dimly visible underneath, with an eerie grazing-angle Fresnel liquid reflection!
+                    half3 darkAbyss = _BaseColor.rgb * (0.38h + (half)warpB * 0.36h);
+                    half3 silkyVeil = lerp(_BaseColor.rgb * 1.15h, _RimColor.rgb, 0.52h);
+                    half wisps = smoothstep(0.46h, 0.80h, (half)(warpB * 0.65 + fineRipple * 0.35));
+
+                    // Subtle overhead specular reflection on the oily dense halocline interface
+                    float3 lightDir = normalize(float3(0.24, 0.92, -0.22));
+                    float3 halfVec = normalize(lightDir + viewDir);
+                    half spec = pow(saturate(dot(rippledN, halfVec)), 64.0h) * 0.55h;
+
+                    half3 col = lerp(darkAbyss, silkyVeil, saturate(wisps * 0.35h + fresnel * 0.74h + shoreMist * 0.30h));
+                    col += _RimColor.rgb * (spec + fresnel * 0.28h);
+
+                    half alpha = saturate((_BaseColor.a * (0.48h + wisps * 0.22h) + fresnel * 0.46h + shoreMist * 0.18h)
+                                          * radialFade * lerp(0.25h, 1.0h, depthEdgeFade));
+                    col = MixFog(col, IN.fogFactor);
                     return half4(col, alpha);
                 }
                 else
                 {
-                    // ---- UNDERWATER BRINE WATERFALL: silky cascading hypersaline streams ----
+                    // ---- UNDERWATER BRINE WATERFALL: silky, lacy cascading hypersaline density current ----
                     float u = IN.uv.x;
-                    float v = IN.uv.y; // 0 = crest/top, 1 = plunge base
+                    float v = IN.uv.y; // 0 = crest, 1 = plunge base
+                    float spd = max(0.35, _FlowSpeed.y);
 
-                    float streakA = sin(u * 24.0 + sin(v * 6.0 - t * _FlowSpeed.y * 1.8) * 1.4);
-                    float streakB = cos(u * 38.0 - v * 12.0 + t * _FlowSpeed.y * 2.6);
-                    float flow = sin(v * 18.0 - t * _FlowSpeed.y * 3.4 + streakA * 1.1);
-                    half ribbons = saturate(0.45h + (half)(streakA * 0.25 + streakB * 0.18 + flow * 0.25));
+                    // Domain-warped multi-scale stretched fluid filaments (NO coarse vertical zebra stripes!)
+                    float2 flowUV1 = float2(u * 4.8, v * 2.2 - t * spd * 0.42);
+                    float2 flowUV2 = float2(u * 10.5, v * 4.5 - t * spd * 0.68);
+                    float warp = BrineFbm(float2(u * 3.2, v * 2.4 - t * spd * 0.28));
 
-                    half sideFade = smoothstep(0.0h, 0.18h, (half)u) * smoothstep(1.0h, 0.82h, (half)u);
-                    half topFade = smoothstep(0.0h, 0.12h, (half)v);
-                    half botMist = smoothstep(0.72h, 0.96h, (half)v) * smoothstep(1.0h, 0.92h, (half)v);
-                    half endFade = smoothstep(1.0h, 0.88h, (half)v);
+                    float veil1 = BrineFbm(flowUV1 + float2((warp - 0.5) * 0.95, 0.0));
+                    float veil2 = BrineFbm(flowUV2 + float2((veil1 - 0.5) * 1.25, -t * spd * 0.22));
+                    float fineMist = BrineFbm(float2(u * 18.0 + veil1 * 1.4, v * 8.0 - t * spd * 0.92));
 
-                    half3 col = lerp(_BaseColor.rgb, _RimColor.rgb, saturate(ribbons * 0.55h + botMist * 0.85h + fresnel * 0.35h));
-                    half alpha = saturate((ribbons * _BaseColor.a + botMist * 0.55h) * sideFade * topFade * endFade);
+                    // Soft billowing fluid density + wispy lacy streaks (organic fluid, zero flat bars)
+                    float fluidCore = smoothstep(0.24, 0.76, veil1 * 0.58 + veil2 * 0.42);
+                    float lacyStreaks = smoothstep(0.46, 0.84, veil2 * 0.55 + fineMist * 0.45);
+
+                    // Organic fBM-eroded sides, soft crest spill-in, soft tumbling plunge mist at bottom
+                    float edgeErode = (warp - 0.5) * 0.20 + (veil2 - 0.5) * 0.10;
+                    half sideFade = smoothstep(0.02h, 0.28h, (half)(u + edgeErode))
+                                  * smoothstep(0.98h, 0.72h, (half)(u - edgeErode));
+                    half topFade = smoothstep(0.0h, 0.18h, (half)v);
+                    half botFade = smoothstep(1.0h, 0.74h, (half)v);
+                    half plungeChurn = smoothstep(0.62h, 0.92h, (half)v) * botFade * (0.5h + (half)fineMist * 0.5h);
+
+                    // Soft depth fade against rocks so the waterfall merges smoothly into cliffs & seabed
+                    half depthSoft = saturate((half)(depthDiff / 1.6));
+                    half camSoft = saturate((half)((surfEyeZ - 0.5) / 1.5));
+
+                    // Volumetric liquid shading: deep misty blue-teal body + soft luminous froth on tumbling ridges
+                    half fresnel = pow(1.0h - saturate(abs(dot(n, viewDir))), 2.2h);
+                    half3 deepStream = _BaseColor.rgb * (0.62h + (half)fluidCore * 0.52h);
+                    half3 frothCol = lerp(_BaseColor.rgb * 1.25h, _RimColor.rgb, 0.72h);
+                    half3 col = lerp(deepStream, frothCol, saturate((half)lacyStreaks * 0.55h + plungeChurn * 0.65h + fresnel * 0.28h));
+
+                    half alpha = saturate(((half)fluidCore * 0.46h + (half)lacyStreaks * 0.34h + plungeChurn * 0.32h)
+                                          * _BaseColor.a * sideFade * topFade * botFade * depthSoft * camSoft);
+                    if (alpha < 0.004h) discard;
+
+                    col = MixFog(col, IN.fogFactor);
                     return half4(col, alpha);
                 }
             }

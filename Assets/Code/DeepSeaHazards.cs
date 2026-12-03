@@ -70,9 +70,9 @@ public class DeepSeaHazards : MonoBehaviour
     private readonly List<ColdSeep> seeps = new List<ColdSeep>();
     private readonly List<Transform> solidRocks = new List<Transform>();
 
-    private Material poolMat, waterfallMat, rockMat, crustMat, particleMat;
-    private Texture2D mistTexture;
-    private Mesh poolDiscMesh, rockMesh, chimneyMesh;
+    private Material poolMat, waterfallMat, rockMat, crustMat, particleMat, carcassMat, eelMat;
+    private Mesh poolDiscMesh, rockMesh, chimneyMesh, preservedFishMesh, preservedEelMesh;
+    private readonly List<Mesh> runtimeMeshes = new List<Mesh>();
     private bool built;
     private Light[] allLights;
     private ParticleSystem[] allParticles;
@@ -128,10 +128,16 @@ public class DeepSeaHazards : MonoBehaviour
         if (poolDiscMesh != null) Destroy(poolDiscMesh);
         if (rockMesh != null) Destroy(rockMesh);
         if (chimneyMesh != null) Destroy(chimneyMesh);
+        if (preservedFishMesh != null) Destroy(preservedFishMesh);
+        if (preservedEelMesh != null) Destroy(preservedEelMesh);
+        for (int i = 0; i < runtimeMeshes.Count; i++)
+            if (runtimeMeshes[i] != null) Destroy(runtimeMeshes[i]);
+        runtimeMeshes.Clear();
         if (rockMat != null) Destroy(rockMat);
         if (crustMat != null) Destroy(crustMat);
+        if (carcassMat != null) Destroy(carcassMat);
+        if (eelMat != null) Destroy(eelMat);
         if (particleMat != null) Destroy(particleMat);
-        if (mistTexture != null) Destroy(mistTexture);
     }
 
     private void BuildDeepSeaLandscape()
@@ -247,47 +253,70 @@ public class DeepSeaHazards : MonoBehaviour
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
 
-        // Sculpted mineral / salt-crust crater rim ringing the brine lake
-        int rockCount = 12;
+        // Sculpted real 2K photogrammetry basalt/mineral boulders ringing the brine lake naturally
+        GameObject photoRockPrefab = Resources.Load<GameObject>("PhotogrammetryRockPrefab");
+        Mesh rimMesh = rockMesh;
+        Material rimMat = rockMat;
+        bool usingPhotoRim = false;
+        if (photoRockPrefab != null)
+        {
+            MeshFilter pmf = photoRockPrefab.GetComponentInChildren<MeshFilter>();
+            MeshRenderer pmr = photoRockPrefab.GetComponentInChildren<MeshRenderer>();
+            if (pmf != null && pmf.sharedMesh != null && pmr != null && pmr.sharedMaterial != null)
+            {
+                rimMesh = pmf.sharedMesh;
+                rimMat = pmr.sharedMaterial;
+                usingPhotoRim = true;
+            }
+        }
+
+        int rockCount = 10;
         for (int i = 0; i < rockCount; i++)
         {
-            float a = (i / (float)rockCount) * Mathf.PI * 2f + (float)rng.NextDouble() * 0.25f;
-            float dist = radius * Mathf.Lerp(0.88f, 1.06f, (float)rng.NextDouble());
+            float a = (i / (float)rockCount) * Mathf.PI * 2f + (float)rng.NextDouble() * 0.28f;
+            float dist = radius * Mathf.Lerp(0.90f, 1.08f, (float)rng.NextDouble());
             float rx = center.x + Mathf.Cos(a) * dist;
             float rz = center.z + Mathf.Sin(a) * dist;
             float ry = OceanHabitat.SeabedAt(new Vector3(rx, 0f, rz));
-            float s = Mathf.Lerp(2.0f, 4.4f, (float)rng.NextDouble());
+            float s = Mathf.Lerp(2.0f, 4.2f, (float)rng.NextDouble());
 
             var rock = new GameObject("Salt Crust Rim");
             rock.transform.SetParent(holder, false);
-            rock.transform.position = new Vector3(rx, ry + s * 0.25f, rz);
+            rock.transform.position = new Vector3(rx, ry - s * (usingPhotoRim ? 0.18f : -0.15f), rz);
             rock.transform.rotation = Quaternion.Euler(
-                Mathf.Lerp(-18f, 18f, (float)rng.NextDouble()),
+                Mathf.Lerp(-12f, 12f, (float)rng.NextDouble()),
                 (float)rng.NextDouble() * 360f,
-                Mathf.Lerp(-18f, 18f, (float)rng.NextDouble()));
-            rock.transform.localScale = new Vector3(s * 1.4f, s * 0.72f, s * 1.15f);
-            rock.AddComponent<MeshFilter>().sharedMesh = rockMesh;
+                Mathf.Lerp(-12f, 12f, (float)rng.NextDouble()));
+            rock.transform.localScale = usingPhotoRim
+                ? new Vector3(s * 1.15f, s * 0.78f, s * 1.05f)
+                : new Vector3(s * 1.4f, s * 0.65f, s * 1.15f);
+            rock.AddComponent<MeshFilter>().sharedMesh = rimMesh;
             var rmr = rock.AddComponent<MeshRenderer>();
-            rmr.sharedMaterial = i % 2 == 0 ? crustMat : rockMat;
+            rmr.sharedMaterial = usingPhotoRim ? rimMat : (i % 2 == 0 ? crustMat : rockMat);
             rmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            OceanEcosystem.RegisterSolidSphere(rock.transform, s * 0.92f);
+            OceanEcosystem.RegisterSolidSphere(rock.transform, s * 0.85f);
             solidRocks.Add(rock.transform);
         }
 
-        // Eerie teal-sulfide glow illuminating the brine lake in the dark midnight zone
+        // Subtle pale ice-silver reflection light so the nearly-invisible glassy brine mirror & pickled
+        // shoreline carcasses catch the player's eye naturally without glowing neon
         var lightGo = new GameObject("Brine Glow");
         lightGo.transform.SetParent(holder, false);
-        lightGo.transform.localPosition = Vector3.up * 2.5f;
+        lightGo.transform.localPosition = Vector3.up * 2.8f;
         Light light = lightGo.AddComponent<Light>();
         light.type = LightType.Point;
-        light.color = new Color(0.18f, 0.92f, 0.80f);
-        light.range = radius * 1.9f;
-        light.intensity = 2.6f;
+        light.color = new Color(0.46f, 0.72f, 0.78f);
+        light.range = radius * 1.6f;
+        light.intensity = 1.15f;
         light.shadows = LightShadows.None;
 
-        // Rising toxic methane / sulfide bubbles along the halocline
-        CreateMistEmitter(holder, "Brine Mist", Vector3.up * 0.2f, radius * 0.72f,
-                          new Color(0.28f, 0.92f, 0.82f, 0.36f), rate: 10f, speedY: 0.95f, life: 4.5f, size: 1.8f);
+        // Real deep-sea brine pool signature: un-decomposed "pickled" fish & cutthroat eel carcasses
+        // preserved intact along the anoxic, hypersaline shoreline (cannot rot because no bacteria survive!)
+        ScatterPreservedCarcasses(holder, center, radius, surfaceY, count: 14, rng);
+
+        // Delicate wispy anoxic haze creeping just above the dense halocline mirror
+        CreateMistEmitter(holder, "Brine Mist", Vector3.up * 0.15f, radius * 0.65f,
+                          new Color(0.32f, 0.56f, 0.62f, 0.18f), rate: 6f, speedY: 0.45f, life: 5.2f, size: 2.0f);
 
         pools.Add(new BrinePool { center = center, radius = radius, surfaceY = surfaceY });
     }
@@ -369,9 +398,9 @@ public class DeepSeaHazards : MonoBehaviour
         Vector3 forward = horizLen > 0.01f ? horiz / horizLen : Vector3.forward;
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
 
-        // Build a terrain-hugging curved ribbon mesh pouring down the underwater cliff face.
-        const int rows = 14;
-        const int cols = 6;
+        // Build a high-resolution terrain-hugging curved brine cascade mesh (smoothly follows cliff contours).
+        const int rows = 24;
+        const int cols = 14;
         var verts = new Vector3[(rows + 1) * (cols + 1)];
         var norms = new Vector3[(rows + 1) * (cols + 1)];
         var uvs = new Vector2[(rows + 1) * (cols + 1)];
@@ -381,16 +410,18 @@ public class DeepSeaHazards : MonoBehaviour
         {
             float v = r / (float)rows;
             Vector3 spine = Vector3.Lerp(crest, plunge, v);
-            float rowWidth = width * Mathf.Lerp(0.75f, 1.35f, v); // fans out smoothly at the plunge base
-            float lift = Mathf.Lerp(1.1f, 0.85f, v) + Mathf.Sin(v * Mathf.PI) * 1.4f; // arcs gracefully off cliff lip
+            float rowWidth = width * Mathf.Lerp(0.68f, 1.45f, Mathf.Pow(v, 0.85f));
+            // Gentle curved arch over the cliff lip, tapering cleanly back down into the seabed at the base
+            float archLift = Mathf.Sin(v * Mathf.PI) * 1.15f;
 
             for (int c = 0; c <= cols; c++)
             {
                 float u = c / (float)cols;
+                float edgeTaper = Mathf.Sin(u * Mathf.PI); // hugs terrain tightly at left/right edges
                 Vector3 wp = spine + right * ((u - 0.5f) * rowWidth);
                 float groundY = OceanHabitat.SeabedAt(wp);
                 float linearY = Mathf.Lerp(crest.y, plunge.y, v);
-                wp.y = Mathf.Max(groundY + 0.7f, linearY + lift * 0.45f);
+                wp.y = Mathf.Max(groundY + 0.35f + 0.45f * edgeTaper, linearY + archLift * 0.35f * edgeTaper);
 
                 int idx = r * (cols + 1) + c;
                 verts[idx] = wp;
@@ -418,7 +449,9 @@ public class DeepSeaHazards : MonoBehaviour
         mesh.normals = norms;
         mesh.uv = uvs;
         mesh.triangles = tris;
+        mesh.RecalculateNormals();
         mesh.RecalculateBounds();
+        runtimeMeshes.Add(mesh);
 
         var sheetGo = new GameObject("Cascade Sheet");
         sheetGo.transform.SetParent(holder, false);
@@ -428,33 +461,36 @@ public class DeepSeaHazards : MonoBehaviour
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
 
-        // Plunge brine pool disc at the bottom of the waterfall
+        // Terrain-hugging plunge apron (conforms to the seabed slope so it NEVER floats like a flat pancake!)
         var plungePool = new GameObject("Plunge Pool");
         plungePool.transform.SetParent(holder, false);
-        plungePool.transform.position = new Vector3(plunge.x, plunge.y + 0.85f, plunge.z);
-        plungePool.transform.localScale = new Vector3(width * 0.95f, 1f, width * 0.95f);
-        plungePool.AddComponent<MeshFilter>().sharedMesh = poolDiscMesh;
+        Mesh plungeMesh = BuildConformingPoolMesh(plunge, width * 0.92f, 24, 5);
+        runtimeMeshes.Add(plungeMesh);
+        plungePool.AddComponent<MeshFilter>().sharedMesh = plungeMesh;
         var pmr = plungePool.AddComponent<MeshRenderer>();
         pmr.sharedMaterial = poolMat;
         pmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         pmr.receiveShadows = false;
 
-        // Glow at the cascade crest & plunge base so the waterfall is unmistakable in deep darkness
+        // Pickled shoreline carcasses at the plunge base so players recognize the lethal anoxic brine immediately
+        ScatterPreservedCarcasses(holder, plunge, width * 0.85f, plunge.y + 0.45f, count: 6, new System.Random((int)(plunge.x * 13 + plunge.z * 7)));
+
+        // Subtle cool silvery halocline illumination along the density cataract
         Vector3 mid = Vector3.Lerp(crest, plunge, 0.5f) + Vector3.up * 2.0f;
         var lightGo = new GameObject("Waterfall Glow");
         lightGo.transform.SetParent(holder, false);
         lightGo.transform.position = mid;
         Light light = lightGo.AddComponent<Light>();
         light.type = LightType.Point;
-        light.color = new Color(0.28f, 0.95f, 0.88f);
-        light.range = 28f;
-        light.intensity = 3.2f;
+        light.color = new Color(0.40f, 0.70f, 0.78f);
+        light.range = 22f;
+        light.intensity = 1.35f;
         light.shadows = LightShadows.None;
 
-        // Billowing mist at the plunge base + falling dense brine cascade particles from the crest
-        CreateMistEmitter(holder, "Plunge Mist", plunge + Vector3.up * 1.2f, width * 0.55f,
-                          new Color(0.55f, 0.98f, 0.92f, 0.42f), rate: 14f, speedY: 1.4f, life: 3.4f, size: 2.4f);
-        CreateCascadeParticles(holder, crest + Vector3.up * 1.2f, (plunge - crest).normalized, width * 0.45f);
+        // Billowing volumetric mist at the plunge base + cascading brine density cloud particles from crest
+        CreateMistEmitter(holder, "Plunge Mist", plunge + Vector3.up * 0.8f, width * 0.52f,
+                          new Color(0.38f, 0.64f, 0.70f, 0.26f), rate: 14f, speedY: 1.05f, life: 4.0f, size: 2.6f);
+        CreateCascadeParticles(holder, crest + Vector3.up * 0.8f, (plunge - crest).normalized, width * 0.40f);
 
         waterfalls.Add(new BrineWaterfall
         {
@@ -711,27 +747,242 @@ public class DeepSeaHazards : MonoBehaviour
         if (rockMat.HasProperty("_Smoothness")) rockMat.SetFloat("_Smoothness", 0.18f);
 
         crustMat = new Material(lit) { name = "SaltCrustRim" };
-        if (crustMat.HasProperty("_BaseColor")) crustMat.SetColor("_BaseColor", new Color(0.32f, 0.56f, 0.54f, 1f));
-        if (crustMat.HasProperty("_EmissionColor"))
-        {
-            crustMat.EnableKeyword("_EMISSION");
-            crustMat.SetColor("_EmissionColor", new Color(0.06f, 0.24f, 0.22f));
-        }
+        if (crustMat.HasProperty("_BaseColor")) crustMat.SetColor("_BaseColor", new Color(0.42f, 0.46f, 0.45f, 1f));
+        if (crustMat.HasProperty("_Smoothness")) crustMat.SetFloat("_Smoothness", 0.22f);
 
-        // Soft radial mist texture + Sprites/Default guarantees clean alpha-blended underwater clouds in URP (never opaque squares).
-        mistTexture = BuildSoftMistTexture(64);
-        Shader particleShader = Shader.Find("Sprites/Default")
-                             ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        particleMat = new Material(particleShader) { name = "BrineSoftMistMat" };
-        particleMat.mainTexture = mistTexture;
-        if (particleMat.HasProperty("_BaseMap")) particleMat.SetTexture("_BaseMap", mistTexture);
-        if (particleMat.HasProperty("_BaseColor")) particleMat.SetColor("_BaseColor", Color.white);
-        if (particleMat.HasProperty("_Color")) particleMat.SetColor("_Color", Color.white);
-        particleMat.renderQueue = 3002;
+        // Pale waxy brine-preserved fish & coiled cutthroat eel materials (pickled, never rotting!)
+        carcassMat = new Material(lit) { name = "PreservedFishCarcass" };
+        if (carcassMat.HasProperty("_BaseColor")) carcassMat.SetColor("_BaseColor", new Color(0.72f, 0.76f, 0.74f, 1f));
+        if (carcassMat.HasProperty("_Smoothness")) carcassMat.SetFloat("_Smoothness", 0.34f);
+        if (carcassMat.HasProperty("_Metallic")) carcassMat.SetFloat("_Metallic", 0f);
+        carcassMat.enableInstancing = true;
+
+        eelMat = new Material(lit) { name = "PreservedCutthroatEel" };
+        if (eelMat.HasProperty("_BaseColor")) eelMat.SetColor("_BaseColor", new Color(0.54f, 0.58f, 0.60f, 1f));
+        if (eelMat.HasProperty("_Smoothness")) eelMat.SetFloat("_Smoothness", 0.38f);
+        if (eelMat.HasProperty("_Metallic")) eelMat.SetFloat("_Metallic", 0f);
+        eelMat.enableInstancing = true;
+
+        // High-detail 256x256 volumetric billowing smoke & mist shader (baked 3D puff normals + fBM edge wisps + soft-depth fade).
+        particleMat = UnderwaterSmokeUtils.CreateVolumetricSmokeMaterial(
+            "BrineVolumetricSmokeMat", softFadeDist: 2.4f, turbulence: 0.62f, topLightBoost: 0.78f, rimScatter: 0.52f);
 
         poolDiscMesh = BuildDiscMesh(28, 4);
         rockMesh = BuildJaggedRockMesh(12, 6, 0.26f, seed: 17);
         chimneyMesh = BuildChimneyMesh(10, 6);
+        preservedFishMesh = BuildPreservedFishMesh();
+        preservedEelMesh = BuildPreservedEelMesh();
+    }
+
+    /// <summary>Scatters intact, un-decomposed "pickled" fish & coiled eels along a brine pool shoreline.</summary>
+    private void ScatterPreservedCarcasses(Transform parent, Vector3 center, float radius, float surfaceY, int count, System.Random rng)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (i / (float)count) * Mathf.PI * 2f + Mathf.Lerp(-0.35f, 0.35f, (float)rng.NextDouble());
+            // Most carcasses lie pickled right along the salt-crusted rim & shallow edge of the brine lake
+            float dist = radius * Mathf.Lerp(0.45f, 1.06f, (float)rng.NextDouble());
+            float cx = center.x + Mathf.Cos(angle) * dist;
+            float cz = center.z + Mathf.Sin(angle) * dist;
+            float cy = OceanHabitat.SeabedAt(new Vector3(cx, 0f, cz));
+            // Rest cleanly on the seabed (some just below the glassy brine surface, some right on the rim!)
+            float posY = Mathf.Min(cy + 0.14f, surfaceY + 0.22f);
+
+            bool isEel = (i % 3) == 0;
+            var go = new GameObject(isEel ? "Preserved Deep-Sea Eel" : "Preserved Fish Carcass");
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(cx, posY, cz);
+
+            float yaw = (float)(rng.NextDouble() * 360.0);
+            if (isEel)
+            {
+                go.transform.rotation = Quaternion.Euler(Mathf.Lerp(-8f, 8f, (float)rng.NextDouble()), yaw, Mathf.Lerp(-8f, 8f, (float)rng.NextDouble()));
+                float s = Mathf.Lerp(0.95f, 1.85f, (float)rng.NextDouble());
+                go.transform.localScale = new Vector3(s, s * 0.75f, s);
+            }
+            else
+            {
+                // Lying sideways / belly-up in osmotic shock — unmistakable un-decomposed fish carcass!
+                float rollSide = rng.NextDouble() < 0.5 ? Mathf.Lerp(74f, 106f, (float)rng.NextDouble()) : Mathf.Lerp(-106f, -74f, (float)rng.NextDouble());
+                go.transform.rotation = Quaternion.Euler(Mathf.Lerp(-10f, 10f, (float)rng.NextDouble()), yaw, rollSide);
+                float len = Mathf.Lerp(0.85f, 1.75f, (float)rng.NextDouble());
+                go.transform.localScale = new Vector3(len * 0.85f, len * 0.95f, len);
+            }
+
+            go.AddComponent<MeshFilter>().sharedMesh = isEel ? preservedEelMesh : preservedFishMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = isEel ? eelMat : carcassMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+        }
+    }
+
+    /// <summary>Terrain-conforming brine basin disc so plunge pools hug sloped seabeds cleanly without floating.</summary>
+    private static Mesh BuildConformingPoolMesh(Vector3 center, float radius, int segments, int rings)
+    {
+        var mesh = new Mesh { name = "ConformingBrinePool" };
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var tris = new List<int>();
+
+        float centerY = OceanHabitat.SeabedAt(center) + 0.42f;
+        verts.Add(new Vector3(center.x, centerY, center.z));
+        uvs.Add(new Vector2(0.5f, 0.5f));
+
+        for (int r = 1; r <= rings; r++)
+        {
+            float frac = r / (float)rings;
+            float lift = Mathf.Lerp(0.42f, 0.08f, frac * frac);
+            for (int s = 0; s < segments; s++)
+            {
+                float a = s / (float)segments * Mathf.PI * 2f;
+                float ux = Mathf.Cos(a) * frac;
+                float uz = Mathf.Sin(a) * frac;
+                float wx = center.x + ux * radius;
+                float wz = center.z + uz * radius;
+                float wy = OceanHabitat.SeabedAt(new Vector3(wx, 0f, wz)) + lift;
+                verts.Add(new Vector3(wx, wy, wz));
+                uvs.Add(new Vector2(0.5f + ux * 0.5f, 0.5f + uz * 0.5f));
+            }
+        }
+
+        for (int s = 0; s < segments; s++)
+        {
+            int next = (s + 1) % segments;
+            tris.Add(0); tris.Add(1 + next); tris.Add(1 + s);
+        }
+        for (int r = 1; r < rings; r++)
+        {
+            int ringStart = 1 + (r - 1) * segments;
+            int nextStart = 1 + r * segments;
+            for (int s = 0; s < segments; s++)
+            {
+                int next = (s + 1) % segments;
+                int a = ringStart + s;
+                int b = ringStart + next;
+                int c = nextStart + s;
+                int d = nextStart + next;
+                tris.Add(a); tris.Add(b); tris.Add(d);
+                tris.Add(a); tris.Add(d); tris.Add(c);
+            }
+        }
+
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    /// <summary>Intact deep-sea fish carcass (tapered fusiform body + forked caudal tail + dorsal/pectoral fins).</summary>
+    private static Mesh BuildPreservedFishMesh()
+    {
+        var mesh = new Mesh { name = "PreservedDeepSeaFish" };
+        var verts = new List<Vector3>();
+        var tris = new List<int>();
+
+        // Fusiform fish torso along Z (-0.55 tail peduncle .. +0.55 snout)
+        const int slices = 10;
+        const int rings = 10;
+        for (int r = 0; r <= rings; r++)
+        {
+            float t = r / (float)rings; // 0 = tail base, 1 = nose
+            float z = Mathf.Lerp(-0.55f, 0.55f, t);
+            float profile = Mathf.Sin(Mathf.Pow(t, 0.72f) * Mathf.PI);
+            float rx = 0.03f + profile * 0.14f; // laterally compressed fish flank
+            float ry = 0.04f + profile * 0.24f; // taller dorsal-ventral body profile
+            for (int s = 0; s <= slices; s++)
+            {
+                float a = s / (float)slices * Mathf.PI * 2f;
+                verts.Add(new Vector3(Mathf.Cos(a) * rx, Mathf.Sin(a) * ry, z));
+            }
+        }
+
+        int stride = slices + 1;
+        for (int r = 0; r < rings; r++)
+        {
+            for (int s = 0; s < slices; s++)
+            {
+                int a = r * stride + s;
+                int b = a + 1;
+                int c = a + stride;
+                int d = c + 1;
+                tris.Add(a); tris.Add(b); tris.Add(d);
+                tris.Add(a); tris.Add(d); tris.Add(c);
+            }
+        }
+
+        // Helper for thin double-sided fins
+        void AddFin(Vector3 p0, Vector3 p1, Vector3 p2)
+        {
+            int idx = verts.Count;
+            verts.Add(p0); verts.Add(p1); verts.Add(p2);
+            tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+            tris.Add(idx); tris.Add(idx + 2); tris.Add(idx + 1);
+        }
+
+        // Forked caudal tail fin
+        AddFin(new Vector3(0f, 0f, -0.50f), new Vector3(0f,  0.26f, -0.82f), new Vector3(0f,  0.04f, -0.66f));
+        AddFin(new Vector3(0f, 0f, -0.50f), new Vector3(0f, -0.04f, -0.66f), new Vector3(0f, -0.24f, -0.80f));
+        // Dorsal fin
+        AddFin(new Vector3(0f, 0.19f, 0.16f), new Vector3(0f, 0.36f, -0.06f), new Vector3(0f, 0.16f, -0.24f));
+        // Left & right pectoral fins
+        AddFin(new Vector3( 0.12f, -0.06f, 0.18f), new Vector3( 0.30f, -0.14f, -0.04f), new Vector3( 0.10f, -0.12f, -0.02f));
+        AddFin(new Vector3(-0.12f, -0.06f, 0.18f), new Vector3(-0.30f, -0.14f, -0.04f), new Vector3(-0.10f, -0.12f, -0.02f));
+
+        mesh.SetVertices(verts);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    /// <summary>Coiled, brine-shocked cutthroat eel carcass resting in an S/C-coil along the shoreline.</summary>
+    private static Mesh BuildPreservedEelMesh()
+    {
+        var mesh = new Mesh { name = "PreservedCutthroatEel" };
+        var verts = new List<Vector3>();
+        var tris = new List<int>();
+
+        const int segs = 22;
+        const int sides = 7;
+        for (int i = 0; i <= segs; i++)
+        {
+            float t = i / (float)segs;
+            float ang = Mathf.Lerp(-0.3f, 4.4f, t);
+            float coilR = Mathf.Lerp(0.32f, 0.56f, t);
+            Vector3 center = new Vector3(Mathf.Cos(ang) * coilR, 0.06f + Mathf.Sin(t * Mathf.PI * 2f) * 0.025f, Mathf.Sin(ang) * coilR);
+            Vector3 tangent = new Vector3(-Mathf.Sin(ang), 0f, Mathf.Cos(ang)).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, tangent).normalized;
+            float rad = Mathf.Lerp(0.085f, 0.022f, Mathf.Pow(t, 0.85f)) * (t < 0.08f ? Mathf.Lerp(0.45f, 1f, t / 0.08f) : 1f);
+
+            for (int s = 0; s <= sides; s++)
+            {
+                float a = s / (float)sides * Mathf.PI * 2f;
+                verts.Add(center + right * (Mathf.Cos(a) * rad) + Vector3.up * (Mathf.Sin(a) * rad * 0.78f));
+            }
+        }
+
+        int stride = sides + 1;
+        for (int i = 0; i < segs; i++)
+        {
+            for (int s = 0; s < sides; s++)
+            {
+                int a = i * stride + s;
+                int b = a + 1;
+                int c = a + stride;
+                int d = c + 1;
+                tris.Add(a); tris.Add(c); tris.Add(b);
+                tris.Add(b); tris.Add(c); tris.Add(d);
+            }
+        }
+
+        mesh.SetVertices(verts);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     private static Mesh BuildDiscMesh(int segments, int rings)
@@ -871,35 +1122,6 @@ public class DeepSeaHazards : MonoBehaviour
         return mesh;
     }
 
-    private static Texture2D BuildSoftMistTexture(int size)
-    {
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-        {
-            name = "BrineSoftMistTex",
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear
-        };
-        var pixels = new Color32[size * size];
-        float invHalf = 2f / size;
-        for (int y = 0; y < size; y++)
-        {
-            float dy = (y + 0.5f) * invHalf - 1f;
-            for (int x = 0; x < size; x++)
-            {
-                float dx = (x + 0.5f) * invHalf - 1f;
-                float r2 = dx * dx + dy * dy;
-                float r = Mathf.Sqrt(r2);
-                float edge = Mathf.SmoothStep(1f, 0.25f, r);
-                float gauss = Mathf.Exp(-3.4f * r2);
-                float a = Mathf.Clamp01(gauss * edge);
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
-            }
-        }
-        tex.SetPixels32(pixels);
-        tex.Apply();
-        return tex;
-    }
-
     private ParticleSystem CreateMistEmitter(Transform parent, string name, Vector3 localPos, float radius,
                                              Color color, float rate, float speedY, float life, float size)
     {
@@ -909,37 +1131,58 @@ public class DeepSeaHazards : MonoBehaviour
         var ps = go.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.loop = true;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.75f, life * 1.15f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(speedY * 0.7f, speedY * 1.15f);
-        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.7f, size * 1.45f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.78f, life * 1.22f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speedY * 0.72f, speedY * 1.18f);
+        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.65f, size * 1.40f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = color;
-        main.maxParticles = 90;
+        main.maxParticles = 110;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
 
         var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Circle;
-        shape.radius = radius;
-        shape.rotation = new Vector3(-90f, 0f, 0f); // emit upward
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 14f;
+        shape.radius = radius * 0.85f;
+        shape.rotation = new Vector3(-90f, 0f, 0f); // emit upward in a natural billowing plume
 
         var em = ps.emission;
         em.rateOverTime = rate;
 
+        // Fluid buoyancy deceleration: shoots briskly from the vent mouth, then slows & billows outward
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.speedModifier = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 1.22f),
+            new Keyframe(0.45f, 0.82f),
+            new Keyframe(1f, 0.48f)));
+
         var sol = ps.sizeOverLifetime;
         sol.enabled = true;
-        sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.55f, 1f, 1.55f));
+        sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.42f),
+            new Keyframe(0.35f, 0.96f),
+            new Keyframe(1f, 1.78f)));
+
+        var rot = ps.rotationOverLifetime;
+        rot.enabled = true;
+        rot.z = new ParticleSystem.MinMaxCurve(-0.52f, 0.52f);
 
         var noise = ps.noise;
         noise.enabled = true;
-        noise.strength = 0.45f;
-        noise.frequency = 0.35f;
-        noise.scrollSpeed = 0.25f;
+        noise.strength = 0.68f;
+        noise.frequency = 0.28f;
+        noise.scrollSpeed = 0.30f;
+        noise.octaveCount = 2;
+        noise.damping = true;
 
         var colLife = ps.colorOverLifetime;
         colLife.enabled = true;
+        Color hotCore = Color.Lerp(color, new Color(Mathf.Min(1f, color.r + 0.16f), Mathf.Min(1f, color.g + 0.14f), Mathf.Min(1f, color.b + 0.16f), 1f), 0.35f);
+        Color coolEdge = Color.Lerp(color, new Color(0.14f, 0.28f, 0.44f, 1f), 0.42f);
         var grad = new Gradient();
         grad.SetKeys(
-            new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
-            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(color.a, 0.22f), new GradientAlphaKey(color.a * 0.55f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            new[] { new GradientColorKey(hotCore, 0f), new GradientColorKey(color, 0.35f), new GradientColorKey(coolEdge, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(color.a, 0.16f), new GradientAlphaKey(color.a * 0.62f, 0.64f), new GradientAlphaKey(0f, 1f) });
         colLife.color = grad;
 
         var pr = ps.GetComponent<ParticleSystemRenderer>();
@@ -960,9 +1203,10 @@ public class DeepSeaHazards : MonoBehaviour
         main.loop = true;
         main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.4f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(5.5f, 8.0f);
-        main.startSize = new ParticleSystem.MinMaxCurve(1.0f, 2.4f);
+        main.startSize = new ParticleSystem.MinMaxCurve(1.1f, 2.5f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = new Color(0.58f, 0.98f, 0.94f, 0.42f);
-        main.maxParticles = 70;
+        main.maxParticles = 80;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
 
         var shape = ps.shape;
@@ -974,7 +1218,20 @@ public class DeepSeaHazards : MonoBehaviour
 
         var sol = ps.sizeOverLifetime;
         sol.enabled = true;
-        sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.5f));
+        sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.50f),
+            new Keyframe(0.5f, 1.05f),
+            new Keyframe(1f, 1.65f)));
+
+        var rot = ps.rotationOverLifetime;
+        rot.enabled = true;
+        rot.z = new ParticleSystem.MinMaxCurve(-0.65f, 0.65f);
+
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = 0.48f;
+        noise.frequency = 0.35f;
+        noise.scrollSpeed = 0.35f;
 
         var colLife = ps.colorOverLifetime;
         colLife.enabled = true;

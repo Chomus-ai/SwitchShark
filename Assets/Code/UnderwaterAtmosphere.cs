@@ -33,24 +33,24 @@ public class UnderwaterAtmosphere : MonoBehaviour
     [Tooltip("Leave empty to use the main camera.")]
     [SerializeField] private Transform viewer;
 
-    // Scientifically accurate pelagic optical absorption with museum-grade visual clarity (never pitch black):
-    //   Sunlight (0-200 m)  : red absorbed -> clear sunlit turquoise-cyan
-    //   Twilight (200-1000 m): green absorbed -> pure deep pelagic ~475 nm cobalt-blue
-    //   Midnight (1000-1800 m): deep abyssal indigo with soft ROV-style viewer illumination & vivid bioluminescence
+    // Scientifically inspired 3-layer pelagic optical absorption tuned for museum/game UX clarity:
+    //   Sunlight (0-200 m)  : bright, crystal-clear turquoise-cyan with sunlit caustics
+    //   Twilight (200-1000 m): rich, luminous pelagic cobalt-blue (clearly deeper than Sunlight, easy to read)
+    //   Midnight (1000-1800 m): moody deep abyssal indigo-blue with gentle explorer fill light (never pitch black!)
     [SerializeField] private ZoneLook sunlightZone = new ZoneLook
     {
-        name = "Sunlight", waterColor = new Color(0.07f, 0.46f, 0.54f), fogDensity = 0.007f,
-        ambient = new Color(0.55f, 0.78f, 0.84f), sunlight = 1f, backdrop = 0f, marineSnow = 10f, reflections = 0.24f,
+        name = "Sunlight", waterColor = new Color(0.10f, 0.56f, 0.64f), fogDensity = 0.0058f,
+        ambient = new Color(0.64f, 0.86f, 0.92f), sunlight = 1f, backdrop = 0f, marineSnow = 10f, reflections = 0.26f,
     };
     [SerializeField] private ZoneLook twilightZone = new ZoneLook
     {
-        name = "Twilight", waterColor = new Color(0.032f, 0.17f, 0.36f), fogDensity = 0.011f,
-        ambient = new Color(0.34f, 0.52f, 0.72f), sunlight = 0.65f, backdrop = 0f, marineSnow = 34f, reflections = 0.12f,
+        name = "Twilight", waterColor = new Color(0.055f, 0.26f, 0.48f), fogDensity = 0.0085f,
+        ambient = new Color(0.48f, 0.68f, 0.86f), sunlight = 0.76f, backdrop = 0f, marineSnow = 30f, reflections = 0.15f,
     };
     [SerializeField] private ZoneLook midnightZone = new ZoneLook
     {
-        name = "Midnight", waterColor = new Color(0.015f, 0.055f, 0.12f), fogDensity = 0.014f,
-        ambient = new Color(0.28f, 0.40f, 0.54f), sunlight = 0.36f, backdrop = 0f, marineSnow = 70f, reflections = 0.06f,
+        name = "Midnight", waterColor = new Color(0.036f, 0.125f, 0.25f), fogDensity = 0.0102f,
+        ambient = new Color(0.44f, 0.58f, 0.76f), sunlight = 0.54f, backdrop = 0f, marineSnow = 58f, reflections = 0.09f,
     };
 
     [Header("Scene objects (all optional)")]
@@ -60,7 +60,7 @@ public class UnderwaterAtmosphere : MonoBehaviour
     [SerializeField] private Renderer backdrop;
     [Tooltip("Soft light that follows the camera so the deep is not pitch black.")]
     [SerializeField] private Light viewerLight;
-    [SerializeField] private float viewerLightDeep = 9f;
+    [SerializeField] private float viewerLightDeep = 18f;
     [SerializeField] private ParticleSystem marineSnow;
     [Tooltip("Underwater background (SwitchShark/Underwater Sky). Its horizon is kept equal to the fog colour.")]
     [SerializeField] private Material sky;
@@ -109,14 +109,14 @@ public class UnderwaterAtmosphere : MonoBehaviour
         {
             var lightGo = new GameObject("DeepSea Viewer Light");
             lightGo.transform.SetParent(viewer, false);
-            lightGo.transform.localPosition = new Vector3(0f, 0.6f, 0.5f);
+            lightGo.transform.localPosition = new Vector3(0f, 1.4f, 0.8f);
             viewerLight = lightGo.AddComponent<Light>();
             viewerLight.type = LightType.Point;
-            viewerLight.color = new Color(0.38f, 0.72f, 0.94f);
-            viewerLight.range = 42f;
+            viewerLight.color = new Color(0.44f, 0.76f, 0.98f);
+            viewerLight.range = 70f;
             viewerLight.intensity = 0f;
             viewerLight.shadows = LightShadows.None;
-            viewerLightDeep = 4.5f;
+            if (viewerLightDeep < 12f) viewerLightDeep = 18f;
         }
     }
 
@@ -152,8 +152,8 @@ public class UnderwaterAtmosphere : MonoBehaviour
         if (skyInstance != null)
         {
             skyInstance.SetColor(HorizonColor, look.waterColor);
-            skyInstance.SetColor(TopColor, Color.Lerp(look.waterColor * 1.6f, surfaceGlow, look.sunlight));
-            skyInstance.SetColor(BottomColor, look.waterColor * 0.3f);
+            skyInstance.SetColor(TopColor, Color.Lerp(look.waterColor * 1.65f, surfaceGlow, look.sunlight));
+            skyInstance.SetColor(BottomColor, look.waterColor * 0.55f);
             skyInstance.SetFloat(SunIntensity, 0.7f * look.sunlight);
             skyInstance.SetFloat(WindowStrength, look.sunlight * look.sunlight); // the sky window fades out with depth
             if (sunLights != null && sunLights.Length > 0 && sunLights[0] != null)

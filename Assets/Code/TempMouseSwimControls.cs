@@ -176,7 +176,8 @@ public class TempMouseSwimControls : MonoBehaviour
 
         velocity = Vector3.SmoothDamp(velocity, requested, ref velocityDamping, 0.22f, Mathf.Infinity, dt);
         Vector3 p = t.position + velocity * dt;
-        p.y = Mathf.Clamp(p.y, startPosition.y, OceanZones.SurfaceY - 0.2f); // between the seabed and just under the waves
+        float minSeabedY = Mathf.Min(startPosition.y, OceanZones.SeabedY);
+        p.y = Mathf.Clamp(p.y, minSeabedY, OceanZones.SurfaceY - 0.2f); // between the seabed and just under the waves
         t.position = p;
         shark.CurrentSpeed = velocity.magnitude;
 

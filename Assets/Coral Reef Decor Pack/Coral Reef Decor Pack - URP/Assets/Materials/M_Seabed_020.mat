@@ -297,7 +297,7 @@ Material:
     - _RefractionModel: 0
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _Smoothness: 0.45
+    - _Smoothness: 0.19
     - _SmoothnessRemapMax: 1
     - _SmoothnessRemapMin: 0.45359966
     - _SmoothnessTextureChannel: 0

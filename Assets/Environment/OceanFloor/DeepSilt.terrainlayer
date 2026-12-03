@@ -7,17 +7,17 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: DeepSilt
-  m_DiffuseTexture: {fileID: 2800000, guid: 51d000e1baceeb04e9402246a6f5364f, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: b99bff8421d26484597770778dad40d5, type: 3}
-  m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 11, y: 11}
+  m_DiffuseTexture: {fileID: 2800000, guid: 870486dd47c318ab19557d7235eaf5eb, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 0625ba12db8aa729ebc1c9f082602fc4, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 368715a231048c319aafc6050ae6f07a, type: 3}
+  m_TileSize: {x: 14, y: 14}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
-  m_Smoothness: 0.24
-  m_NormalScale: 1.25
+  m_Smoothness: 0.28
+  m_NormalScale: 1.45
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.24, y: 0.3, z: 0.38, w: 1}
+  m_DiffuseRemapMax: {x: 0.36, y: 0.44, z: 0.52, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0.5301112, z: 0, w: 0}
   m_MaskMapRemapMax: {x: 0, y: 0.935213, z: 1, w: 0}
   m_SmoothnessSource: 1

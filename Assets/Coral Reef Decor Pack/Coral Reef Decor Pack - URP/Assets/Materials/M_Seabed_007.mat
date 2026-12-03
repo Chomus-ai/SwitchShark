@@ -95,7 +95,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Mask:
-        m_Texture: {fileID: 2800000, guid: f8086747a4a88f5488432fe5dec41171, type: 3}
+        m_Texture: {fileID: 2800000, guid: e615cbdba4b7b72498df155fc5e8897c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:
@@ -231,7 +231,7 @@ Material:
     - _RefractionModel: 0
     - _RenderQueueType: 1
     - _RequireSplitLighting: 0
-    - _Smoothness: 0.581
+    - _Smoothness: 0.22
     - _SmoothnessMax: 0.05
     - _SmoothnessMin: 0.05
     - _SmoothnessRemapMax: 0.9292551

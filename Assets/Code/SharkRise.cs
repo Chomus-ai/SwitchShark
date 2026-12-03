@@ -161,7 +161,7 @@ public class SharkRise : MonoBehaviour
         }
     }
 
-    /// <summary>The lowest the shark may go (where it was placed in the scene, resting on the seabed).</summary>
+    /// <summary>The lowest the shark may go (the ocean seabed; TerrainGuard keeps it above the sculpted seafloor).</summary>
     public float SeabedY => seabedY;
 
     /// <summary>Home depth: where each night starts and where the shark returns to by sunrise.</summary>
@@ -267,10 +267,10 @@ public class SharkRise : MonoBehaviour
         }
         else if (isBrine)
         {
-            // Dense hypersaline brine bounces the shark UPWARD off the halocline and saps oxygen (stamina)!
+            // Dense anoxic hypersaline brine causes osmotic shock, drains oxygen (stamina), and bounces the shark upward!
             knockVelocity = (away * 0.45f + Vector3.up * 0.95f).normalized * knockbackSpeed;
-            Stamina = Mathf.Max(0f, Stamina - 20f);
-            stunRemaining = HitStunDuration * 0.65f;
+            Stamina = Mathf.Max(0f, Stamina - 32f);
+            stunRemaining = HitStunDuration * 0.72f;
         }
         else if (isPlastic)
         {
@@ -334,7 +334,10 @@ public class SharkRise : MonoBehaviour
             gameObject.AddComponent<DesktopSwimCamera>();
         startPosition = transform.position;
         startRotation = transform.rotation;
-        seabedY = startPosition.y;
+        // Allow diving all the way into the Midnight Zone down to OceanZones.SeabedY (0 m world / 1,800 m depth),
+        // even when LanternShark is pre-aligned at the Midnight/Twilight boundary in the scene.
+        // STerrainGuard keeps the shark cleanly above the sculpted seafloor everywhere.
+        seabedY = Mathf.Min(startPosition.y, OceanZones.SeabedY);
         sharkBodyRadius = Mathf.Clamp(MeshMeasure.Length(gameObject) * 0.22f, 0.35f, 0.7f);
         CurrentSpeed = 0f;
         ResetStamina();

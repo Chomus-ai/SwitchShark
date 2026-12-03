@@ -7,17 +7,17 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: ShelfSand
-  m_DiffuseTexture: {fileID: 2800000, guid: 51d000e1baceeb04e9402246a6f5364f, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: b99bff8421d26484597770778dad40d5, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: 7126e1cc7784cd140ba4d4511a3980df, type: 3}
+  m_DiffuseTexture: {fileID: 2800000, guid: 8ad009d8391ca755a96a773bb0b3eeba, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 39e9e16aa95abe52b8092ab2750ce41f, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 8c9ee7dbdcee34429baf99c1d63c1de6, type: 3}
   m_TileSize: {x: 12, y: 12}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
-  m_Smoothness: 0.28
-  m_NormalScale: 1.25
+  m_Smoothness: 0.3
+  m_NormalScale: 1.35
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.76, y: 0.86, z: 0.86, w: 1}
+  m_DiffuseRemapMax: {x: 0.82, y: 0.9, z: 0.9, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0.5301112, z: 0, w: 0}
   m_MaskMapRemapMax: {x: 0, y: 0.935213, z: 1, w: 0}
   m_SmoothnessSource: 1

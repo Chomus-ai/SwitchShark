@@ -298,7 +298,7 @@ Material:
     - _RefractionModel: 0
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _Smoothness: 0.45
+    - _Smoothness: 0.19
     - _SmoothnessRemapMax: 1
     - _SmoothnessRemapMin: 0.42863086
     - _SmoothnessTextureChannel: 0
@@ -353,7 +353,7 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _DiffusionProfileAsset: {r: 0, g: 0, b: 0, a: 0}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
-    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 0.30, g: 0.68, b: 0.92, a: 1}
     - _EmissiveColor: {r: 122992.55, g: 62850.6, b: 131072, a: 131072}
     - _EmissiveColorLDR: {r: 0.97239983, g: 0.7216981, b: 1, a: 1}
     - _InvPrimScale: {r: 1, g: 1, b: 0, a: 0}

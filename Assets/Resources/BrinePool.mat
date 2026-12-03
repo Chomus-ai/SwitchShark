@@ -27,8 +27,8 @@ Material:
     m_Floats:
     - _IsWaterfall: 0
     m_Colors:
-    - _BaseColor: {r: 0.14, g: 0.80, b: 0.74, a: 0.78}
-    - _FlowSpeed: {r: 0.45, g: 0.0, b: 0.0, a: 0.0}
-    - _RimColor: {r: 0.80, g: 1.0, b: 0.94, a: 0.95}
+    - _BaseColor: {r: 0.015, g: 0.065, b: 0.085, a: 0.42}
+    - _FlowSpeed: {r: 0.28, g: 0.0, b: 0.0, a: 0.0}
+    - _RimColor: {r: 0.56, g: 0.74, b: 0.78, a: 0.68}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

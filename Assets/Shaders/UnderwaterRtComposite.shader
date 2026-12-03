@@ -96,7 +96,19 @@ Shader "Hidden/SwitchShark/UnderwaterRtComposite"
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.texcoord;
-                half4 src = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
+
+                // Ultra-subtle liquid ocean current refraction shimmer (distance-gated on background water only;
+                // zero UI distortion and zero foreground edge smear)
+                float rawDepthCheck = SampleSceneDepth(uv);
+                float eyeCheck = LinearEyeDepth(rawDepthCheck, _ZBufferParams);
+                float waveMask = smoothstep(10.0, 42.0, eyeCheck) * (1.0 - smoothstep(160.0, 260.0, eyeCheck));
+                float tWave = _RtCausticParams.x;
+                float2 shimmerOffset = float2(
+                    sin(uv.y * 26.0 + tWave * 1.45),
+                    cos(uv.x * 22.0 - tWave * 1.15)) * (0.00048 * waveMask);
+                float2 sampleColorUv = saturate(uv + shimmerOffset);
+
+                half4 src = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, sampleColorUv);
 
                 float mode = _RtCompositeParams.x;
                 if (mode < 0.5)

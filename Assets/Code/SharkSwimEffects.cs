@@ -54,6 +54,7 @@ public class SharkSwimEffects : MonoBehaviour
     [SerializeField] private float fovKick = 6f;
 
     private ParticleSystem silt, wake, photophores;
+    private Material siltSmokeMat;
     private ParticleSystemForceField push;
     private Transform root;
     private Vector3 lastPosition, velocity;
@@ -86,7 +87,10 @@ public class SharkSwimEffects : MonoBehaviour
 
         // Effects live outside the shark so its tiny root scale doesn't shrink them.
         root = new GameObject("Shark Swim Effects").transform;
-        silt = MakeSystem("Sediment", dustMaterial, 1600, lifetime: new Vector2(3.5f, 6.5f), growTo: 2.8f, noise: 0.16f, gravity: 0.004f);
+        siltSmokeMat = UnderwaterSmokeUtils.CreateVolumetricSmokeMaterial(
+            "SeabedSiltSmokeMat", softFadeDist: 1.4f, turbulence: 0.55f, topLightBoost: 0.65f, rimScatter: 0.40f);
+        silt = MakeSystem("Sediment", siltSmokeMat != null ? siltSmokeMat : dustMaterial, 1200,
+                          lifetime: new Vector2(3.5f, 6.5f), growTo: 3.1f, noise: 0.28f, gravity: 0.004f, isCloud: true);
         // Realistic misty ocean dust & tiny buoyant slipstream micro-bubbles behind the tail.
         wake = MakeSystem("Ocean Dust Wake", dustMaterial != null ? dustMaterial : glowMaterial, 1200,
                           lifetime: new Vector2(1.4f, 2.8f), growTo: 1.35f, noise: 0.28f, gravity: -0.012f);
@@ -113,6 +117,7 @@ public class SharkSwimEffects : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (siltSmokeMat != null) Destroy(siltSmokeMat);
         if (root != null) Destroy(root.gameObject);
         if (cam != null && brain != null && !brain.enabled) cam.fieldOfView = baseFov;
     }
@@ -264,7 +269,7 @@ public class SharkSwimEffects : MonoBehaviour
             cam.fieldOfView = baseFov + FovKickOffset;
     }
 
-    private ParticleSystem MakeSystem(string name, Material material, int max, Vector2 lifetime, float growTo, float noise, float gravity)
+    private ParticleSystem MakeSystem(string name, Material material, int max, Vector2 lifetime, float growTo, float noise, float gravity, bool isCloud = false)
     {
         var go = new GameObject(name);
         go.transform.SetParent(root, false);
@@ -278,6 +283,8 @@ public class SharkSwimEffects : MonoBehaviour
         main.maxParticles = max;
         main.playOnAwake = false;
         main.gravityModifier = gravity;
+        if (isCloud)
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
 
         var emission = ps.emission;
         emission.rateOverTime = 0f;
@@ -294,24 +301,31 @@ public class SharkSwimEffects : MonoBehaviour
         size.enabled = true;
         size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, growTo));
 
+        if (isCloud)
+        {
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-0.48f, 0.48f);
+        }
+
         var fade = ps.colorOverLifetime;
         fade.enabled = true;
         var gradient = new Gradient();
         gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                         new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0f, 1f) });
+                         new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0f, 1f) });
         fade.color = gradient;
 
         var n = ps.noise;
         n.enabled = true;
         n.strength = noise;
-        n.frequency = 0.4f;
-        n.scrollSpeed = 0.2f;
+        n.frequency = isCloud ? 0.32f : 0.4f;
+        n.scrollSpeed = isCloud ? 0.28f : 0.2f;
 
         var renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.sortingFudge = 1f;
-        renderer.maxParticleSize = 0.03f; // specks right in front of the camera stay small on screen
+        renderer.maxParticleSize = isCloud ? 0.28f : 0.03f; // silt billows naturally; specks stay crisp & delicate
 
         ps.Play();
         return ps;
