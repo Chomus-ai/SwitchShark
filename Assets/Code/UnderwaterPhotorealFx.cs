@@ -77,9 +77,9 @@ public class UnderwaterPhotorealFx : MonoBehaviour
         volFogDensity = 0.20f,
         volFogAttenuation = 40f,
         volFogScattering = 0.46f,
-        postExposure = 0.24f,
-        contrast = 11f,
-        saturation = 7f,
+        postExposure = 0.42f,
+        contrast = 10f,
+        saturation = 8f,
         colorFilter = new Color(0.88f, 0.94f, 1.0f, 1f),
         bloomThreshold = 0.98f,
         bloomIntensity = 0.48f,
@@ -445,15 +445,15 @@ public class UnderwaterPhotorealFx : MonoBehaviour
     // ------------------------------------------------------------------ 4. Organic Bioluminescent Bounce
     private void SetupHeroSharkBioluminescence()
     {
-        // Subtle downward ventral photophore bounce positioned well below the chest (never lights up the tail)
+        // Very subtle downward photophore bounce positioned 2.6m below the shark (lights nearby seabed rocks, never glares on shark skin)
         var bellyGo = new GameObject("LanternShark Belly Bioluminescence");
         bellyGo.transform.SetParent(sharkT, false);
-        bellyGo.transform.localPosition = new Vector3(0f, -1.65f, 0.55f);
+        bellyGo.transform.localPosition = new Vector3(0f, -2.6f, 0.4f);
         bellyGlowLight = bellyGo.AddComponent<Light>();
         bellyGlowLight.type = LightType.Point;
         bellyGlowLight.color = new Color(0.22f, 0.82f, 0.84f);
-        bellyGlowLight.range = 4.5f;
-        bellyGlowLight.intensity = 0.35f;
+        bellyGlowLight.range = 6.0f;
+        bellyGlowLight.intensity = 0.28f;
         bellyGlowLight.shadows = LightShadows.None;
     }
 

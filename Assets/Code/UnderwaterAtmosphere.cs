@@ -49,8 +49,8 @@ public class UnderwaterAtmosphere : MonoBehaviour
     };
     [SerializeField] private ZoneLook midnightZone = new ZoneLook
     {
-        name = "Midnight", waterColor = new Color(0.015f, 0.052f, 0.115f), fogDensity = 0.015f,
-        ambient = new Color(0.22f, 0.32f, 0.46f), sunlight = 0.32f, backdrop = 0f, marineSnow = 70f, reflections = 0.06f,
+        name = "Midnight", waterColor = new Color(0.015f, 0.055f, 0.12f), fogDensity = 0.014f,
+        ambient = new Color(0.28f, 0.40f, 0.54f), sunlight = 0.36f, backdrop = 0f, marineSnow = 70f, reflections = 0.06f,
     };
 
     [Header("Scene objects (all optional)")]

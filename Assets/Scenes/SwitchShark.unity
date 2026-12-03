@@ -2787,19 +2787,19 @@ MonoBehaviour:
     reflections: 0.12
   midnightZone:
     name: Midnight
-    waterColor: {r: 0.015, g: 0.052, b: 0.115, a: 1}
-    fogDensity: 0.015
-    ambient: {r: 0.22, g: 0.32, b: 0.46, a: 1}
-    sunlight: 0.32
+    waterColor: {r: 0.015, g: 0.055, b: 0.12, a: 1}
+    fogDensity: 0.014
+    ambient: {r: 0.28, g: 0.4, b: 0.54, a: 1}
+    sunlight: 0.36
     backdrop: 0
     marineSnow: 70
     reflections: 0.06
   sunLights:
-  - {fileID: 432959482}
   - {fileID: 1998268510}
+  - {fileID: 432959482}
   backdrop: {fileID: 0}
   viewerLight: {fileID: 0}
-  viewerLightDeep: 4.5
+  viewerLightDeep: 5.5
   marineSnow: {fileID: 0}
   sky: {fileID: 2100000, guid: e7fa0ca78b0af584792850b2287c44c7, type: 2}
   surfaceGlow: {r: 0.55, g: 0.85, b: 0.9, a: 1}

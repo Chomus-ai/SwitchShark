@@ -74,8 +74,8 @@ Shader "Hidden/SwitchShark/UnderwaterRtComposite"
                 sunFacing = pow(sunFacing, 1.35);
                 if (sunFacing < 0.02) return 0.0;
 
-                // Strong in Sunlight (0..0.33), soft ethereal shimmer in Twilight (0.33..0.68), zero in Midnight abyss
-                float depthFade = saturate(1.0 - smoothstep(0.18, 0.72, depthFrac));
+                // Strong in Sunlight (0..0.33), shimmering teal ripples across Twilight (0.33..0.82), zero in abyssal Midnight
+                float depthFade = saturate(1.0 - smoothstep(0.24, 0.82, depthFrac));
                 float strength = _RtCausticParams.y * depthFade * daylight * sunFacing * occlusion;
                 if (strength < 0.004) return 0.0;
 

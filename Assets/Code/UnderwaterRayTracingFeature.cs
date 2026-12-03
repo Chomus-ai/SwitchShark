@@ -308,7 +308,7 @@ public sealed class UnderwaterRayTracingFeature : ScriptableRendererFeature
                     depthFrac);
                 data.Water = new Vector4(surfaceCol.r, surfaceCol.g, surfaceCol.b, daylight);
                 data.Texel = new Vector4(1f / halfW, 1f / halfH, 1f / fullW, 1f / fullH);
-                data.CausticParams = new Vector4(Time.time, 0.46f, 0.22f, 0f);
+                data.CausticParams = new Vector4(Time.time, 0.68f, 0.22f, 0f);
                 data.InvViewProj = invVp;
 
                 builder.UseTexture(data.SourceColor, AccessFlags.Read);

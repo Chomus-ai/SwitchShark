@@ -296,9 +296,19 @@ public static class UnderwaterPhotorealSetup
             WriteZoneLook(atmoSo.FindProperty("twilightZone"), "Twilight",
                 new Color(0.032f, 0.17f, 0.36f, 1f), 0.011f, new Color(0.34f, 0.52f, 0.72f, 1f), 0.65f, 34f, 0.12f);
             WriteZoneLook(atmoSo.FindProperty("midnightZone"), "Midnight",
-                new Color(0.015f, 0.052f, 0.115f, 1f), 0.015f, new Color(0.22f, 0.32f, 0.46f, 1f), 0.32f, 70f, 0.06f);
+                new Color(0.015f, 0.055f, 0.12f, 1f), 0.014f, new Color(0.28f, 0.40f, 0.54f, 1f), 0.36f, 70f, 0.06f);
             SerializedProperty viewerDeepProp = atmoSo.FindProperty("viewerLightDeep");
-            if (viewerDeepProp != null) viewerDeepProp.floatValue = 4.5f;
+            if (viewerDeepProp != null) viewerDeepProp.floatValue = 5.5f;
+
+            // Wire existing Marine Snow ParticleSystem under MainCamera so snow density adapts across all 3 ocean zones
+            Camera camForSnow = Camera.main ?? UnityEngine.Object.FindAnyObjectByType<Camera>();
+            if (camForSnow != null)
+            {
+                Transform snowT = camForSnow.transform.Find("Marine Snow");
+                ParticleSystem snowPs = snowT != null ? snowT.GetComponent<ParticleSystem>() : null;
+                SerializedProperty snowProp = atmoSo.FindProperty("marineSnow");
+                if (snowProp != null && snowPs != null) snowProp.objectReferenceValue = snowPs;
+            }
 
             atmoSo.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(atmo);
