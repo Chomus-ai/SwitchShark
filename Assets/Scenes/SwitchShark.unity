@@ -11137,14 +11137,14 @@ MonoBehaviour:
     ScreenPosition: {x: 0, y: 0.22}
     DeadZone:
       Enabled: 1
-      Size: {x: 0.33, y: 0.2}
+      Size: {x: 0.08, y: 0.08}
     HardLimits:
       Enabled: 1
-      Size: {x: 0.65, y: 0.3}
+      Size: {x: 0.36, y: 0.24}
       Offset: {x: 0, y: 0}
   CenterOnActivate: 1
   TargetOffset: {x: -0.015753709, y: 0.015108347, z: 0.118160665}
-  Damping: {x: 0.2, y: 0.2}
+  Damping: {x: 0.1, y: 0.1}
   Lookahead:
     Enabled: 0
     Time: 0
@@ -11162,7 +11162,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 625c14eee3ad46c99df7c7c891ef668a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineThirdPersonFollow
-  Damping: {x: 0.1, y: 0.5, z: 0.3}
+  Damping: {x: 0.08, y: 0.16, z: 0.12}
   ShoulderOffset: {x: -0.05, y: -0.4, z: 0}
   VerticalArmLength: 0.5
   CameraSide: 0.691
