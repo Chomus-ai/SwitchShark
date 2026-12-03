@@ -1,0 +1,163 @@
+#pragma kernel CSUnderwaterRayTrace
+#pragma require inlineraytracing
+
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "UnityRayQuery.cginc"
+
+RaytracingAccelerationStructure _UnderwaterAccelStruct;
+Texture2D<float> _CameraDepthTexture;
+Texture2D<float4> _CameraNormalsTexture;
+
+RWTexture2D<float4> _UnderwaterRtOutput;
+
+float4 _RtParams;       // x = halfW, y = halfH, z = depthFrac (0 surface..1 deep), w = daylight
+float4 _RtSunDir;       // xyz = normalized sun/surface direction, w = waterSurfaceY
+float4 _RtWaterColor;   // rgb = ambient turquoise/blue water scatter, a = time
+float4 _RtSurfaceColor; // rgb = surface Snell window / sunlit glow, a = reflectionStrength
+float4x4 _RtInvViewProj;
+
+float InterleavedGradientNoise(float2 pos, float frameOffset)
+{
+    float3 magic = float3(0.06711056, 0.00583715, 52.9829189);
+    return frac(magic.z * frac(dot(pos + frameOffset * 5.588238, magic.xy)));
+}
+
+float3 BuildOrthonormalBasis(float3 n, float angle, float upBias)
+{
+    float3 up = abs(n.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
+    float3 t = normalize(cross(up, n));
+    float3 b = cross(n, t);
+    float r = sqrt(saturate(1.0 - upBias * upBias));
+    return normalize(t * (cos(angle) * r) + b * (sin(angle) * r) + n * upBias);
+}
+
+[numthreads(8, 8, 1)]
+void CSUnderwaterRayTrace(uint3 id : SV_DispatchThreadID)
+{
+    uint width = (uint)_RtParams.x;
+    uint height = (uint)_RtParams.y;
+    if (id.x >= width || id.y >= height)
+        return;
+
+    float2 uv = (float2(id.xy) + 0.5) / float2(width, height);
+    float rawDepth = _CameraDepthTexture.SampleLevel(sampler_LinearClamp, uv, 0);
+
+#if UNITY_REVERSED_Z
+    if (rawDepth <= 0.00001)
+#else
+    if (rawDepth >= 0.99999)
+#endif
+    {
+        // Sky / open abyss background: no surface hit, neutral AO = 1, reflection = 0
+        _UnderwaterRtOutput[id.xy] = float4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    // Reconstruct world-space position and surface normal
+    float2 ndc = uv * 2.0 - 1.0;
+#if UNITY_UV_STARTS_AT_TOP
+    ndc.y = -ndc.y;
+#endif
+    float4 clipPos = float4(ndc, rawDepth, 1.0);
+    float4 worldH = mul(_RtInvViewProj, clipPos);
+    float3 worldPos = worldH.xyz / max(abs(worldH.w), 1e-5);
+
+    float3 normalWS = _CameraNormalsTexture.SampleLevel(sampler_LinearClamp, uv, 0).xyz;
+    float nLen = length(normalWS);
+    if (nLen < 0.001)
+    {
+        _UnderwaterRtOutput[id.xy] = float4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    // URP CameraNormalsTexture may store octahedral/unit world normal in [-1,1]
+    normalWS = normalize(normalWS);
+
+    float3 viewDir = normalize(_WorldSpaceCameraPos.xyz - worldPos);
+    float camDist = length(_WorldSpaceCameraPos.xyz - worldPos);
+    if (camDist > 110.0)
+    {
+        _UnderwaterRtOutput[id.xy] = float4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    float depthFrac = _RtParams.z;
+    float daylight = _RtParams.w;
+    float timeVal = _RtWaterColor.a;
+    float noise = InterleavedGradientNoise(float2(id.xy), frac(timeVal * 11.0));
+    float3 rayOrigin = worldPos + normalWS * 0.08;
+
+    // -------------------------------------------------------------------------
+    // Ray 1: Hardware Ray-Traced Underwater Sky/Sun Occlusion (3D cliff overhangs,
+    //        coral crevices, shark fins casting true volumetric contact shadows)
+    // -------------------------------------------------------------------------
+    float3 sunDir = normalize(_RtSunDir.xyz);
+    float3 skyBiasDir = normalize(lerp(normalWS, sunDir, 0.55));
+    float3 aoDir = BuildOrthonormalBasis(skyBiasDir, noise * 6.2831853, 0.65);
+
+    RayDesc aoRay;
+    aoRay.Origin = rayOrigin;
+    aoRay.Direction = aoDir;
+    aoRay.TMin = 0.06;
+    aoRay.TMax = 14.0;
+
+    UnityRayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_CULL_NON_OPAQUE> aoQuery;
+    aoQuery.TraceRayInline(_UnderwaterAccelStruct, RAY_FLAG_NONE, 0xFF, aoRay);
+    aoQuery.Proceed();
+
+    float rtVisibility = 1.0;
+    if (aoQuery.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
+    {
+        float hitT = aoQuery.CommittedRayT();
+        // Close overhangs & crevices occlude strongly; distant hits soften via water scatter
+        rtVisibility = lerp(0.32, 0.96, saturate(hitT / 12.0));
+    }
+
+    // -------------------------------------------------------------------------
+    // Ray 2: Hardware Ray-Traced Wet Dermal & Underwater Specular Reflection
+    // -------------------------------------------------------------------------
+    float3 reflDir = normalize(reflect(-viewDir, normalWS));
+    float fresnel = pow(1.0 - saturate(dot(normalWS, viewDir)), 3.2);
+    float reflStrength = _RtSurfaceColor.a * (0.18 + 0.82 * fresnel);
+
+    RayDesc reflRay;
+    reflRay.Origin = rayOrigin;
+    reflRay.Direction = reflDir;
+    reflRay.TMin = 0.08;
+    reflRay.TMax = 45.0;
+
+    UnityRayQuery<RAY_FLAG_CULL_NON_OPAQUE> reflQuery;
+    reflQuery.TraceRayInline(_UnderwaterAccelStruct, RAY_FLAG_NONE, 0xFF, reflRay);
+    reflQuery.Proceed();
+
+    float3 reflColor = float3(0.0, 0.0, 0.0);
+    if (reflQuery.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
+    {
+        float hitT = reflQuery.CommittedRayT();
+        float3 hitPos = rayOrigin + reflDir * hitT;
+        float distFade = exp(-hitT * 0.065);
+        // Subtle water-scattered bounce off nearby cliffs, kelp, or bioluminescent creatures
+        float heightGlow = saturate((hitPos.y + 40.0) / 80.0);
+        float3 bounceTint = lerp(_RtWaterColor.rgb * 0.55, _RtSurfaceColor.rgb * 0.45, heightGlow * daylight);
+        reflColor = bounceTint * distFade * 0.55;
+    }
+    else
+    {
+        // Ray escaped to open water / ocean surface: compute Snell's window + sunlit wave caustic glint
+        float upDot = saturate(reflDir.y);
+        float sunSpec = pow(saturate(dot(reflDir, sunDir)), 14.0);
+        float surfaceShimmer = 0.85 + 0.15 * sin((worldPos.x + reflDir.x * 18.0) * 0.65 + timeVal * 1.9)
+                                          * cos((worldPos.z + reflDir.z * 18.0) * 0.55 - timeVal * 1.4);
+        float upperWater = saturate(1.0 - depthFrac * 1.15);
+        float3 skyRefl = lerp(_RtWaterColor.rgb * 0.35, _RtSurfaceColor.rgb * surfaceShimmer, pow(upDot, 1.35) * upperWater);
+        skyRefl += _RtSurfaceColor.rgb * sunSpec * (0.35 + 0.65 * daylight) * upperWater;
+        reflColor = skyRefl;
+    }
+
+    // Distance fade so distant fogged objects stay seamless
+    float fogAtten = saturate(1.0 - camDist / 90.0);
+    float3 finalRefl = reflColor * reflStrength * fogAtten;
+    float finalAo = lerp(1.0, rtVisibility, fogAtten);
+
+    _UnderwaterRtOutput[id.xy] = float4(finalRefl, finalAo);
+}

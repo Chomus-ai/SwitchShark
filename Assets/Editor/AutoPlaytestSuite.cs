@@ -457,9 +457,9 @@ public class AutoPlaytestSuite
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = 120;
 
-        // Capture Title Menu screenshot on first run
-        if (captureScreenshots && persona == BotPersona.CasualMuseumVisitor)
-            yield return CaptureShot(report, "01_TitleMenu.png");
+        // Capture Title Menu screenshot on first run or Task 1 visual benchmark
+        if (captureScreenshots && (persona == BotPersona.CasualMuseumVisitor || runName.Contains("Benchmark")))
+            yield return CaptureShot(report, runName.Contains("Benchmark") ? "01_Task1_TitleAfter.png" : "01_TitleMenu.png");
 
         // Hook telemetry listeners
         var currentDayData = new DayTelemetry { Day = 1, PreyNeeded = rig.Gm.PreyNeeded };

@@ -1,0 +1,26 @@
+{
+  "name": "UnityRhi.Dlss.Urp",
+  "rootNamespace": "UnityRhi.Dlss.Urp",
+  "references": [
+    "UnityRhi.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "UNITYRHI_DLSS_URP"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "17.0.0",
+      "define": "UNITYRHI_DLSS_URP"
+    }
+  ],
+  "noEngineReferences": false
+}

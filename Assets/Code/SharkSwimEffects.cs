@@ -41,10 +41,10 @@ public class SharkSwimEffects : MonoBehaviour
     [SerializeField] private Color shallowOceanDust = new Color(0.76f, 0.86f, 0.94f, 0.28f);
     [SerializeField] private Color deepOceanDust = new Color(0.45f, 0.62f, 0.78f, 0.32f);
 
-    [Header("Lanternshark belly photophores (deep-blue counter-illumination)")]
+    [Header("Lanternshark belly photophores (blue-green counter-illumination)")]
     [SerializeField] private float photophoreRate = 18f;
     [ColorUsage(true, true)]
-    [SerializeField] private Color photophoreGlow = new Color(0.18f, 0.58f, 1.45f, 0.78f);
+    [SerializeField] private Color photophoreGlow = new Color(0.20f, 0.92f, 0.96f, 0.80f);
 
     [Header("Water push")]
     [SerializeField] private float pushRadius = 1.4f;

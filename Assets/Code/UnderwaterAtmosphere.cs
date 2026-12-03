@@ -33,20 +33,24 @@ public class UnderwaterAtmosphere : MonoBehaviour
     [Tooltip("Leave empty to use the main camera.")]
     [SerializeField] private Transform viewer;
 
+    // Scientifically accurate pelagic optical absorption with museum-grade visual clarity (never pitch black):
+    //   Sunlight (0-200 m)  : red absorbed -> clear sunlit turquoise-cyan
+    //   Twilight (200-1000 m): green absorbed -> pure deep pelagic ~475 nm cobalt-blue
+    //   Midnight (1000-1800 m): deep abyssal indigo with soft ROV-style viewer illumination & vivid bioluminescence
     [SerializeField] private ZoneLook sunlightZone = new ZoneLook
     {
-        name = "Sunlight", waterColor = new Color(0.12f, 0.46f, 0.54f), fogDensity = 0.03f,
-        ambient = new Color(0.46f, 0.62f, 0.66f), sunlight = 1f, backdrop = 0f, marineSnow = 8f, reflections = 0.3f,
+        name = "Sunlight", waterColor = new Color(0.07f, 0.46f, 0.54f), fogDensity = 0.007f,
+        ambient = new Color(0.55f, 0.78f, 0.84f), sunlight = 1f, backdrop = 0f, marineSnow = 10f, reflections = 0.24f,
     };
     [SerializeField] private ZoneLook twilightZone = new ZoneLook
     {
-        name = "Twilight", waterColor = new Color(0.04f, 0.16f, 0.32f), fogDensity = 0.04f,
-        ambient = new Color(0.24f, 0.32f, 0.44f), sunlight = 0.4f, backdrop = 0f, marineSnow = 30f, reflections = 0.08f,
+        name = "Twilight", waterColor = new Color(0.032f, 0.17f, 0.36f), fogDensity = 0.011f,
+        ambient = new Color(0.34f, 0.52f, 0.72f), sunlight = 0.65f, backdrop = 0f, marineSnow = 34f, reflections = 0.12f,
     };
     [SerializeField] private ZoneLook midnightZone = new ZoneLook
     {
-        name = "Midnight", waterColor = new Color(0.012f, 0.03f, 0.07f), fogDensity = 0.045f,
-        ambient = new Color(0.15f, 0.19f, 0.27f), sunlight = 0f, backdrop = 0f, marineSnow = 70f, reflections = 0f,
+        name = "Midnight", waterColor = new Color(0.015f, 0.052f, 0.115f), fogDensity = 0.015f,
+        ambient = new Color(0.22f, 0.32f, 0.46f), sunlight = 0.32f, backdrop = 0f, marineSnow = 70f, reflections = 0.06f,
     };
 
     [Header("Scene objects (all optional)")]
@@ -97,7 +101,23 @@ public class UnderwaterAtmosphere : MonoBehaviour
         block = new MaterialPropertyBlock();
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        // Directional top-down Trilight underwater shading replaces flat ambient for rich 3D depth on creatures & cliffs.
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+
+        // Auto-create a soft camera-mounted deep-sea explorer light if none assigned in Inspector
+        if (viewerLight == null && viewer != null)
+        {
+            var lightGo = new GameObject("DeepSea Viewer Light");
+            lightGo.transform.SetParent(viewer, false);
+            lightGo.transform.localPosition = new Vector3(0f, 0.6f, 0.5f);
+            viewerLight = lightGo.AddComponent<Light>();
+            viewerLight.type = LightType.Point;
+            viewerLight.color = new Color(0.38f, 0.72f, 0.94f);
+            viewerLight.range = 42f;
+            viewerLight.intensity = 0f;
+            viewerLight.shadows = LightShadows.None;
+            viewerLightDeep = 4.5f;
+        }
     }
 
     private void LateUpdate()
@@ -110,8 +130,11 @@ public class UnderwaterAtmosphere : MonoBehaviour
         RenderSettings.fogColor = look.waterColor;
         if (viewerCamera != null) viewerCamera.backgroundColor = look.waterColor;
         RenderSettings.fogDensity = look.fogDensity;
-        RenderSettings.ambientLight = look.ambient;
-        RenderSettings.reflectionIntensity = look.reflections;
+        // Directional top-down Trilight matching each ocean zone faithfully (clear, never crushed black).
+        RenderSettings.ambientSkyColor = Color.Lerp(look.ambient * 1.35f, surfaceGlow * 0.92f, look.sunlight * 0.45f);
+        RenderSettings.ambientEquatorColor = look.ambient * 1.05f;
+        RenderSettings.ambientGroundColor = look.ambient * 0.68f;
+        RenderSettings.reflectionIntensity = Mathf.Clamp(look.reflections * 0.85f, 0.04f, 0.30f);
 
         for (int i = 0; i < baseIntensity.Length; i++)
             if (sunLights[i] != null) sunLights[i].intensity = baseIntensity[i] * look.sunlight;

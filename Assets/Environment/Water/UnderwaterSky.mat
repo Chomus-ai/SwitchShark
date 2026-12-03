@@ -25,23 +25,23 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Caustics: 0.22
+    - _Caustics: 0.38
     - _DownCurve: 0.8
-    - _RippleScale: 5
-    - _RippleSpeed: 0.6
-    - _RippleStrength: 0.05
-    - _SunIntensity: 0.6
+    - _RippleScale: 6.5
+    - _RippleSpeed: 0.65
+    - _RippleStrength: 0.06
+    - _SunIntensity: 0.75
     - _SunSize: 10
     - _UpCurve: 1.2
     - _WindowSize: 0.66
     - _WindowStrength: 1
     m_Colors:
-    - _BottomColor: {r: 0.03, g: 0.11999995, b: 0.15999997, a: 1}
-    - _HorizonColor: {r: 0.11999995, g: 0.45999992, b: 0.53999996, a: 1}
-    - _SunColor: {r: 0.8, g: 0.95, b: 1, a: 1}
-    - _SunDirection: {r: 0.2, g: 1, b: 0.3, a: 0}
-    - _TopColor: {r: 0.45, g: 0.75, b: 0.82, a: 1}
-    - _WindowEdge: {r: 0.72, g: 0.9, b: 0.97, a: 1}
-    - _WindowZenith: {r: 0.47999996, g: 0.76, b: 0.92, a: 1}
+    - _BottomColor: {r: 0.012, g: 0.055, b: 0.085, a: 1}
+    - _HorizonColor: {r: 0.045, g: 0.32, b: 0.38, a: 1}
+    - _SunColor: {r: 0.76, g: 0.98, b: 0.96, a: 1}
+    - _SunDirection: {r: 0.24, g: 0.94, b: -0.22, a: 0}
+    - _TopColor: {r: 0.24, g: 0.64, b: 0.68, a: 1}
+    - _WindowEdge: {r: 0.54, g: 0.90, b: 0.88, a: 1}
+    - _WindowZenith: {r: 0.32, g: 0.72, b: 0.78, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

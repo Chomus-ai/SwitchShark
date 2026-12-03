@@ -236,7 +236,8 @@ public class SimpleFishSwim : MonoBehaviour
             if (player != null)
             {
                 float d2 = (pos - player.position).sqrMagnitude;
-                int tier = d2 <= LodAnimDistSq ? 0 : d2 <= LodCullDistSq ? 1 : 2;
+                float multSq = AdaptiveGraphicsProfile.LodDistanceMultiplier * AdaptiveGraphicsProfile.LodDistanceMultiplier;
+                int tier = d2 <= LodAnimDistSq * multSq ? 0 : d2 <= LodCullDistSq * multSq ? 1 : 2;
                 ApplyLodTier(tier);
             }
             else

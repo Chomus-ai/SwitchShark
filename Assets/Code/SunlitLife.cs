@@ -128,7 +128,8 @@ public class SunlitLife : MonoBehaviour
             {
                 a.nextLodCheck = now + 0.30f;
                 float d2 = (a.t.position - playerPos).sqrMagnitude;
-                int tier = d2 <= SunlitAnimDistSq ? 0 : d2 <= SunlitCullDistSq ? 1 : 2;
+                float multSq = AdaptiveGraphicsProfile.LodDistanceMultiplier * AdaptiveGraphicsProfile.LodDistanceMultiplier;
+                int tier = d2 <= SunlitAnimDistSq * multSq ? 0 : d2 <= SunlitCullDistSq * multSq ? 1 : 2;
                 if (tier != a.lodTier)
                 {
                     a.lodTier = tier;

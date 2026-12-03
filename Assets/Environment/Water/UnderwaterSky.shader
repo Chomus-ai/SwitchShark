@@ -78,6 +78,14 @@ Shader "SwitchShark/Underwater Sky"
                 float sun = saturate(dot(d, sunDir));
                 col += _SunColor.rgb * pow(sun, _SunSize) * _SunIntensity * up;
 
+                // Subtle volumetric crepuscular light curtains radiating downward from the surface sun/moon
+                float rayTime = _Time.y * _RippleSpeed * 0.55;
+                float azim = atan2(d.x, d.z);
+                float shafts = sin(azim * 7.0 + rayTime * 0.7) * 0.5 + 0.5;
+                shafts *= sin(azim * 13.0 - rayTime * 0.55 + d.y * 2.5) * 0.5 + 0.5;
+                float shaftMask = pow(saturate(d.y * 0.85 + 0.25), 1.6) * (0.35 + 0.65 * pow(sun, 2.0));
+                col += _SunColor.rgb * shafts * shaftMask * _SunIntensity * 0.42;
+
                 // Snell's window: sky seen through the surface, wobbling with the waves.
                 if (_WindowStrength > 0.001 && d.y > 0.01)
                 {
