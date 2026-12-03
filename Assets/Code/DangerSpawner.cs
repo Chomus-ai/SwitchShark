@@ -17,10 +17,10 @@ using UnityEngine;
 public class DangerSpawner : MonoBehaviour
 {
     [Header("Predator")]
-    [Tooltip("Base deep predators on day 1 (scales up to 11 to match twilight challenge).")]
-    [SerializeField, Min(0)] private int baseDeepPredators = 7;
+    [Tooltip("Base deep predators on day 1 (scales up to 12 to match twilight challenge).")]
+    [SerializeField, Min(0)] private int baseDeepPredators = 8;
     [Tooltip("Base twilight sight hunters on day 1 (more join as difficulty rises).")]
-    [SerializeField, Min(0)] private int baseTwilightHunters = 7;
+    [SerializeField, Min(0)] private int baseTwilightHunters = 9;
     [Tooltip("Attack grace after a run starts (Day 1 -> max difficulty) for deep predators.")]
     [SerializeField] private Vector2 deepGraceRange = new Vector2(6f, 2f);
     [Tooltip("Attack grace after a run starts (Day 1 -> max difficulty) for twilight hunters.")]
@@ -55,9 +55,9 @@ public class DangerSpawner : MonoBehaviour
              "swordfish, tuna, mako...), or else the main Predator Prefab (the big shark).")]
     [SerializeField] private List<GameObject> hunterPrefabs = new List<GameObject>();
     [Tooltip("How far a hunter sees the lantern shark on a dark night (new moon: darkness protects the lantern shark).")]
-    [SerializeField] private float hunterNightSight = 13f;
+    [SerializeField] private float hunterNightSight = 19f;
     [Tooltip("How far a hunter sees on a full-moon night (GameManager.MoonLight).")]
-    [SerializeField] private float hunterMoonSight = 26f;
+    [SerializeField] private float hunterMoonSight = 34f;
     [Tooltip("How far a hunter sees at night near the surface: the sunlit zone is brighter even at night (moon, stars).")]
     [SerializeField] private float hunterSurfaceNightSight = 32f;
     [Tooltip("How far a hunter sees the lantern shark in full daylight.")]
@@ -130,6 +130,9 @@ public class DangerSpawner : MonoBehaviour
         public float stingRadius;
         public Vector3 home;
         public float driftSeed;
+        public Renderer[] renderers;
+        public Animator[] animators;
+        public bool visible = true;
     }
 
     private GameManager gm;
@@ -762,10 +765,16 @@ public class DangerSpawner : MonoBehaviour
             if (p.creature != null) p.creature.SetUrgency(urgency);
 
             // The red glow throbs while chasing, pulses gently while searching, and dims during recovery.
+            // Distance-cull predator point lights beyond 74m (hidden behind underwater fog) for 120 FPS.
             if (p.glow != null)
-                p.glow.intensity = p.glowBase * (p.mode == Mode.Chase ? 1.7f + 0.7f * Mathf.Sin(Time.time * 10f)
-                                                : p.mode == Mode.Search ? 1.15f + 0.3f * Mathf.Sin(Time.time * 5f)
-                                                : p.mode == Mode.Leave ? 0.5f : 1f);
+            {
+                bool lightOn = dist <= 74f;
+                if (p.glow.enabled != lightOn) p.glow.enabled = lightOn;
+                if (lightOn)
+                    p.glow.intensity = p.glowBase * (p.mode == Mode.Chase ? 1.7f + 0.7f * Mathf.Sin(Time.time * 10f)
+                                                    : p.mode == Mode.Search ? 1.15f + 0.3f * Mathf.Sin(Time.time * 5f)
+                                                    : p.mode == Mode.Leave ? 0.5f : 1f);
+            }
 
             // Threat for the HUD screen border:
             //   Chase  -> urgent racing red border (stronger as jaws close in)
@@ -788,6 +797,24 @@ public class DangerSpawner : MonoBehaviour
 
     private void PickPatrolTarget(Predator predator)
     {
+        // Bias ~65% of patrol waypoints to a loose ring (34-80 m) around the shark's current region
+        // so players regularly encounter & outplay predator stealth cones instead of an empty 400x400m ocean.
+        if (sharkT != null && Random.value < 0.65f)
+        {
+            HabitatBand(predator.hunter, out float bottom, out float top);
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float dist = Random.Range(34f, 80f);
+            Vector3 candidate = new Vector3(
+                sharkT.position.x + Mathf.Cos(angle) * dist,
+                Random.Range(bottom, top),
+                sharkT.position.z + Mathf.Sin(angle) * dist);
+            if (ClampToHabitat(candidate, bottom, top, 1.5f, out Vector3 valid))
+            {
+                predator.patrolTarget = valid;
+                predator.nextPatrolTargetTime = Time.time + Random.Range(12f, 20f);
+                return;
+            }
+        }
         if (SampleHabitat(predator.hunter, -1, 1, out Vector3 waypoint)) predator.patrolTarget = waypoint;
         predator.nextPatrolTargetTime = Time.time + Random.Range(14f, 25f);
     }
@@ -805,6 +832,17 @@ public class DangerSpawner : MonoBehaviour
         if (length > 0.01f) go.transform.localScale *= sharkLength * jellySizeVsShark / length;
         // This owner applies the same gentle drift while keeping it inside the ocean and above terrain.
         foreach (JellyDrift drift in go.GetComponentsInChildren<JellyDrift>()) drift.enabled = false;
+        Renderer[] rends = go.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            if (rends[i] == null) continue;
+            rends[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rends[i].receiveShadows = false;
+            if (rends[i] is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+        }
+        Animator[] anims = go.GetComponentsInChildren<Animator>(true);
+        for (int i = 0; i < anims.Length; i++)
+            if (anims[i] != null) anims[i].cullingMode = AnimatorCullingMode.CullCompletely;
 
         jellies.Add(new Jelly
         {
@@ -812,6 +850,9 @@ public class DangerSpawner : MonoBehaviour
             stingRadius = Mathf.Max(1.2f, sharkLength * (0.35f + jellySizeVsShark * 0.6f)),
             home = pos,
             driftSeed = Random.Range(0f, 100f),
+            renderers = rends,
+            animators = anims,
+            visible = true,
         });
         return true;
     }
@@ -819,10 +860,27 @@ public class DangerSpawner : MonoBehaviour
     private void UpdateJellies(bool canHurt)
     {
         ObstacleThreat = 0f;
+        const float cullDistSq = 68f * 68f;
+        Vector3 sharkPos = sharkT.position;
         for (int i = jellies.Count - 1; i >= 0; i--)
         {
             Jelly j = jellies[i];
             if (j.t == null) { jellies.RemoveAt(i); continue; }
+
+            // Fog-distance cull far jellies (invisible beyond ~68m) to keep frame times at 120 FPS.
+            float homeDistSq = (j.home - sharkPos).sqrMagnitude;
+            bool shouldShow = homeDistSq <= cullDistSq;
+            if (shouldShow != j.visible)
+            {
+                j.visible = shouldShow;
+                if (j.renderers != null)
+                    for (int r = 0; r < j.renderers.Length; r++)
+                        if (j.renderers[r] != null) j.renderers[r].enabled = shouldShow;
+                if (j.animators != null)
+                    for (int a = 0; a < j.animators.Length; a++)
+                        if (j.animators[a] != null) j.animators[a].enabled = shouldShow;
+            }
+            if (!shouldShow) continue;
 
             float t = Time.time * .03f + j.driftSeed;
             Vector3 drift = j.home + new Vector3(
@@ -831,14 +889,18 @@ public class DangerSpawner : MonoBehaviour
                 (Mathf.PerlinNoise(j.driftSeed, t) - .5f) * 8f);
             j.t.position = ClampToHabitat(drift, OceanZones.SeabedY + 2f, JellyCeiling, 1.5f, out Vector3 valid) ? valid : j.home;
             j.t.Rotate(0f, 6f * Time.deltaTime * Mathf.Sin(t), 0f, Space.World);
-            Vector3 toJelly = j.t.position - sharkT.position;
-            if (canHurt && toJelly.magnitude < j.stingRadius)
+            Vector3 toJelly = j.t.position - sharkPos;
+            float distSq = toJelly.sqrMagnitude;
+            if (canHurt && distSq < j.stingRadius * j.stingRadius)
                 shark.Hit(j.t.position, "jellyfish");
 
             // Threat for the HUD's orange screen edges: rises as the shark nears the sting range.
-            if (canHurt)
+            if (canHurt && distSq < j.stingRadius * j.stingRadius * 16f)
+            {
+                float dist = Mathf.Sqrt(distSq);
                 ObstacleThreat = Mathf.Max(ObstacleThreat,
-                    Mathf.Clamp01(1f - (toJelly.magnitude - j.stingRadius) / (j.stingRadius * 2.5f)));
+                    Mathf.Clamp01(1f - (dist - j.stingRadius) / (j.stingRadius * 2.5f)));
+            }
         }
     }
 

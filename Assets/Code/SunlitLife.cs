@@ -26,6 +26,11 @@ public class SunlitLife : MonoBehaviour
     {
         public Transform t;
         public CreatureAnimator anim;
+        public Renderer[] renderers;
+        public Animator[] animators;
+        public int lodTier = -1;
+        public float nextLodCheck;
+        public float pendingDt;
         public bool reef, avoiding, alive = true;
         public int trophic; // 0 = gentle giant, 2 = small reef prey, 3 = mid carnivore
         public MarineLifeCatalog.ActivityCycle cycle;
@@ -35,6 +40,9 @@ public class SunlitLife : MonoBehaviour
         public float fleeYaw;
         public Animal huntTarget;
     }
+
+    private const float SunlitAnimDistSq = 55f * 55f;
+    private const float SunlitCullDistSq = 108f * 108f;
 
     private GameManager gm;
     private Transform parent;
@@ -49,8 +57,9 @@ public class SunlitLife : MonoBehaviour
 
     public int OpenWaterCount { get; private set; }
     public int ReefCount { get; private set; }
-    public int OpenWaterTarget => Mathf.Max(0, maxOpenWater);
-    public int ReefTarget => Mathf.Max(0, maxReef);
+    // Cap sunlit scenery counts for 120 FPS while keeping the sunlit canopy lush overhead.
+    public int OpenWaterTarget => Mathf.Min(Mathf.Max(0, maxOpenWater), 80);
+    public int ReefTarget => Mathf.Min(Mathf.Max(0, maxReef), 80);
 
     private static float SunlitTopOfTwilight => OceanZones.TwilightTopY;   // above the lantern shark's ceiling
 
@@ -95,6 +104,9 @@ public class SunlitLife : MonoBehaviour
         float dt = Time.deltaTime;
         float now = Time.time;
         bool frozen = OceanEcosystem.WorldFrozen;
+        Transform playerT = OceanEcosystem.Player;
+        Vector3 playerPos = playerT != null ? playerT.position : Vector3.zero;
+        bool hasPlayer = playerT != null;
         OpenWaterCount = ReefCount = 0;
         for (int i = animals.Count - 1; i >= 0; i--)
         {
@@ -110,13 +122,44 @@ public class SunlitLife : MonoBehaviour
                 animals.RemoveAt(i);
                 continue;
             }
-            if (!frozen && !Swim(a, dt, now))
+
+            // 3-tier distance LOD & fog culling for sunlit canopy life
+            if (hasPlayer && now >= a.nextLodCheck)
             {
-                if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
-                OceanEcosystem.UnregisterSolidBody(a.t);
-                Destroy(a.t.gameObject);
-                animals.RemoveAt(i);
-                continue;
+                a.nextLodCheck = now + 0.30f;
+                float d2 = (a.t.position - playerPos).sqrMagnitude;
+                int tier = d2 <= SunlitAnimDistSq ? 0 : d2 <= SunlitCullDistSq ? 1 : 2;
+                if (tier != a.lodTier)
+                {
+                    a.lodTier = tier;
+                    bool renderOn = tier < 2;
+                    bool animOn = tier == 0;
+                    if (a.renderers != null)
+                        for (int r = 0; r < a.renderers.Length; r++)
+                            if (a.renderers[r] != null) a.renderers[r].enabled = renderOn;
+                    if (a.animators != null)
+                        for (int an = 0; an < a.animators.Length; an++)
+                            if (a.animators[an] != null) a.animators[an].enabled = animOn;
+                }
+            }
+
+            if (!frozen)
+            {
+                a.pendingDt += dt;
+                bool tickNow = a.lodTier <= 0 || (a.lodTier == 1 && a.pendingDt >= 0.09f) || (a.lodTier == 2 && a.pendingDt >= 0.38f);
+                if (tickNow)
+                {
+                    float stepDt = a.pendingDt;
+                    a.pendingDt = 0f;
+                    if (!Swim(a, stepDt, now))
+                    {
+                        if (a.trophic == 3) OceanEcosystem.UnregisterAmbientHunter(a.t);
+                        OceanEcosystem.UnregisterSolidBody(a.t);
+                        Destroy(a.t.gameObject);
+                        animals.RemoveAt(i);
+                        continue;
+                    }
+                }
             }
             if (a.reef) ReefCount++; else OpenWaterCount++;
         }
@@ -185,10 +228,20 @@ public class SunlitLife : MonoBehaviour
         foreach (Collider c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
         foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
         foreach (Edible e in go.GetComponentsInChildren<Edible>()) e.IsFood = false;
-        foreach (Animator anim in go.GetComponentsInChildren<Animator>(true))
-            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+        Animator[] anims = go.GetComponentsInChildren<Animator>(true);
+        for (int i = 0; i < anims.Length; i++)
+            if (anims[i] != null) anims[i].cullingMode = AnimatorCullingMode.CullCompletely;
+        Renderer[] rends = go.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            Renderer r = rends[i];
+            if (r == null) continue;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+        }
         CreatureAnimator creatureAnim = go.GetComponentInChildren<CreatureAnimator>();
-        if (creatureAnim == null && go.GetComponentInChildren<Animator>() != null)
+        if (creatureAnim == null && anims.Length > 0)
             creatureAnim = go.AddComponent<CreatureAnimator>();
 
         float length = MeshMeasure.Length(go);
@@ -203,7 +256,9 @@ public class SunlitLife : MonoBehaviour
 
         animals.Add(new Animal
         {
-            t = go.transform, anim = creatureAnim, reef = isReef, size = size, trophic = info.trophic, cycle = info.cycle,
+            t = go.transform, anim = creatureAnim, renderers = rends, animators = anims,
+            nextLodCheck = Time.time + Random.Range(0f, 0.30f),
+            reef = isReef, size = size, trophic = info.trophic, cycle = info.cycle,
             speed = info.speed * Random.Range(0.85f, 1.15f),
             senseRadius = info.senseRadius,
             sightHalfAngle = info.sightHalfAngle > 1f ? info.sightHalfAngle : OceanEcosystem.FishSightHalfAngle,

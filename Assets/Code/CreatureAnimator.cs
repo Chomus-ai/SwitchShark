@@ -39,6 +39,8 @@ public class CreatureAnimator : MonoBehaviour
     private void Awake()
     {
         animator = GetComponentInChildren<Animator>();
+        // Keep Update() disabled unless the brief procedural bite-pulse fallback is actively running.
+        enabled = false;
     }
 
     private void OnEnable()
@@ -51,6 +53,7 @@ public class CreatureAnimator : MonoBehaviour
 
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (animator == null || animator.runtimeAnimatorController == null) return;
+        animator.cullingMode = AnimatorCullingMode.CullCompletely;
 
         swimHash = FirstState(swimStates);
         fastSwimHash = FirstState(fastSwimStates);
@@ -141,15 +144,21 @@ public class CreatureAnimator : MonoBehaviour
             hasRestScale = true;
         }
         biteFallbackTimer = 0.28f;
+        enabled = true;
     }
 
     private void Update()
     {
-        if (biteFallbackTimer <= 0f || !hasRestScale) return;
+        if (biteFallbackTimer <= 0f || !hasRestScale)
+        {
+            enabled = false;
+            return;
+        }
         biteFallbackTimer -= Time.deltaTime;
         if (biteFallbackTimer <= 0f)
         {
             transform.localScale = restScale;
+            enabled = false;
             return;
         }
         float t = 1f - biteFallbackTimer / 0.28f;

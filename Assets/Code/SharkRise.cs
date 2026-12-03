@@ -42,7 +42,7 @@ public class SharkRise : MonoBehaviour
 
     [Header("Steering (tilt left/right, or A / D)")]
     [Tooltip("Degrees per second at full tilt.")]
-    [SerializeField] private float turnSpeed = 60f;
+    [SerializeField] private float turnSpeed = 72f;
     [Tooltip("Seconds of smoothing on steering. Hides jitter from pressing the button while tilting.")]
     [SerializeField] private float turnSmoothing = 0.15f;
 
@@ -80,7 +80,7 @@ public class SharkRise : MonoBehaviour
     [Header("Health (hurt by dangers, healed by eating)")]
     [SerializeField] private float maxHealth = 100f;
     [SerializeField] private float jellyfishDamage = 10f;
-    [SerializeField] private float predatorDamage = 10f;
+    [SerializeField] private float predatorDamage = 15f;
     [Tooltip("Health per prey at starting size. Growth reduces this by base food target / current target, so the required daily meals restore the same total HP.")]
     [SerializeField] private float healPerPrey = 10f;
     [Tooltip("Old rule, off by default: lose health above the deep sea by day. Instead, sight-hunting " +
@@ -146,7 +146,8 @@ public class SharkRise : MonoBehaviour
 
     /// <summary>
     /// True while the shark is in the deep sea: at or below home depth (the midnight / twilight
-    /// boundary), or close to the seafloor where rocks rise above that depth.
+    /// boundary), or close to the seafloor within the Midnight/lower-Twilight margin (tall seamounts
+    /// poking up into upper Twilight never falsely count as "deep sea").
     /// </summary>
     public bool IsInDeep
     {
@@ -154,6 +155,7 @@ public class SharkRise : MonoBehaviour
         {
             Vector3 p = transform.position;
             if (p.y <= HomeY + daylightMargin) return true;
+            if (p.y > OceanZones.MidnightTopY + 8f) return false;
             Terrain terrain = Terrain.activeTerrain;
             return terrain != null && p.y - (terrain.SampleHeight(p) + terrain.transform.position.y) <= homeClearance;
         }
@@ -530,10 +532,9 @@ public class SharkRise : MonoBehaviour
             smoothedTurn = Mathf.MoveTowards(smoothedTurn, 0f, 3f * dt);
 
             Vector3 s = transform.position + (HorizontalForward() * CurrentSpeed + knockVelocity) * dt;
-            s = OceanEcosystem.ResolveSolidCollisions(s, sharkBodyRadius, transform);
-            s.y = Mathf.Max(seabedY, s.y);
-            transform.position = s;
+            transform.position = ConstrainSwimPosition(s);
             knockVelocity = Vector3.MoveTowards(knockVelocity, Vector3.zero, knockbackSpeed * 1.5f * dt);
+            UpdateDaylightExposure(dt);
             UpdateVisual(smoothedTurn);
             return;
         }

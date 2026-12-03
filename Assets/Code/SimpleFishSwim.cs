@@ -34,11 +34,21 @@ public class SimpleFishSwim : MonoBehaviour
     [SerializeField] private float terrainClearance = 0.5f;
 
     [Header("Smart AI (evasion & opportunistic hunting)")]
-    [SerializeField] private float fleeBurstMultiplier = 2.4f;
-    [SerializeField] private float fleeKickoffMultiplier = 3.0f;
-    [SerializeField] private float minFleeSpeed = 4.7f;
-    [SerializeField] private float maxFleeSpeed = 5.8f;
+    [SerializeField] private float fleeBurstMultiplier = 2.2f;
+    [SerializeField] private float fleeKickoffMultiplier = 2.6f;
+    [SerializeField] private float minFleeSpeed = 4.1f;
+    [SerializeField] private float maxFleeSpeed = 5.1f;
     [SerializeField] private float chaseBurstMultiplier = 1.85f;
+
+    // 3-tier distance LOD & underwater fog culling (keeps 120 FPS even with hundreds of swimming creatures).
+    private const float LodAnimDistSq = 32f * 32f;
+    private const float LodCullDistSq = 64f * 64f;
+    private const float TwilightSafeTerrainY = 48f;
+    private Renderer[] cachedRenderers;
+    private Animator[] cachedAnimators;
+    private int currentLodTier = -1;
+    private float nextLodCheckTime;
+    private float pendingDt;
 
     private bool initialised;
     private float baseYaw;
@@ -79,6 +89,44 @@ public class SimpleFishSwim : MonoBehaviour
         creatureAnim = GetComponentInChildren<CreatureAnimator>();
         if (creatureAnim == null && GetComponentInChildren<Animator>() != null)
             creatureAnim = gameObject.AddComponent<CreatureAnimator>();
+        CacheVisuals();
+    }
+
+    private void CacheVisuals()
+    {
+        cachedRenderers = GetComponentsInChildren<Renderer>(true);
+        cachedAnimators = GetComponentsInChildren<Animator>(true);
+        for (int i = 0; i < cachedRenderers.Length; i++)
+        {
+            Renderer r = cachedRenderers[i];
+            if (r == null) continue;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+        }
+        for (int i = 0; i < cachedAnimators.Length; i++)
+        {
+            if (cachedAnimators[i] != null)
+                cachedAnimators[i].cullingMode = AnimatorCullingMode.CullCompletely;
+        }
+    }
+
+    private void ApplyLodTier(int tier)
+    {
+        if (tier == currentLodTier) return;
+        currentLodTier = tier;
+        bool renderOn = tier < 2;
+        bool animOn = tier == 0;
+        if (cachedRenderers != null)
+        {
+            for (int i = 0; i < cachedRenderers.Length; i++)
+                if (cachedRenderers[i] != null) cachedRenderers[i].enabled = renderOn;
+        }
+        if (cachedAnimators != null)
+        {
+            for (int i = 0; i < cachedAnimators.Length; i++)
+                if (cachedAnimators[i] != null) cachedAnimators[i].enabled = animOn;
+        }
     }
 
     private void OnEnable()
@@ -103,6 +151,11 @@ public class SimpleFishSwim : MonoBehaviour
         nextSenseTime = Time.time + Random.Range(0.05f, 0.25f);
         currentSpeedMultiplier = 1f;
         currentPitch = 0f;
+        pendingDt = 0f;
+        currentLodTier = -1;
+        nextLodCheckTime = Time.time + Random.Range(0f, 0.25f);
+        if (cachedRenderers == null) CacheVisuals();
+        ApplyLodTier(0);
     }
 
     private void OnDisable()
@@ -172,16 +225,39 @@ public class SimpleFishSwim : MonoBehaviour
         if (!initialised) Init();
         if (OceanEcosystem.WorldFrozen) return;
 
-        float dt = Time.deltaTime;
         float now = Time.time;
-        float t = now + phase;
         Vector3 pos = transform.position;
 
-        if (now >= nextSenseTime)
+        // Distance-based LOD & fog culling (checked staggered at 4 Hz per fish)
+        if (now >= nextLodCheckTime)
+        {
+            nextLodCheckTime = now + 0.25f;
+            Transform player = OceanEcosystem.Player;
+            if (player != null)
+            {
+                float d2 = (pos - player.position).sqrMagnitude;
+                int tier = d2 <= LodAnimDistSq ? 0 : d2 <= LodCullDistSq ? 1 : 2;
+                ApplyLodTier(tier);
+            }
+            else
+            {
+                ApplyLodTier(0);
+            }
+        }
+
+        // Throttle off-distance simulation (Tier 1: ~15 Hz, Tier 2 hidden in fog: ~4 Hz) while preserving travel speed
+        pendingDt += Time.deltaTime;
+        if (currentLodTier == 2 && pendingDt < 0.24f) return;
+        if (currentLodTier == 1 && pendingDt < 0.065f) return;
+        float dt = pendingDt;
+        pendingDt = 0f;
+        float t = now + phase;
+
+        if (currentLodTier < 2 && now >= nextSenseTime)
         {
             SenseEcosystem(pos, now);
-            bool closeToPlayer = OceanEcosystem.IsNearPlayer(pos, 32f);
-            nextSenseTime = now + (now < fleeUntil || now < cautiousUntil || huntTarget != null ? 0.09f : closeToPlayer ? 0.11f : 0.25f);
+            bool closeToPlayer = currentLodTier == 0;
+            nextSenseTime = now + (now < fleeUntil || now < cautiousUntil || huntTarget != null ? 0.09f : closeToPlayer ? 0.12f : 0.30f);
         }
 
         // Priority 1: Flee smoothly along an angled escape path with natural turn-banking (faster than relaxed cruise!).
@@ -206,7 +282,7 @@ public class SimpleFishSwim : MonoBehaviour
 
             float prevYaw = baseYaw;
             float fleeYaw = Mathf.Atan2(fleeDir.x, fleeDir.z) * Mathf.Rad2Deg;
-            baseYaw = Mathf.MoveTowardsAngle(baseYaw, fleeYaw, 380f * dt);
+            baseYaw = Mathf.MoveTowardsAngle(baseYaw, fleeYaw, 215f * dt);
             float yawRate = dt > 0.0001f ? Mathf.DeltaAngle(prevYaw, baseYaw) / dt : 0f;
             float bankRoll = Mathf.Clamp(-yawRate * 0.14f, -24f, 24f);
 
@@ -425,7 +501,7 @@ public class SimpleFishSwim : MonoBehaviour
         Vector3 moveDir = animUrgency > 0.5f ? (travel * Vector3.forward) : transform.forward;
         transform.position += moveDir * (speed * currentSpeedMultiplier) * dt;
 
-        if (avoidTerrain && terrain != null)
+        if (avoidTerrain && terrain != null && transform.position.y < TwilightSafeTerrainY)
         {
             Vector3 p = transform.position;
             float floorY = terrain.SampleHeight(p) + terrain.transform.position.y + terrainClearance;

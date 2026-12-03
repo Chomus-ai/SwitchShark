@@ -141,6 +141,7 @@ public class FishSpawner : MonoBehaviour
     private readonly Plane[] retirementFrustum = new Plane[6];
     private readonly List<Renderer> retirementRenderers = new List<Renderer>();
     private readonly Dictionary<Material, Material> preyHighlightMaterials = new Dictionary<Material, Material>();
+    private readonly Dictionary<Material, Material> consolidatedPreyMaterials = new Dictionary<Material, Material>();
     private readonly HashSet<Material> generatedPreyMaterials = new HashSet<Material>();
     private Material preyEdgeMaterial;
     private float sharkLength = 1f;
@@ -217,6 +218,7 @@ public class FishSpawner : MonoBehaviour
             if (m != null) Destroy(m);
         generatedPreyMaterials.Clear();
         preyHighlightMaterials.Clear();
+        consolidatedPreyMaterials.Clear();
         if (preyEdgeMaterial != null) Destroy(preyEdgeMaterial);
     }
 
@@ -275,20 +277,25 @@ public class FishSpawner : MonoBehaviour
     public float DeepPreyMeanInterval => deepRecoveryActive ? Mathf.Max(1f, deepRecoveryInterval) : Mathf.Max(1f, deepPreyInterval);
     public bool IsSeeding => seeding;
 
+    // Cap runtime populations for 120 FPS performance while keeping nearby playable water dense and lively.
+    private int EffectiveMaxAlive => Mathf.Min(Mathf.Max(0, maxAlive), 420);
+    private int EffectiveDeepPreyMax => Mathf.Min(Mathf.Max(0, deepPreyMax), 65);
+    private int EffectiveDeepLifeMax => Mathf.Min(Mathf.Max(0, deepLifeMax), 90);
+
     // Both population targets and refill rates respond to the game's scarcity progression.
     private int Abundant(int count) =>
         Mathf.Max(0, Mathf.RoundToInt(Mathf.Max(0, count) * Abundance));
 
     /// <summary>Prey in the feeding zone (the most food), the same at every hour.</summary>
-    public int TopPreyTarget => preyUp ? Abundant(maxAlive) : 0;
+    public int TopPreyTarget => preyUp ? Abundant(EffectiveMaxAlive) : 0;
 
     /// <summary>
     /// Some prey in the middle water, at every hour: a riskier second chance on the hunters' patrol band.
     /// </summary>
     public int MiddlePreyTarget =>
-        !preyUp ? 0 : Mathf.Max(0, Mathf.RoundToInt(Mathf.Max(0, maxAlive) * Mathf.Clamp01(middlePreyFraction) * Abundance));
-    public int DeepPreyTarget => preyUp ? Mathf.Max(0, deepPreyMax) : 0;
-    public int ResidentTarget => preyUp && deepLife ? Mathf.Max(0, deepLifeMax) : 0;
+        !preyUp ? 0 : Mathf.Max(0, Mathf.RoundToInt(EffectiveMaxAlive * Mathf.Clamp01(middlePreyFraction) * Abundance));
+    public int DeepPreyTarget => preyUp ? EffectiveDeepPreyMax : 0;
+    public int ResidentTarget => preyUp && deepLife ? EffectiveDeepLifeMax : 0;
     public int TopPreyCount => Count(Kind.Top);
     public int MiddlePreyCount => Count(Kind.Middle);
     public int DeepPreyCount => Count(Kind.Deep);
@@ -441,13 +448,13 @@ public class FishSpawner : MonoBehaviour
 
     private int Count(Kind kind)
     {
-        int count = 0;
-        foreach (GameObject f in alive)
+        switch (kind)
         {
-            if (f == null || !f.activeInHierarchy) continue;
-            if (KindOf(f) == kind) count++;
+            case Kind.Top: return topPrey.Count;
+            case Kind.Middle: return middlePrey.Count;
+            case Kind.Deep: return deepPrey.Count;
+            default: return residentBands.Count;
         }
-        return count;
     }
 
     private bool Spawn(Kind kind)
@@ -517,7 +524,7 @@ public class FishSpawner : MonoBehaviour
                 OceanEcosystem.RegisterSolidBody(fish.transform, MeshMeasure.Length(fish), wideBody: false);
             }
             foreach (Animator anim in fish.GetComponentsInChildren<Animator>(true))
-                anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                anim.cullingMode = AnimatorCullingMode.CullCompletely;
             ApplyPreyHighlight(fish, prey);
 
             fishToPoolMap[fish] = pool;
@@ -559,7 +566,7 @@ public class FishSpawner : MonoBehaviour
         OceanEcosystem.UnregisterSolidBody(fish.transform);
         OceanEcosystem.RegisterPrey(edible);
         foreach (Animator anim in fish.GetComponentsInChildren<Animator>(true))
-            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            anim.cullingMode = AnimatorCullingMode.CullCompletely;
         ApplyPreyHighlight(fish, true);
 
         fishToPoolMap[fish] = pool;
@@ -788,12 +795,64 @@ public class FishSpawner : MonoBehaviour
         }
 
         Material rimMat = GetOrCreatePreyEdgeMaterial();
-        foreach (Renderer r in fish.GetComponentsInChildren<Renderer>(true))
+        Renderer[] renderers = fish.GetComponentsInChildren<Renderer>(true);
+        // High-submesh prefabs like Krill (56 separate materials!) skip the extra transparent rim pass
+        // and share a single instanced green-emissive material to avoid massive draw-call spikes.
+        bool heavyMultiMatPrefab = renderers.Length > 4;
+        if (!heavyMultiMatPrefab)
+        {
+            for (int ri = 0; ri < renderers.Length; ri++)
+            {
+                if (renderers[ri] != null && renderers[ri].sharedMaterials.Length > 4)
+                {
+                    heavyMultiMatPrefab = true;
+                    break;
+                }
+            }
+        }
+
+        Material consolidatedMat = null;
+        if (heavyMultiMatPrefab)
+        {
+            for (int ri = 0; ri < renderers.Length && consolidatedMat == null; ri++)
+            {
+                Renderer r = renderers[ri];
+                if (r == null || r.transform.name == PreyGlowName) continue;
+                Material[] mats = r.sharedMaterials;
+                for (int mi = 0; mi < mats.Length; mi++)
+                {
+                    if (mats[mi] != null && mats[mi] != rimMat)
+                    {
+                        consolidatedMat = GetOrCreatePreyMaterial(mats[mi], boostEmission: 2.2f);
+                        break;
+                    }
+                }
+            }
+        }
+
+        foreach (Renderer r in renderers)
         {
             if (r == null || r.transform.name == PreyGlowName) continue;
             if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
 
             Material[] shared = r.sharedMaterials;
+            if (heavyMultiMatPrefab && consolidatedMat != null)
+            {
+                bool alreadySame = true;
+                for (int i = 0; i < shared.Length; i++)
+                    if (shared[i] != consolidatedMat) { alreadySame = false; break; }
+                if (!alreadySame)
+                {
+                    var unified = new Material[shared.Length];
+                    for (int i = 0; i < unified.Length; i++) unified[i] = consolidatedMat;
+                    r.sharedMaterials = unified;
+                }
+                continue;
+            }
+
             bool hasRim = false;
             bool changed = false;
             for (int i = 0; i < shared.Length; i++)
@@ -860,21 +919,22 @@ public class FishSpawner : MonoBehaviour
         return preyEdgeMaterial;
     }
 
-    private Material GetOrCreatePreyMaterial(Material source)
+    private Material GetOrCreatePreyMaterial(Material source, float boostEmission = 1f)
     {
-        if (preyHighlightMaterials.TryGetValue(source, out Material cached) && cached != null)
+        var cache = boostEmission > 1.01f ? consolidatedPreyMaterials : preyHighlightMaterials;
+        if (cache.TryGetValue(source, out Material cached) && cached != null)
             return cached;
 
-        var copy = new Material(source) { name = source.name + " (PreyTint)" };
+        var copy = new Material(source) { name = source.name + (boostEmission > 1.01f ? " (PreyUnified)" : " (PreyTint)"), enableInstancing = true };
         if (copy.HasProperty("_EmissionColor"))
         {
             Color baseEmission = copy.IsKeywordEnabled("_EMISSION") ? copy.GetColor("_EmissionColor") : Color.black;
-            Color greenGlow = preyHighlightColor * preyEdgeTint;
+            Color greenGlow = preyHighlightColor * (preyEdgeTint * boostEmission);
             copy.EnableKeyword("_EMISSION");
             copy.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             copy.SetColor("_EmissionColor", baseEmission + greenGlow);
         }
-        preyHighlightMaterials[source] = copy;
+        cache[source] = copy;
         generatedPreyMaterials.Add(copy);
         return copy;
     }

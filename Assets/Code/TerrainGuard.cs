@@ -214,6 +214,17 @@ public class STerrainGuard : MonoBehaviour
             // Move up to the surface (minus the skin gap)...
             float travel = Mathf.Max(0f, hit.distance - skin);
             pos += direction * travel;
+            if (hit.distance <= skin * 0.5f)
+            {
+                // Already touching/penetrating a cliff face: nudge cleanly out along the normal so corners never wedge.
+                Vector3 push = hit.normal;
+                if (gameManager != null && pos.y >= gameManager.CeilingY - 0.6f && push.y > 0f)
+                {
+                    push.y = 0f;
+                    if (push.sqrMagnitude > 0.0001f) push.Normalize();
+                }
+                pos += push * (skin * 2.5f);
+            }
 
             // ...then slide the rest of the movement along the surface.
             Vector3 leftover = remaining - direction * travel;
@@ -232,7 +243,28 @@ public class STerrainGuard : MonoBehaviour
                             terrainMask, QueryTriggerInteraction.Ignore))
         {
             float minY = hit.point.y + groundClearance;
-            if (pos.y < minY) pos.y = minY;
+            if (pos.y < minY)
+            {
+                // Prevent pinching between a tall seamount peak and CeilingY (200 m limit):
+                // if lifting above the ground would hit the ceiling, deflect horizontally off the slope instead!
+                if (gameManager != null && minY > gameManager.CeilingY - 0.35f)
+                {
+                    Vector3 horizOut = new Vector3(hit.normal.x, 0f, hit.normal.z);
+                    if (horizOut.sqrMagnitude < 0.001f)
+                    {
+                        Vector3 back = lastPosition - pos;
+                        back.y = 0f;
+                        horizOut = back.sqrMagnitude > 0.001f ? back : -transform.forward;
+                    }
+                    horizOut.y = 0f;
+                    pos += horizOut.normalized * Mathf.Max(radius * 0.9f, minY - pos.y);
+                    pos.y = Mathf.Min(pos.y, gameManager.CeilingY);
+                }
+                else
+                {
+                    pos.y = minY;
+                }
+            }
         }
 
         return pos;

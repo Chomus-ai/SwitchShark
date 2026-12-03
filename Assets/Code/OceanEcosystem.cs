@@ -323,6 +323,15 @@ public static class OceanEcosystem
         Prey.Remove(edible);
     }
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticRegistries()
+    {
+        ClearAll();
+        Player = null;
+        WorldFrozen = false;
+        Daylight = 0f;
+    }
+
     public static void ClearAll()
     {
         Predators.Clear();

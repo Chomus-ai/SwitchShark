@@ -321,6 +321,9 @@ public class GameManager : MonoBehaviour
 
     private void Awake()
     {
+        // Prevent stale static creature/collider references from lingering across scene reloads.
+        OceanEcosystem.ClearAll();
+
         if (shark == null)
             Debug.LogError("GameManager: 'shark' is not assigned.", this);
 

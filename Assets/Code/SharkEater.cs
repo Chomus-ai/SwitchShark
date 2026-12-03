@@ -59,6 +59,8 @@ public class SharkEater : MonoBehaviour
     private SharkRise shark;
     private Material pelletMaterial;
     private float sharkLength = 1f;
+    private Vector3 prevMouthPos;
+    private bool hasPrevMouthPos;
 
     public int Score { get; private set; }
     /// <summary>Prey eaten tonight (since midnight).</summary>
@@ -242,30 +244,38 @@ public class SharkEater : MonoBehaviour
         Digested?.Invoke(grams, inDeep);
     }
 
-    /// <summary>Eats prey close in front of the mouth, so the player doesn't need a pixel-perfect hit.</summary>
+    /// <summary>Eats prey close in front of the mouth (swept from last frame so boosts or low FPS never tunnel past prey).</summary>
     private void BiteAssist()
     {
         Transform t = shark != null ? shark.transform : transform;
-        float radius = sharkLength * biteAssistVsShark;
+        float radius = sharkLength * Mathf.Max(biteAssistVsShark, 0.62f);
         Vector3 mouth = t.position + t.forward * sharkLength * 0.45f;
-        int n = Physics.OverlapSphereNonAlloc(mouth, radius, nearby, ~0, QueryTriggerInteraction.Collide);
+        Vector3 sweepFrom = hasPrevMouthPos && (mouth - prevMouthPos).sqrMagnitude < 25f * 25f ? prevMouthPos : mouth;
+        prevMouthPos = mouth;
+        hasPrevMouthPos = true;
+
+        int n = Physics.OverlapCapsuleNonAlloc(sweepFrom, mouth, radius, nearby, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
             Edible e = nearby[i] != null ? nearby[i].GetComponentInParent<Edible>() : null;
             if (e != null && !e.IsEaten && TryEat(e)) return;   // one bite per frame
         }
 
-        // Direct proximity fallback for prey with tiny or offset colliders (e.g. Firefly/Glass Squid).
-        float directRadius = Mathf.Max(radius, sharkLength * 0.65f);
+        // Direct swept-segment proximity fallback for prey with tiny or offset colliders (e.g. Firefly/Glass Squid).
+        float directRadius = Mathf.Max(radius, sharkLength * 0.72f);
         float directR2 = directRadius * directRadius;
-        float bodyR2 = (sharkLength * 0.55f) * (sharkLength * 0.55f);
+        float bodyR2 = (sharkLength * 0.58f) * (sharkLength * 0.58f);
+        Vector3 seg = mouth - sweepFrom;
+        float segLenSq = seg.sqrMagnitude;
         var preyList = OceanEcosystem.Prey;
         for (int i = preyList.Count - 1; i >= 0; i--)
         {
             Edible e = preyList[i];
             if (e == null || e.IsEaten || !e.IsFood || !e.gameObject.activeInHierarchy) continue;
             Vector3 p = e.transform.position;
-            if ((p - mouth).sqrMagnitude <= directR2 || (p - t.position).sqrMagnitude <= bodyR2)
+            float tSeg = segLenSq > 1e-5f ? Mathf.Clamp01(Vector3.Dot(p - sweepFrom, seg) / segLenSq) : 1f;
+            Vector3 closestMouth = sweepFrom + seg * tSeg;
+            if ((p - closestMouth).sqrMagnitude <= directR2 || (p - t.position).sqrMagnitude <= bodyR2)
             {
                 if (TryEat(e)) return;
             }

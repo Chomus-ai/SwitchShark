@@ -248,12 +248,15 @@ public partial class LoopHud : MonoBehaviour
         bool shipNoise = swimming && atmosphere != null && atmosphere.NoiseInterference01 > 0.30f;
 
         bool controllerLost = gm.InputProvider is PlayerInputProvider player && player.UsingHardware && !player.HardwareConnected;
-        bool alarm = hunting || searching || netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost;
         Fade(companionGroup, swimming ? 1f : 0f);
         clockGroup.alpha = bannerGroup.alpha = statusGroup.alpha = radarGroup.alpha = companionStats.alpha = 1f;
         if (navigationGroups != null) foreach (var group in navigationGroups) if (group != null) group.alpha = 1f;
+        bool snackBanner = state == GameState.Day && gm.InFeedingZone && !(gm.ClockHours < gm.FeedingStartHour && gm.ClockHours >= gm.FeedingStartHour - 1f);
+        bool showExposedDanger = exposed && !snackBanner;
+        bool alarm = hunting || searching || netTangled || inRadiation || inOil || showExposedDanger || shipNoise || sunlit || controllerLost;
         dangerGroup.alpha = swimming && alarm ? 1f : 0f;
-        factGroup.alpha = swimming && !alarm ? 1f : 0f;
+        // Hide rotating science tips during active swimming so visitors focus on live cues; facts stay on the Game Over card.
+        factGroup.alpha = 0f;
         if (state == GameState.Title && endGroup != null) endGroup.alpha = 0f;
         else Fade(endGroup, gameOver ? 1f : 0f);
 
@@ -270,20 +273,19 @@ public partial class LoopHud : MonoBehaviour
         {
             UpdateBanner(state);
             UpdateStatus();
-            UpdateFact(state);
             UpdateRadar();
             UpdateThreatFeedback(hunting, searching);
             bool hunter = dangers != null && dangers.HunterHunting;
-            if (hunting && hunter) dangerText.text = $"A HUNTER HAS SPOTTED YOU!  {DashHint()} and dive into the dark deep";
-            else if (hunting) dangerText.text = $"A BIGGER SHARK IS HUNTING YOU!  {DashHint()} and steer away";
-            else if (searching) dangerText.text = "PREDATOR SEARCHING NEARBY - stay out of its sweeping cone!";
-            else if (netTangled) dangerText.text = $"TANGLED IN GHOST NET!  {DashHint()} to rip free!";
-            else if (inRadiation) dangerText.text = "RADIATION ZONE!  Leaking waste drums nearby - swim clear!";
-            else if (inOil) dangerText.text = "LEAKING SHIPWRECK OIL!  Draining stamina - swim clear!";
-            else if (exposed) dangerText.text = "DAYLIGHT RISK-REWARD - 1.5x carbon & bonus heal, but hunters see far! Dive deep";
-            else if (shipNoise) dangerText.text = "SHIPPING NOISE ABOVE!  Cargo ship rumble scattering prey & sonar";
-            else if (sunlit) dangerText.text = "TOO BRIGHT ABOVE - lantern sharks stay out of the sunlit zone";
-            else if (controllerLost) dangerText.text = "CONTROLLER DISCONNECTED\nReconnect the Arduino to steer again.";
+            if (hunting && hunter) dangerText.text = $"HUNTER CHASING!  {DashHint()} & dive deep";
+            else if (hunting) dangerText.text = $"PREDATOR CHASING!  {DashHint()} & steer away";
+            else if (searching) dangerText.text = "PREDATOR SEARCHING — stay out of its cone";
+            else if (netTangled) dangerText.text = $"GHOST NET!  {DashHint()} to rip free";
+            else if (inRadiation) dangerText.text = "RADIATION ZONE — swim clear";
+            else if (inOil) dangerText.text = "OIL PLUME — draining stamina, swim clear";
+            else if (showExposedDanger) dangerText.text = "EXPOSED IN DAYLIGHT — dive deep";
+            else if (shipNoise) dangerText.text = "SHIPPING NOISE — prey scattering";
+            else if (sunlit) dangerText.text = "TOO BRIGHT — stay below sunlit zone";
+            else if (controllerLost) dangerText.text = "CONTROLLER DISCONNECTED\nReconnect Arduino to steer.";
             UpdateCompanion(netTangled || inRadiation || inOil || exposed || shipNoise || sunlit || controllerLost, hunting, searching);
         }
         if (!swimming) HideThreatFeedback();
@@ -319,67 +321,56 @@ public partial class LoopHud : MonoBehaviour
 
     private void UpdateBanner(GameState state)
     {
-        int eaten = eater != null ? eater.EatenCount : 0;
-        int needed = gm.PreyNeeded;
         bool firstDay = gm.DaysSurvived == 0;
-        string objective;
+        string objective = "";
+        // Food quota (X/Y) already lives inside the Lantern Shark body, clock/phase lives on the top line,
+        // and depth lives on the vertical gauge — keep the thought bubble to ONE crisp action cue + event flashes.
         switch (state)
         {
             case GameState.Rise:
-                bannerTitle.text = "THE DEEP SEA - SURVIVE THE CLIMB";
+                bannerTitle.text = "CLIMB TO FEEDING ZONE";
                 bannerTitle.color = Glow;
-                objective = firstDay
-                    ? $"STEP 1: Swim UP to Twilight ({Mathf.RoundToInt(gm.RiseProgress * 100f)}%) to hunt green prey  ·  dodge purple hazards"
-                    : $"Reach the feeding zone (Food {eaten}/{needed})  ·  {Mathf.RoundToInt(gm.RiseProgress * 100f)}%";
+                objective = firstDay ? "Swim UP to hunt green prey" : "";
                 break;
 
             case GameState.Eat:
                 bool full = eater != null && !eater.HasRoomForPrey;
                 bannerTitle.text = full
-                    ? $"STOMACH FULL - FOOD {eaten}/{needed} (DIVE DEEP)"
+                    ? "STOMACH FULL — DIVE DEEP"
                     : gm.AteEnough
-                    ? $"FEEDING ZONE - FOOD {eaten}/{needed} (SAFE)"
-                    : $"FEEDING ZONE - FOOD {eaten}/{needed}";
+                    ? "QUOTA MET — BONUS CARBON"
+                    : "HUNT GREEN PREY";
                 bannerTitle.color = full ? Full : Good;
-                objective = full ? $"Stomach full! Dive DEEP to store carbon  ·  dawn at {Hour(gm.DawnHour)}"
-                          : gm.AteEnough ? (firstDay
-                                ? $"STEP 3: Quota met! Eat more for bonus carbon, then dive DEEP by {Hour(gm.DawnHour)}"
-                                : $"Enough food for today - keep eating for more carbon  ·  dawn at {Hour(gm.DawnHour)}")
-                          : (firstDay
-                                ? $"STEP 2: Eat {Mathf.Max(0, needed - eaten)} glowing green prey (avoid pale plastic bags!) before {Hour(gm.DawnHour)}"
-                                : $"Eat {Mathf.Max(0, needed - eaten)} more prey by 18:00 to survive  ·  dawn at {Hour(gm.DawnHour)}");
+                objective = full ? "Dive deep to store carbon"
+                          : gm.AteEnough ? (firstDay ? "Eat more or dive before dawn" : "")
+                          : (firstDay ? "Avoid pale plastic bags" : "");
                 break;
 
             case GameState.Return:
-                bannerTitle.text = "DAWN - SWIM BACK TO THE DEEP";
-                bannerTitle.color = Warm;
-                objective = gm.NeedsDeepRecovery
-                    ? $"Food {eaten}/{needed} - need {gm.PreyShortfall} more by {Hour(gm.FoodDeadlineHour)}. Check deep vent/wreck oases!"
+                bannerTitle.text = gm.NeedsDeepRecovery
+                    ? "DAWN — CHECK DEEP OASES"
                     : shark != null && shark.IsInDeep
-                    ? $"Safe in the deep (Food {eaten}/{needed})  ·  digesting carbon  ·  daytime from {Hour(gm.ReturnDeadlineHour)}"
-                    : firstDay
-                    ? "STEP 3: Dawn is breaking! Dive DEEP into the Midnight Zone so your carbon locks away!"
-                    : "Day is coming - hunters see well in daylight. Get back to the dark deep!";
+                    ? "SAFE IN THE DEEP"
+                    : "DAWN — DIVE TO THE DEEP";
+                bannerTitle.color = Warm;
+                objective = gm.NeedsDeepRecovery ? "Forage vents & wrecks before dusk"
+                          : shark != null && shark.IsInDeep ? "Digesting carbon"
+                          : firstDay ? "Dive deep so carbon locks away" : "";
                 break;
 
             default: // Day - not feeding time
                 float h = gm.ClockHours, open = gm.FeedingStartHour;
-                bool soon = h < open && h >= open - 1f;   // the hour before feeding time
+                bool soon = h < open && h >= open - 1f;
                 bool snack = gm.InFeedingZone && !soon;
-                bannerTitle.text = snack ? $"DAYLIGHT DARE (1.5x CARBON) - FOOD {eaten}/{needed}" : gm.NeedsDeepRecovery ? $"STILL HUNGRY - FOOD {eaten}/{needed}" : soon ? "GET READY - NIGHT IS FALLING" : "DAYTIME - STAY IN THE DEEP";
+                bannerTitle.text = snack ? "DAYLIGHT DARE (1.5x CARBON)"
+                                 : gm.NeedsDeepRecovery ? "STILL HUNGRY — CHECK DEEP OASES"
+                                 : soon ? "NIGHT FALLING — GET READY"
+                                 : "STAY DEEP — DIGESTING";
                 bannerTitle.color = snack ? Danger : soon ? Glow : Warm;
-                objective = snack
-                    ? (gm.AteEnough ? "High-risk daylight catch = 1.5x carbon & bonus heal! Eat fast & dive deep!"
-                                    : $"Risky daylight hunt (1.5x carbon & bonus heal) - Food {eaten}/{needed} by 18:00")
-                    : shark != null && shark.IsExposed
-                    ? "Exposed in daylight! 1.5x carbon prey up here, or dive deep to hide from hunters!"
-                    : gm.NeedsDeepRecovery
-                    ? $"Food {eaten}/{needed} - forage deep vent/wreck oases, or dare a 1.5x daylight Twilight raid!"
-                    : shark != null && shark.AtDayWall
-                    ? $"The twilight zone opens at feeding time ({Hour(open)}) - wait in the deep"
-                    : firstDay && soon
-                    ? $"STEP 1: Night falls at {Hour(open)} — climb UP to Twilight to hunt glowing green prey!"
-                    : $"Digest carbon safely in deep oases, or dare Twilight for 1.5x bonus  ·  night at {Hour(open)}";
+                objective = snack ? "Hunters see far — eat fast & dive"
+                          : gm.NeedsDeepRecovery ? "Forage deep vents & wrecks"
+                          : soon && firstDay ? "Climb UP when night begins"
+                          : "";
                 break;
         }
 
@@ -432,7 +423,7 @@ public partial class LoopHud : MonoBehaviour
             if (surviveMarker != null)
                 surviveMarker.gameObject.SetActive(false);
         }
-        carbonLabel.text = $"CARBON STORED  <b>{Grams(gm.TotalCarbonGrams)}</b>";
+        carbonLabel.text = $"CARBON  <b>{Grams(gm.TotalCarbonGrams)}</b>";
 
         float dt = Time.unscaledDeltaTime * 3f;
         stomachPulse = Mathf.MoveTowards(stomachPulse, 0f, dt);

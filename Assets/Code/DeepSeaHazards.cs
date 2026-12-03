@@ -74,6 +74,10 @@ public class DeepSeaHazards : MonoBehaviour
     private Texture2D mistTexture;
     private Mesh poolDiscMesh, rockMesh, chimneyMesh;
     private bool built;
+    private Light[] allLights;
+    private ParticleSystem[] allParticles;
+    private Renderer[] allParticleRenderers;
+    private float nextFxCullTime;
 
     /// <summary>True for a moment right when the player is pushed by a brine waterfall current.</summary>
     public bool InBrineCurrent { get; private set; }
@@ -147,6 +151,12 @@ public class DeepSeaHazards : MonoBehaviour
         BuildBrineWaterfalls(rng, safeStart, midnightTop);
         BuildColdSeeps(rng, safeStart, midnightTop);
         BuildAbyssalSpires(rng, safeStart, midnightTop);
+
+        allLights = root.GetComponentsInChildren<Light>(true);
+        allParticles = root.GetComponentsInChildren<ParticleSystem>(true);
+        allParticleRenderers = new Renderer[allParticles.Length];
+        for (int i = 0; i < allParticles.Length; i++)
+            allParticleRenderers[i] = allParticles[i] != null ? allParticles[i].GetComponent<Renderer>() : null;
     }
 
     // ------------------------------------------------------------------ 1. Brine Pools
@@ -564,6 +574,37 @@ public class DeepSeaHazards : MonoBehaviour
         Vector3 sp = sharkT.position;
         float dt = Time.deltaTime;
         float cycleLen = seepDormantSeconds + seepWarningSeconds + seepEruptSeconds;
+
+        // Cull distant deep-sea point lights (~42) and particle emitters beyond underwater fog for 120 FPS.
+        if (Time.time >= nextFxCullTime)
+        {
+            nextFxCullTime = Time.time + 0.25f;
+            const float lightDistSq = 66f * 66f;
+            const float fxDistSq = 74f * 74f;
+            if (allLights != null)
+            {
+                for (int i = 0; i < allLights.Length; i++)
+                {
+                    Light l = allLights[i];
+                    if (l == null) continue;
+                    bool on = (l.transform.position - sp).sqrMagnitude <= lightDistSq;
+                    if (l.enabled != on) l.enabled = on;
+                }
+            }
+            if (allParticles != null)
+            {
+                for (int i = 0; i < allParticles.Length; i++)
+                {
+                    ParticleSystem ps = allParticles[i];
+                    if (ps == null) continue;
+                    bool on = (ps.transform.position - sp).sqrMagnitude <= fxDistSq;
+                    if (allParticleRenderers[i] != null && allParticleRenderers[i].enabled != on)
+                        allParticleRenderers[i].enabled = on;
+                    if (on) { if (!ps.isPlaying) ps.Play(true); }
+                    else { if (ps.isPlaying) ps.Pause(true); }
+                }
+            }
+        }
 
         // 1. Brine Pools (osmotic + anoxic shock when dipping beneath the halocline surface)
         for (int i = 0; i < pools.Count; i++)

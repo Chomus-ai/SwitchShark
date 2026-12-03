@@ -133,6 +133,10 @@ public class OceanPollutionHazards : MonoBehaviour
     private bool built;
 
     private float nextGeigerTime;
+    private ParticleSystem[] staticParticles;
+    private Renderer[] staticParticleRenderers;
+    private Light[] shipwreckLights;
+    private float nextFxCullTime;
 
     /// <summary>True while the lantern shark is caught inside a drifting ghost fishing net.</summary>
     public bool IsEntangledInNet { get; private set; }
@@ -248,6 +252,19 @@ public class OceanPollutionHazards : MonoBehaviour
         BuildRadioactiveSites(rng, safeStart, midnightTop);
         BuildSunkenMissiles(rng, safeStart, midnightTop);
         BuildTetheredMines(rng, safeStart, midnightTop);
+
+        staticParticles = root.GetComponentsInChildren<ParticleSystem>(true);
+        staticParticleRenderers = new Renderer[staticParticles.Length];
+        for (int i = 0; i < staticParticles.Length; i++)
+            staticParticleRenderers[i] = staticParticles[i] != null ? staticParticles[i].GetComponent<Renderer>() : null;
+
+        var wreckLightList = new List<Light>();
+        foreach (Light l in root.GetComponentsInChildren<Light>(true))
+        {
+            if (l != null && l.name.Contains("Shipwreck"))
+                wreckLightList.Add(l);
+        }
+        shipwreckLights = wreckLightList.ToArray();
     }
 
     // ================================================================== 1. TWILIGHT: GHOST FISHING NETS
@@ -992,13 +1009,25 @@ public class OceanPollutionHazards : MonoBehaviour
     private void UpdateRadioactiveSites(Vector3 sp, float dt, float now)
     {
         float maxIntensity = 0f;
+        const float lightCullDistSq = 68f * 68f;
         for (int i = 0; i < radSites.Count; i++)
         {
             RadioactiveSite site = radSites[i];
+            Vector3 sitePos = site.center + Vector3.up * 2.5f;
+            float distSq = (sp - sitePos).sqrMagnitude;
             if (site.glow != null)
-                site.glow.intensity = 2.6f + 0.85f * Mathf.Sin(now * 3.8f + site.pulsePhase);
+            {
+                bool lightOn = distSq <= lightCullDistSq;
+                if (site.glow.enabled != lightOn) site.glow.enabled = lightOn;
+                if (lightOn) site.glow.intensity = 2.6f + 0.85f * Mathf.Sin(now * 3.8f + site.pulsePhase);
+            }
 
-            float dist = Vector3.Distance(sp, site.center + Vector3.up * 2.5f);
+            if (distSq >= site.outerRadius * site.outerRadius)
+            {
+                site.doseTimer = Mathf.MoveTowards(site.doseTimer, 0f, dt * 1.5f);
+                continue;
+            }
+            float dist = Mathf.Sqrt(distSq);
             if (dist < site.outerRadius)
             {
                 float intensity = Mathf.Clamp01(1f - (dist - 3.5f) / (site.outerRadius - 3.5f));
@@ -1032,6 +1061,35 @@ public class OceanPollutionHazards : MonoBehaviour
 
     private void UpdateShipwreckOil(Vector3 sp, float dt)
     {
+        if (Time.time >= nextFxCullTime)
+        {
+            nextFxCullTime = Time.time + 0.25f;
+            const float fxDistSq = 74f * 74f;
+            if (staticParticles != null)
+            {
+                for (int i = 0; i < staticParticles.Length; i++)
+                {
+                    ParticleSystem ps = staticParticles[i];
+                    if (ps == null) continue;
+                    bool on = (ps.transform.position - sp).sqrMagnitude <= fxDistSq;
+                    if (staticParticleRenderers[i] != null && staticParticleRenderers[i].enabled != on)
+                        staticParticleRenderers[i].enabled = on;
+                    if (on) { if (!ps.isPlaying) ps.Play(true); }
+                    else { if (ps.isPlaying) ps.Pause(true); }
+                }
+            }
+            if (shipwreckLights != null)
+            {
+                for (int i = 0; i < shipwreckLights.Length; i++)
+                {
+                    Light l = shipwreckLights[i];
+                    if (l == null) continue;
+                    bool on = (l.transform.position - sp).sqrMagnitude <= fxDistSq;
+                    if (l.enabled != on) l.enabled = on;
+                }
+            }
+        }
+
         for (int i = 0; i < shipwrecks.Count; i++)
         {
             Shipwreck wreck = shipwrecks[i];
@@ -1075,6 +1133,13 @@ public class OceanPollutionHazards : MonoBehaviour
                 }
                 continue;
             }
+
+            // Cull distant mine/missile beacon lights & bobbing beyond underwater fog (58m) for 120 FPS
+            float baseDistSq = (sp - o.basePos).sqrMagnitude;
+            bool nearShark = baseDistSq <= 58f * 58f;
+            if (o.glintLight != null && o.glintLight.enabled != nearShark)
+                o.glintLight.enabled = nearShark;
+            if (!nearShark) continue;
 
             // Floating sea mines gently bob on their chains
             if (o.isFloatingMine)
