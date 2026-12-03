@@ -82,6 +82,9 @@ public class ArduinoInputProvider : ControllerInputProvider
         }
     }
 
+    /// <summary>True while the Arduino is sending data AND its IMU neutral calibration is finished.</summary>
+    public bool ImuReady => Ready;
+
     /// <summary>True while the Arduino is sending data.</summary>
     public override bool Connected
     {

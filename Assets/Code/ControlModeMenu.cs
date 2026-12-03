@@ -38,7 +38,7 @@ public class ControlModeMenu : MonoBehaviour
              "lines starting with // are notes and not shown. Empty = Resources/GameCredits.")]
     [SerializeField] private TextAsset creditsText;
     [Tooltip("How far the controller must be tilted up / down (0-1 of full tilt) to move the menu highlight.")]
-    [SerializeField, Range(0.2f, 0.95f)] private float tiltToMove = 0.55f;
+    [SerializeField, Range(0.2f, 0.95f)] private float tiltToMove = 0.48f;
 
     [Header("Existing opening control guide")]
     [SerializeField] private TMP_Text steeringGuide;
@@ -58,6 +58,7 @@ public class ControlModeMenu : MonoBehaviour
         public Func<bool, string> HintText;   // (highlighted) -> small line under the label
         public Action Choose;
         public bool IsStart;                  // a squeeze on any Start button starts the Arduino game
+        public bool SkipArduinoTilt;          // mouse-only button: skipped by Arduino tilt so dev & museum feel identical
     }
 
     private GameObject canvasRoot;
@@ -68,12 +69,15 @@ public class ControlModeMenu : MonoBehaviour
     private readonly Dictionary<Page, List<MenuItem>> items = new Dictionary<Page, List<MenuItem>>();
     private Page page = Page.Main;
     private int highlighted;
-    private int highScoreIndex, creditsIndex, exitIndex;
+    private int arduinoStartIndex, highScoreIndex, creditsIndex, exitIndex;
 
     private bool ShowTestingOptions => !museumMode;   // START GAME (KEYBOARD & MOUSE) and EXIT
 
-    private bool tiltArmed;              // the controller must come back to level before the next tilt step
+    private bool tiltAimActive;          // engages once the player moves the controller so mouse/keyboard isn't overwritten by a resting controller
+    private float tiltRestAnchor;
+    private float smoothedMenuPitch;
     private bool hardwareWasConnected;
+    private bool hardwareImuWasReady;
     private float noArduinoUntil;        // "Arduino not detected" blinks after trying to start without it
 
     private TMP_Text desktopSteeringDiagram;
@@ -156,7 +160,9 @@ public class ControlModeMenu : MonoBehaviour
         input.Mode = PlayerInputProvider.ControlMode.Unselected;
         ShowPage(Page.Main);
         input.CalibrateHardwareTilt();   // the controller's current hold counts as level
-        tiltArmed = false;
+        tiltAimActive = false;
+        smoothedMenuPitch = 0f;
+        tiltRestAnchor = 0f;
     }
 
     // ------------------------------------------------------------------ input
@@ -172,6 +178,7 @@ public class ControlModeMenu : MonoBehaviour
         if (canvasRoot == null || gameManager.CurrentState != GameState.Title)
         {
             hardwareWasConnected = input != null && input.HardwareConnected;
+            hardwareImuWasReady = input != null && input.HardwareImuReady;
             return;
         }
 
@@ -199,32 +206,89 @@ public class ControlModeMenu : MonoBehaviour
             }
         }
 
-        // The controller alone: tilt up / down to move, squeeze to choose.
+        // The controller alone: direct tilt aim (point nose up/down at the button you want), squeeze to choose.
         bool connected = input.HardwareConnected;
+        bool imuReady = input.HardwareImuReady;
         if (connected)
         {
-            if (!hardwareWasConnected) { input.CalibrateHardwareTilt(); tiltArmed = false; }
-            int tilt = TiltStep();
-            if (tilt != 0) move = tilt;
+            if (imuReady && (!hardwareWasConnected || !hardwareImuWasReady))
+            {
+                input.CalibrateHardwareTilt();
+                smoothedMenuPitch = 0f;
+                tiltRestAnchor = 0f;
+                tiltAimActive = false;
+            }
+            if (imuReady)
+            {
+                UpdateDirectTiltAim();
+            }
+            else
+            {
+                smoothedMenuPitch = 0f;
+                tiltAimActive = false;
+            }
             squeezed = input.HardwarePressedThisFrame;
         }
+        else
+        {
+            smoothedMenuPitch = 0f;
+            tiltAimActive = false;
+        }
         hardwareWasConnected = connected;
+        hardwareImuWasReady = imuReady;
 
-        if (move != 0) MoveHighlight(move);
+        if (move != 0)
+        {
+            tiltAimActive = false;
+            tiltRestAnchor = smoothedMenuPitch;
+            MoveHighlight(move);
+        }
         if (squeezed) Choose(true);
         else if (choose) Choose(false);
         else if (back && page != Page.Main) ShowPage(Page.Main);
     }
 
-    /// <summary>-1 = tilted up (previous item), +1 = tilted down (next item), 0 = no new step.</summary>
-    private int TiltStep()
+    /// <summary>
+    /// Direct tilt aim: smoothly maps nose pitch (+up -> top button, -down -> bottom button) across
+    /// the current page's buttons with anti-flicker hysteresis so it stays rock-steady while squeezing.
+    /// </summary>
+    private void UpdateDirectTiltAim()
     {
-        float pitch = input.HardwarePitch;
-        float amount = Mathf.Abs(pitch);
-        if (amount < tiltToMove * 0.5f) { tiltArmed = true; return 0; }   // back to level: ready again
-        if (!tiltArmed || amount < tiltToMove) return 0;
-        tiltArmed = false;
-        return pitch > 0f ? -1 : 1;
+        float k = 1f - Mathf.Exp(-9f * Time.unscaledDeltaTime);
+        smoothedMenuPitch = Mathf.Lerp(smoothedMenuPitch, input.HardwarePitch, k);
+
+        List<MenuItem> list = Items;
+        if (list == null || list.Count <= 1) return;
+
+        // Build the Arduino-reachable subset (skips START (MOUSE) so Dev Mode & Museum Mode always have 3 identical zones).
+        var validIndices = new List<int>(list.Count);
+        for (int i = 0; i < list.Count; i++)
+            if (!list[i].SkipArduinoTilt) validIndices.Add(i);
+        if (validIndices.Count <= 1) return;
+
+        // Stay on the default (or mouse/keyboard-picked) option until the player actually tilts the controller.
+        if (!tiltAimActive)
+        {
+            if (Mathf.Abs(smoothedMenuPitch - tiltRestAnchor) < 0.16f) return;
+            tiltAimActive = true;
+        }
+
+        // Map comfortable nose pitch range (+22 deg up .. -22 deg down) evenly across the 3 Arduino menu buttons.
+        float span = Mathf.Clamp(tiltToMove * 1.5f, 0.55f, 0.85f);
+        float t = Mathf.InverseLerp(span, -span, smoothedMenuPitch);
+        float continuous = t * (validIndices.Count - 1);
+
+        int currentSlot = validIndices.IndexOf(highlighted);
+        // Hysteresis (+/- 0.16 past the 0.50 midpoint) prevents flicker when holding near a boundary.
+        if (currentSlot >= 0 && Mathf.Abs(continuous - currentSlot) < 0.66f) return;
+
+        int targetSlot = Mathf.Clamp(Mathf.RoundToInt(continuous), 0, validIndices.Count - 1);
+        int target = validIndices[targetSlot];
+        if (target != highlighted)
+        {
+            highlighted = target;
+            GameAudioManager.Instance?.PlayUiHover();
+        }
     }
 
     private List<MenuItem> Items => items.TryGetValue(page, out List<MenuItem> list) ? list : null;
@@ -246,6 +310,8 @@ public class ControlModeMenu : MonoBehaviour
         if (owner == page && index != highlighted)
         {
             highlighted = index;
+            tiltAimActive = false;
+            tiltRestAnchor = smoothedMenuPitch;
             GameAudioManager.Instance?.PlayUiHover();
         }
     }
@@ -265,7 +331,7 @@ public class ControlModeMenu : MonoBehaviour
         if (!input.HardwareConnected)
         {
             ShowPage(Page.Main);
-            highlighted = 0;
+            highlighted = arduinoStartIndex;
             noArduinoUntil = Time.unscaledTime + 2.5f;
             GameAudioManager.Instance?.PlayUiError();
             return;
@@ -309,12 +375,14 @@ public class ControlModeMenu : MonoBehaviour
             else GameAudioManager.Instance?.PlayUiConfirm();
         }
 
-        // Coming back to the main menu highlights the option that was just used.
+        // Coming back to the main menu highlights the option that was just used (defaults to Arduino START).
         highlighted = next != Page.Main ? 0
                     : from == Page.HighScore ? highScoreIndex
                     : from == Page.Credits ? creditsIndex
                     : from == Page.ConfirmExit ? exitIndex
-                    : 0;
+                    : arduinoStartIndex;
+        tiltAimActive = false;
+        tiltRestAnchor = smoothedMenuPitch;
         if (next == Page.HighScore && highScoreBody != null) highScoreBody.text = HighScoreText();
     }
 
@@ -372,9 +440,11 @@ public class ControlModeMenu : MonoBehaviour
     private string FooterText()
     {
         bool blink = Time.unscaledTime < noArduinoUntil && Mathf.Repeat(Time.unscaledTime * 3f, 1f) < 0.5f;
-        string arduino = input.HardwareConnected
-            ? "<b>Arduino:</b> tilt up / down to choose  ·  squeeze to select"
-            : $"<color={(blink ? "#FFFFFF" : Warn)}>Arduino not detected. Please check the USB cable and controller connection.</color>";
+        string arduino = !input.HardwareConnected
+            ? $"<color={(blink ? "#FFFFFF" : Warn)}>Arduino not detected. Please check the USB cable and controller connection.</color>"
+            : !input.HardwareImuReady
+            ? $"<color={Warn}>Calibrating Arduino IMU... hold controller level & still for 1 second</color>"
+            : "<b>Arduino:</b> tilt up / down to choose  ·  squeeze to select";
         return ShowTestingOptions
             ? arduino + "\n<b>Mouse:</b> Point & Left Click to select  ·  <b>Esc</b> to quit"
             : arduino;
@@ -383,6 +453,7 @@ public class ControlModeMenu : MonoBehaviour
     private string ArduinoStartHint(bool on)
     {
         if (!input.HardwareConnected) return $"<color={Warn}>Arduino not detected - check the USB cable</color>";
+        if (!input.HardwareImuReady) return $"<color={Warn}>Hold controller still for 1 s to finish IMU calibration...</color>";
         return on ? "<b>squeeze to start</b>" : "tilt to steer  ·  hold the squeeze to boost";
     }
 
@@ -728,9 +799,9 @@ public class ControlModeMenu : MonoBehaviour
         heading.color = new Color(0.86f, 0.98f, 1f);
         TopWaveDivider(panel, ref y, 360f, CyanAccent, 0f);
 
-        AddItem(Page.Main, panel, "START", ref y, startHeight, StartArduinoGame, ArduinoStartHint, true, 560f, AquaAccent);
         if (testing)
-            AddItem(Page.Main, panel, "START (MOUSE)", ref y, startHeight, StartKeyboardGame, KeyboardStartHint, true, 560f, AquaAccent);
+            AddItem(Page.Main, panel, "START (MOUSE)", ref y, startHeight, StartKeyboardGame, KeyboardStartHint, true, 560f, AquaAccent, skipArduinoTilt: true);
+        arduinoStartIndex = AddItem(Page.Main, panel, "START", ref y, startHeight, StartArduinoGame, ArduinoStartHint, true, 560f, AquaAccent);
         highScoreIndex = AddItem(Page.Main, panel, "HIGH SCORE", ref y, itemHeight, () => ShowPage(Page.HighScore), null, false, 560f, CyanAccent);
         creditsIndex = AddItem(Page.Main, panel, "CREDITS", ref y, itemHeight, () => ShowPage(Page.Credits), null, false, 560f, CyanAccent);
         exitIndex = 0;
@@ -871,7 +942,8 @@ public class ControlModeMenu : MonoBehaviour
 
     /// <summary>A button placed down from the panel's top at 'y' (which then moves past it).</summary>
     private int AddItem(Page owner, RectTransform panel, string text, ref float y, float height, Action choose,
-                        Func<bool, string> hint = null, bool isStart = false, float width = 560f, Color? accentColor = null)
+                        Func<bool, string> hint = null, bool isStart = false, float width = 560f, Color? accentColor = null,
+                        bool skipArduinoTilt = false)
     {
         var size = new Vector2(width, height);
         RectTransform rect = Rect(text, panel, new Vector2(0.5f, 1f), Vector2.zero, size);
@@ -892,7 +964,7 @@ public class ControlModeMenu : MonoBehaviour
 
         var item = new MenuItem
         {
-            Text = text, Graphic = graphic, HintText = hint, Choose = choose, IsStart = isStart,
+            Text = text, Graphic = graphic, HintText = hint, Choose = choose, IsStart = isStart, SkipArduinoTilt = skipArduinoTilt,
             Label = Label("Label", rect, text, 24f, Vector2.zero, new Vector2(width - 48f, 32f)),
         };
         item.Label.fontStyle = FontStyles.Bold;
