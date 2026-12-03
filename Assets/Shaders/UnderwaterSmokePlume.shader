@@ -124,11 +124,11 @@ Shader "SwitchShark/Underwater Smoke Plume"
                 float fadeErosion = smoothstep(0.04, 0.55, edgeMask * detail * (0.45 + 0.75 * IN.color.a));
                 float alpha = saturate(edgeMask * detail * fadeErosion * IN.color.a * 1.35);
 
-                // Soft depth blending against rocks, chimneys, shipwrecks & seabed (zero hard clipping seams)
+                // Soft depth blending against rocks, chimneys, shipwrecks & seabed (D3D12/Vulkan/DLSS-safe linear eye depth)
                 float2 screenUV = IN.screenPos.xy / max(IN.screenPos.w, 1e-4);
                 float rawSceneDepth = SampleSceneDepth(screenUV);
                 float sceneEyeZ = LinearEyeDepth(rawSceneDepth, _ZBufferParams);
-                float partEyeZ = LinearEyeDepth(IN.positionCS.z, _ZBufferParams);
+                float partEyeZ = IN.screenPos.w;
                 float depthDelta = sceneEyeZ - partEyeZ;
                 float softDepth = saturate(depthDelta / max(_SoftFadeDist, 0.05));
                 // Also soften gently right in front of the camera lens so swimming through smoke feels silky

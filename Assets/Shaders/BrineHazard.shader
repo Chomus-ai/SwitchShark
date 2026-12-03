@@ -133,10 +133,10 @@ Shader "SwitchShark/Brine Hazard"
                 float3 viewDir = normalize(GetWorldSpaceNormalizeViewDir(IN.posWS));
                 float3 n = normalize(IN.normalWS);
 
-                // Soft depth difference against underlying seabed & cliff rocks (eliminates hard clipping edges!)
+                // Soft depth difference against underlying seabed & cliff rocks (D3D12/Vulkan/DLSS-safe linear eye depth)
                 float2 screenUV = IN.screenPos.xy / max(IN.screenPos.w, 1e-4);
                 float sceneEyeZ = LinearEyeDepth(SampleSceneDepth(screenUV), _ZBufferParams);
-                float surfEyeZ = LinearEyeDepth(IN.positionHCS.z, _ZBufferParams);
+                float surfEyeZ = IN.screenPos.w;
                 float depthDiff = max(0.0, sceneEyeZ - surfEyeZ);
 
                 if (_IsWaterfall < 0.5h)

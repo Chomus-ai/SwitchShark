@@ -528,8 +528,8 @@ public class DeepSeaHazards : MonoBehaviour
             float chimneyH = Mathf.Lerp(3.2f, 5.8f, (float)rng.NextDouble());
             var chimney = new GameObject("Vent Chimney");
             chimney.transform.SetParent(holder, false);
-            chimney.transform.localPosition = Vector3.zero;
-            chimney.transform.localScale = new Vector3(chimneyH * 0.45f, chimneyH, chimneyH * 0.45f);
+            chimney.transform.localPosition = Vector3.down * 1.0f;
+            chimney.transform.localScale = new Vector3(chimneyH * 0.48f, chimneyH + 1.0f, chimneyH * 0.48f);
             chimney.AddComponent<MeshFilter>().sharedMesh = chimneyMesh;
             var cmr = chimney.AddComponent<MeshRenderer>();
             cmr.sharedMaterial = rockMat;
@@ -581,7 +581,7 @@ public class DeepSeaHazards : MonoBehaviour
 
             var spire = new GameObject("Abyssal Basalt Spire");
             spire.transform.SetParent(root, false);
-            spire.transform.position = new Vector3(x, y - 0.8f, z);
+            spire.transform.position = new Vector3(x, y - 2.2f, z);
             spire.transform.rotation = Quaternion.Euler(
                 Mathf.Lerp(-12f, 12f, (float)rng.NextDouble()),
                 (float)rng.NextDouble() * 360f,
@@ -742,9 +742,21 @@ public class DeepSeaHazards : MonoBehaviour
         }
 
         Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        rockMat = new Material(lit) { name = "AbyssalBasaltRock" };
-        if (rockMat.HasProperty("_BaseColor")) rockMat.SetColor("_BaseColor", new Color(0.08f, 0.11f, 0.14f, 1f));
-        if (rockMat.HasProperty("_Smoothness")) rockMat.SetFloat("_Smoothness", 0.18f);
+        // Use real 2K photogrammetry volcanic basalt PBR material on chimneys & spires instead of flat near-black!
+        Material photoBasalt = Resources.Load<Material>("UnderwaterRockArch");
+        if (photoBasalt != null)
+        {
+            rockMat = new Material(photoBasalt) { name = "AbyssalBasaltRock" };
+            if (rockMat.HasProperty("_BaseColor")) rockMat.SetColor("_BaseColor", new Color(0.56f, 0.62f, 0.68f, 1f));
+            if (rockMat.HasProperty("_Smoothness")) rockMat.SetFloat("_Smoothness", 0.24f);
+            if (rockMat.HasProperty("_BumpScale")) rockMat.SetFloat("_BumpScale", 1.35f);
+        }
+        else
+        {
+            rockMat = new Material(lit) { name = "AbyssalBasaltRock" };
+            if (rockMat.HasProperty("_BaseColor")) rockMat.SetColor("_BaseColor", new Color(0.32f, 0.37f, 0.42f, 1f));
+            if (rockMat.HasProperty("_Smoothness")) rockMat.SetFloat("_Smoothness", 0.22f);
+        }
 
         crustMat = new Material(lit) { name = "SaltCrustRim" };
         if (crustMat.HasProperty("_BaseColor")) crustMat.SetColor("_BaseColor", new Color(0.42f, 0.46f, 0.45f, 1f));
@@ -769,7 +781,7 @@ public class DeepSeaHazards : MonoBehaviour
 
         poolDiscMesh = BuildDiscMesh(28, 4);
         rockMesh = BuildJaggedRockMesh(12, 6, 0.26f, seed: 17);
-        chimneyMesh = BuildChimneyMesh(10, 6);
+        chimneyMesh = BuildChimneyMesh(16, 10);
         preservedFishMesh = BuildPreservedFishMesh();
         preservedEelMesh = BuildPreservedEelMesh();
     }
@@ -1087,17 +1099,21 @@ public class DeepSeaHazards : MonoBehaviour
     {
         var mesh = new Mesh { name = "AbyssalChimney" };
         var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
         var tris = new List<int>();
 
         for (int r = 0; r <= rings; r++)
         {
             float v = r / (float)rings;
-            float radius = Mathf.Lerp(1.0f, 0.24f, Mathf.Pow(v, 0.85f));
+            // Flared volcanic skirt at base tapering smoothly into a craggy hydrothermal vent chimney
+            float radius = Mathf.Lerp(1.18f, 0.26f, Mathf.Pow(v, 0.78f));
             for (int s = 0; s <= sides; s++)
             {
-                float a = s / (float)sides * Mathf.PI * 2f;
-                float jag = 1f + 0.14f * Mathf.Sin(a * 3f + v * 5f);
+                float u = s / (float)sides;
+                float a = u * Mathf.PI * 2f;
+                float jag = 1f + 0.14f * Mathf.Sin(a * 3f + v * 5f) + 0.06f * Mathf.Cos(a * 5f - v * 7f);
                 verts.Add(new Vector3(Mathf.Cos(a) * radius * jag, v, Mathf.Sin(a) * radius * jag));
+                uvs.Add(new Vector2(u * 2.0f, v * 2.5f));
             }
         }
 
@@ -1110,14 +1126,29 @@ public class DeepSeaHazards : MonoBehaviour
                 int b = a + 1;
                 int c = a + stride;
                 int d = c + 1;
-                tris.Add(a); tris.Add(b); tris.Add(d);
-                tris.Add(a); tris.Add(d); tris.Add(c);
+                // Outward clockwise winding in Unity's left-handed frame so normals face outward (never inside-out/black!)
+                tris.Add(a); tris.Add(c); tris.Add(d);
+                tris.Add(a); tris.Add(d); tris.Add(b);
             }
         }
 
+        // Recessed rocky crater cap at the summit so looking down from above never shows an open paper-thin hole
+        int rimStart = rings * stride;
+        int craterCenter = verts.Count;
+        verts.Add(new Vector3(0f, 0.90f, 0f));
+        uvs.Add(new Vector2(0.5f, 0.5f));
+        for (int s = 0; s < sides; s++)
+        {
+            tris.Add(rimStart + s);
+            tris.Add(craterCenter);
+            tris.Add(rimStart + s + 1);
+        }
+
         mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
         mesh.RecalculateBounds();
         return mesh;
     }
