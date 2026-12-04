@@ -70,7 +70,8 @@ public static class PIProgressShowcaseLauncher
             return;
         }
 
-        EditorSceneManager.OpenScene("Assets/Scenes/SwitchShark.unity");
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        EditorSceneManager.OpenScene("Assets/Scenes/SwitchShark.unity", OpenSceneMode.Single);
         LaunchPlayModeRunner();
     }
 
@@ -274,10 +275,21 @@ public sealed class PIProgressShowcaseDirector : MonoBehaviour
         botInput.ResetAll();
         LogStatus($"STAGE2_AFTER_INTRO state={gm.CurrentState} introSec={introElapsed:F1} pos={shark.transform.position}");
 
-        // Collect deep-sea landmarks for our scenic Midnight Zone dive
-        List<Vector3> ventPoints = FindLandmarkPositions("Cold Seep Chimney", Vector3.up * 4.0f);
+        // Log live 3DBack Cinemachine camera composition to confirm updated framing & deadzone are active
+        GameObject cam3d = GameObject.Find("3DBack");
+        if (cam3d != null)
+        {
+            var follow = cam3d.GetComponent<Unity.Cinemachine.CinemachineThirdPersonFollow>();
+            var comp = cam3d.GetComponent<Unity.Cinemachine.CinemachineRotationComposer>();
+            if (follow != null && comp != null)
+                LogStatus($"CAM_3DBACK dist={follow.CameraDistance:F2} side={follow.CameraSide:F2} avoid={follow.AvoidObstacles.Enabled} screenPos={comp.Composition.ScreenPosition} deadZone={comp.Composition.DeadZone.Size} hardLimits={comp.Composition.HardLimits.Size}");
+        }
+
+        // Collect deep-sea landmarks for our scenic Midnight Zone dive & clean avoidance
+        List<Vector3> ventPoints = FindLandmarkPositions("Cold Seep Chimney", Vector3.up * 4.5f);
         List<Vector3> brinePoints = FindLandmarkPositions("Brine Pool", Vector3.up * 0.5f);
-        LogStatus($"LANDMARKS vents={ventPoints.Count} brine={brinePoints.Count}");
+        List<Vector3> toxicPools = FindLandmarkPositions("Toxic Leak Pool", Vector3.zero);
+        LogStatus($"LANDMARKS vents={ventPoints.Count} brine={brinePoints.Count} toxic={toxicPools.Count}");
 
         // =========================================================================
         // STAGE 3A: NATURAL TWILIGHT HUNT (Climb at dusk, hunt & eat 3 glowing prey!)
@@ -321,8 +333,8 @@ public sealed class PIProgressShowcaseDirector : MonoBehaviour
                     float leadTime = Mathf.Clamp(d / 11f, 0f, 0.38f);
                     Vector3 aimPoint = pp + lockedPrey.transform.forward * (leadTime * 3.8f);
                     float angle = Vector3.Angle(shark.transform.forward, (aimPoint - sp).normalized);
-                    bool wantBoost = !shark.IsOutOfBreath && d < 22f && angle < 38f && (shark.Stamina01 > 0.10f || d < 7f);
-                    SteerNaturallyToward(aimPoint, boost: wantBoost, tightPursuit: d < 15f, dodgeHazards: d > 7f);
+                    bool wantBoost = !shark.IsOutOfBreath && d < 24f && angle < 40f && (shark.Stamina01 > 0.10f || d < 8f);
+                    SteerNaturallyToward(aimPoint, boost: wantBoost, tightPursuit: d < 24f, dodgeHazards: d > 8f);
                 }
                 else
                 {
@@ -398,21 +410,22 @@ public sealed class PIProgressShowcaseDirector : MonoBehaviour
             }
             else if (tourBrine.HasValue)
             {
-                Vector3 bPos = tourBrine.Value + Vector3.up * 3.5f;
+                // Stay at a clear scenic height (+4.5m above pool) so the whole brine basin & carcasses are visible without mystery hits
+                Vector3 bPos = tourBrine.Value + Vector3.up * 4.5f;
                 float d = Vector3.Distance(sp, bPos);
-                if (d < 15f) reachedBrine = true;
+                if (d < 16f) reachedBrine = true;
                 if (reachedBrine)
                 {
                     brineOrbitSec += 1f / CaptureFps;
-                    float a = brineOrbitSec * 0.48f;
-                    target = bPos + new Vector3(Mathf.Cos(a) * 10f, 0.5f, Mathf.Sin(a) * 10f);
+                    float a = brineOrbitSec * 0.45f;
+                    target = bPos + new Vector3(Mathf.Cos(a) * 11f, 0.8f, Mathf.Sin(a) * 11f);
                 }
                 else
                 {
                     target = bPos;
                     wantBoost = !shark.IsOutOfBreath && d > 18f && shark.Stamina01 > 0.22f;
                 }
-                if (!savedBrineShot && (d < 18f || brineOrbitSec >= 1.5f))
+                if (!savedBrineShot && (d < 19f || brineOrbitSec >= 1.5f))
                 {
                     savedBrineShot = true;
                     SaveKeyframe("keyframe_04_brine_pool.png");
@@ -422,6 +435,14 @@ public sealed class PIProgressShowcaseDirector : MonoBehaviour
             {
                 float a = deepElapsed * 0.25f;
                 target = new Vector3(sp.x + Mathf.Cos(a) * 24f, 16f, sp.z + Mathf.Sin(a) * 24f);
+            }
+
+            // Keep away from off-screen passive radiation drums during the scenic vent/brine tour
+            for (int i = 0; i < toxicPools.Count; i++)
+            {
+                Vector3 diff = target - toxicPools[i];
+                if (diff.sqrMagnitude < 22f * 22f)
+                    target += (diff.sqrMagnitude > 0.01f ? diff.normalized : Vector3.up) * 14f;
             }
 
             SteerNaturallyToward(target, boost: wantBoost, tightPursuit: false, dodgeHazards: false);
@@ -718,11 +739,25 @@ public sealed class PIProgressShowcaseDirector : MonoBehaviour
         Vector3 sp = shark.transform.position;
         Vector3 to = target - sp;
 
+        // Forward terrain clearance: smoothly climb/arc over seamount cliffs instead of scraping rock walls!
         Terrain terrain = Terrain.activeTerrain;
         if (terrain != null && !tightPursuit)
         {
-            float floorY = terrain.SampleHeight(sp + shark.transform.forward * 6f) + terrain.transform.position.y;
-            if (target.y < floorY + 2.8f) target.y = floorY + 2.8f;
+            Vector3 fwd = shark.transform.forward;
+            float tY = terrain.transform.position.y;
+            float f6 = terrain.SampleHeight(sp + fwd * 6f) + tY;
+            float f13 = terrain.SampleHeight(sp + fwd * 13f) + tY;
+            float minSafeY = Mathf.Max(f6 + 3.8f, f13 + 3.8f);
+            if (target.y < minSafeY) target.y = minSafeY;
+            if (sp.y < f13 + 2.5f)
+            {
+                Vector3 leftProbe = sp + (Quaternion.Euler(0f, -40f, 0f) * fwd) * 13f;
+                Vector3 rightProbe = sp + (Quaternion.Euler(0f, 40f, 0f) * fwd) * 13f;
+                float hL = terrain.SampleHeight(leftProbe) + tY;
+                float hR = terrain.SampleHeight(rightProbe) + tY;
+                Vector3 sideOffset = (hL < hR ? -shark.transform.right : shark.transform.right) * 10f;
+                target += sideOffset + Vector3.up * 5f;
+            }
             to = target - sp;
         }
 

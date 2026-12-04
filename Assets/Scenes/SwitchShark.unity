@@ -4596,14 +4596,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 849bbe45bce835a4589e9985034720c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DesktopSwimCamera
-  distance: 2
-  lookHeight: 0
-  framingY: 0.28
-  gameplayFov: 45
+  distance: 2.35
+  lookHeight: 0.12
+  framingY: 0.38
+  gameplayFov: 52
   transitionDuration: 1.4
   followSmoothing: 0.12
-  cameraRadius: 0.1
-  floorClearance: 0.6
+  cameraRadius: 0.25
+  floorClearance: 0.85
   cameraCollision:
     serializedVersion: 2
     m_Bits: 8
@@ -11050,7 +11050,7 @@ MonoBehaviour:
     LookAtTarget: {fileID: 0}
     CustomLookAtTarget: 0
   Lens:
-    FieldOfView: 45
+    FieldOfView: 52
     OrthographicSize: 5
     NearClipPlane: 0.01
     FarClipPlane: 10000
@@ -11097,17 +11097,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotationComposer
   Composition:
-    ScreenPosition: {x: 0, y: 0.22}
+    ScreenPosition: {x: 0, y: 0.09}
     DeadZone:
       Enabled: 1
-      Size: {x: 0.08, y: 0.08}
+      Size: {x: 0.04, y: 0.04}
     HardLimits:
       Enabled: 1
-      Size: {x: 0.36, y: 0.24}
+      Size: {x: 0.16, y: 0.14}
       Offset: {x: 0, y: 0}
   CenterOnActivate: 1
-  TargetOffset: {x: -0.015753709, y: 0.015108347, z: 0.118160665}
-  Damping: {x: 0.1, y: 0.1}
+  TargetOffset: {x: 0, y: 0.12, z: 0.45}
+  Damping: {x: 0.15, y: 0.15}
   Lookahead:
     Enabled: 0
     Time: 0
@@ -11125,20 +11125,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 625c14eee3ad46c99df7c7c891ef668a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineThirdPersonFollow
-  Damping: {x: 0.08, y: 0.16, z: 0.12}
-  ShoulderOffset: {x: -0.05, y: -0.4, z: 0}
-  VerticalArmLength: 0.5
-  CameraSide: 0.691
-  CameraDistance: 1.5
+  Damping: {x: 0.12, y: 0.15, z: 0.14}
+  ShoulderOffset: {x: 0, y: 0.25, z: 0}
+  VerticalArmLength: 0.45
+  CameraSide: 0.5
+  CameraDistance: 2.35
   AvoidObstacles:
-    Enabled: 0
+    Enabled: 1
     CollisionFilter:
       serializedVersion: 2
-      m_Bits: 1
+      m_Bits: 8
     IgnoreTag: 
-    CameraRadius: 0.2
-    DampingIntoCollision: 0.42
-    DampingFromCollision: 0.5
+    CameraRadius: 0.35
+    DampingIntoCollision: 0.12
+    DampingFromCollision: 0.35
 --- !u!1 &1479223904
 GameObject:
   m_ObjectHideFlags: 0

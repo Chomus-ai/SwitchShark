@@ -5,12 +5,12 @@ using UnityEngine;
 [DefaultExecutionOrder(250)]
 public class DesktopSwimCamera : MonoBehaviour
 {
-    [SerializeField] private float distance = 2f;
+    [SerializeField] private float distance = 2.35f;
     [Tooltip("Offset from the shark's body centre. Zero keeps the shark centred on the museum screen.")]
-    [SerializeField] private float lookHeight;
-    [SerializeField, Range(0.2f, 0.6f)] private float framingY = 0.28f;
-    [Tooltip("Field of view during desktop swimming (matches 3DBack's 45 deg lens).")]
-    [SerializeField] private float gameplayFov = 45f;
+    [SerializeField] private float lookHeight = 0.12f;
+    [SerializeField, Range(0.2f, 0.6f)] private float framingY = 0.38f;
+    [Tooltip("Field of view during desktop swimming (matches 3DBack's 52 deg lens).")]
+    [SerializeField] private float gameplayFov = 52f;
     [Tooltip("Seconds to glide smoothly from the opening cutscene camera into the gameplay camera.")]
     [SerializeField, Min(0f)] private float transitionDuration = 1.4f;
     [SerializeField] private float followSmoothing = 0.12f;

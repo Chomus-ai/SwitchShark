@@ -1211,22 +1211,34 @@ public class OceanPollutionHazards : MonoBehaviour
         var ps = blastGo.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.loop = false;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.9f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 15f);
-        main.startSize = new ParticleSystem.MinMaxCurve(2.2f, 5.2f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 2.0f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 6.8f);
+        main.startSize = new ParticleSystem.MinMaxCurve(2.0f, 4.8f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(1.0f, 0.78f, 0.45f, 0.72f),
-            new Color(0.55f, 0.75f, 0.85f, 0.48f));
-        main.maxParticles = 48;
+            new Color(1.0f, 0.78f, 0.45f, 0.62f),
+            new Color(0.55f, 0.75f, 0.85f, 0.42f));
+        main.maxParticles = 40;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
 
         var em = ps.emission;
         em.rateOverTime = 0f;
-        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 36) });
+        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 28) });
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 1.1f;
+        shape.radius = 0.9f;
+
+        var sizeLife = ps.sizeOverLifetime;
+        sizeLife.enabled = true;
+        sizeLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.45f),
+            new Keyframe(0.35f, 1.15f),
+            new Keyframe(1f, 1.75f)));
+
+        var rotLife = ps.rotationOverLifetime;
+        rotLife.enabled = true;
+        rotLife.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
 
         var colLife = ps.colorOverLifetime;
         colLife.enabled = true;
